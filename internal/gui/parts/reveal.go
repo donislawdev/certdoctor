@@ -13,11 +13,11 @@ import (
 // edge with the rest under it reads as an answer of one card (OBS241).
 //
 // THE CONTENT IS GIVEN ITS SIZE HERE, NOT ON THE NEXT FRAME. Fyne lays a
-// scroll's content out when it next draws, and a scroll asked to move judges
-// whether its content fits by the size the content has now (fyne v2.8.2,
-// internal/widget/scroller.go, updateOffset) - so a page that was short
-// before o grew would be held at its top. The height of o is what o asks
-// for, for the same reason: its place is laid out on the next frame.
+// scroll's content out when it next draws, so until then what the content
+// holds stands where it stood before o changed. A container lays out what it
+// holds when it is given a new size (fyne v2.8.3, container.go, Resize), so
+// the place of o read after this is its place now. The height of o is what o
+// asks for, for the same reason: its place is laid out on the next frame.
 //
 // o is found through the containers under s. A part reached only through a
 // widget, or a scroll not laid out yet, is left where it is.

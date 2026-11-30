@@ -14,11 +14,11 @@ import (
 
 // TestTextKeepsNoThemeOverrideAndNoRoom holds the two halves of tight.
 //
-// NO OVERRIDE: Fyne v2.8.2 keys its cache of font faces by the scope of a
-// theme override and numbers each override anew, so a text in an override of
-// its own parsed its fonts again and kept them for the life of the program -
-// the page of parts allocated 2.7 GB to be drawn once (2026-11-12). The text
-// parts must not bring that back.
+// NO OVERRIDE: the toolkit numbers each theme override anew, and a text in an
+// override of its own is measured again in every scope it gets. Fyne v2.8.2
+// also parsed its fonts again for each scope and kept them for the life of the
+// program - the page of parts allocated 2.7 GB to be drawn once (2026-11-12).
+// The reasons are in tight (text.go). The text parts must not bring that back.
 //
 // NO ROOM: what the override did - take away the inner padding a RichText
 // keeps round itself - the layout does, by the same amount on every side.

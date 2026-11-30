@@ -12,9 +12,9 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
-// toolkitLanguages are the languages fyne v2.8.2 carries words of its own in,
+// toolkitLanguages are the languages fyne v2.8.3 carries words of its own in,
 // English apart - its files lang/translations/base.<language>.json, read in
-// the module on 2026-11-10. language_test.go holds this list to the module
+// the module on 2026-11-30. language_test.go holds this list to the module
 // the build links, so a toolkit that brings a new language stops the tests
 // instead of speaking it in the window.
 var toolkitLanguages = []fyne.Locale{
@@ -26,7 +26,7 @@ var toolkitLanguages = []fyne.Locale{
 // so no word of the toolkit has been asked for yet.
 //
 // The toolkit picks the language of its words itself, from the languages the
-// system lists, and v2.8.2 offers no call to choose one. Words given under a
+// system lists, and v2.8.3 offers no call to choose one. Words given under a
 // language replace the toolkit's own for that language, so with English under
 // every one of them, whichever it picks says English.
 //

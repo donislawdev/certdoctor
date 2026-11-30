@@ -34,7 +34,7 @@ var linkedWaysOut = map[string]string{
 	"./cmd/certdoctor-gui|fyne.io/fyne/v2 -> net/http": "LoadResourceFromURLString in resource.go, an http.Get " +
 		"nothing of ours calls - notelemetry_test.go refuses it",
 	"./cmd/certdoctor-gui|fyne.io/fyne/v2/internal/repository -> net/http": "the toolkit's handler of http and " +
-		"https addresses, which app.New puts behind both schemes (fyne v2.8.2 app/app.go) - reached only through " +
+		"https addresses, which app.New puts behind both schemes (fyne v2.8.3 app/app.go) - reached only through " +
 		"an address of that scheme, and notelemetry_test.go refuses every way of making one",
 	"./cmd/certdoctor-gui|fyne.io/fyne/v2/storage/repository -> net": "net.ParseIP in parse.go, to read an " +
 		"address in a URI - parsing only",

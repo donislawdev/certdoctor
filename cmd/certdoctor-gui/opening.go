@@ -19,7 +19,7 @@ import (
 // that reason and the answer is 1, the exit code a build with no window in it
 // gives too.
 //
-// Read in fyne v2.8.2 (internal/driver/glfw/driver.go, initFailed and Quit):
+// Read in fyne v2.8.3 (internal/driver/glfw/driver.go, initFailed and Quit):
 // when the window cannot be created before the loop runs, the toolkit logs why
 // to a standard error that a program built for the windows subsystem does not
 // have, then calls Quit, which closes nothing because the loop was never marked
@@ -65,7 +65,7 @@ func show(w fyne.Window) (panicked any) {
 // shown reports whether the toolkit gave w a native window when it was shown.
 //
 // Asked of the driver's NativeWindow, which hands over a zero handle when the
-// window it wraps was never created - read in fyne v2.8.2, where the files for
+// window it wraps was never created - read in fyne v2.8.3, where the files for
 // Windows, macOS, X11 and Wayland each fill the handle in only when the view
 // exists. A public answer about state, which does not depend on the wording of
 // anything the toolkit logged on the way.
@@ -95,7 +95,7 @@ func shown(w fyne.Window) bool {
 }
 
 // causeMarker is the word the toolkit's logger puts in front of the error it
-// was handed (fyne v2.8.2, log.go, LogError). Read as an anchor and never shown.
+// was handed (fyne v2.8.3, log.go, LogError). Read as an anchor and never shown.
 const causeMarker = "Cause:"
 
 // causeFrom picks the toolkit's own reason out of what it logged while the

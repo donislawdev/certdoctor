@@ -20,7 +20,7 @@ import (
 // change:
 //
 //   - The toolkit destroys the renderer of an object that left the window a
-//     minute ago only in the clean that follows a painted frame (fyne v2.8.2,
+//     minute ago only in the clean that follows a painted frame (fyne v2.8.3,
 //     internal/cache/base.go Clean, called by drawSingleFrame in
 //     internal/driver/glfw/loop.go). A window nobody touches paints nothing,
 //     so they stay.
