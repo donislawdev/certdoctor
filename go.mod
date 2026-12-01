@@ -68,7 +68,7 @@ module github.com/donislawdev/certdoctor
 go 1.27.4
 
 require (
-	fyne.io/fyne/v2 v2.8.2
+	fyne.io/fyne/v2 v2.8.3
 	github.com/dop251/goja v0.0.0-20261021125811-a6ef56644a78
 	golang.org/x/sys v0.50.0
 )

@@ -53,6 +53,29 @@ func TestTheWindowLeadsToTheRepositoryTheSBOMNames(t *testing.T) {
 	}
 }
 
+// THE WINDOW SETS APART THE VARIABLES NOBODY SET AS THE TERMINAL DOES (ADR137).
+// It lists the findings of absent variables as one paragraph of names and may
+// not import the report package that writes their sentence (ADR124), so it
+// holds copies of the two marks the terminal goes by: the words after the name,
+// and where the finding was known from. A sentence reworded in the report would
+// otherwise leave the window with two dozen rows of it, and a renamed source
+// would leave it setting nothing apart.
+var notSetSides = [][2]struct{ file, name string }{
+	{{"internal/core/report/notset.go", "notSetWords"}, {"internal/gui/model/model.go", "notSetWords"}},
+	{{"internal/core/report/finding.go", "SourceDefault"}, {"internal/gui/model/model.go", "sourceDefault"}},
+}
+
+// TestTheWindowSetsApartTheVariablesTheReportSetsApart compares each pair.
+func TestTheWindowSetsApartTheVariablesTheReportSetsApart(t *testing.T) {
+	for _, sides := range notSetSides {
+		values := bothSides(t, sides, "the variables nobody set")
+		if values[0] != values[1] {
+			t.Errorf("the report says %q (%s %s) and the window looks for %q (%s %s)",
+				values[0], sides[0].file, sides[0].name, values[1], sides[1].file, sides[1].name)
+		}
+	}
+}
+
 // bothSides reads the two string constants a guard compares, failing when a
 // file or a constant is not there - a guard with nothing to read would be
 // green about nothing. what names the guard in that failure.
@@ -84,6 +107,8 @@ func TestTheSchemaConstantIsReadAndNothingElse(t *testing.T) {
 	}{
 		{"a constant on its own", "package p\n\nconst SchemaVersion = \"9.1\"\n", "9.1", true},
 		{"a constant in a group", "package p\n\nconst (\n\tOther = \"x\"\n\tSchemaVersion = \"9.2\"\n)\n", "9.2", true},
+		// The report's sources are constants of a type of their own.
+		{"a constant of a named type", "package p\n\ntype S string\n\nconst SchemaVersion S = \"9.5\"\n", "9.5", true},
 		{"a variable of the name", "package p\n\nvar SchemaVersion = \"9.3\"\n", "", false},
 		{"a constant of another name", "package p\n\nconst Schema = \"9.4\"\n", "", false},
 		{"a constant that is not a string", "package p\n\nconst SchemaVersion = 9\n", "", false},

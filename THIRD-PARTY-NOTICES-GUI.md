@@ -238,7 +238,7 @@ THE SOFTWARE.
 
 ## fyne.io/fyne/v2
 
-Version `v2.8.2`. BSD-3-Clause AND OFL-1.1 AND Bitstream-Vera AND
+Version `v2.8.3`. BSD-3-Clause AND OFL-1.1 AND Bitstream-Vera AND
 LicenseRef-Arev AND MIT AND CC-BY-4.0. The graphics toolkit the window is built with - its
 widgets, its layout, its drawing and its desktop driver. The toolkit's own code
 is under the first text below.

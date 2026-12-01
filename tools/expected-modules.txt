@@ -176,7 +176,7 @@ golang.org/x/text v0.43.0
 # tests gave the same results on both sets of versions (ADR124 (b)).
 
 # The toolkit. BSD-3-Clause - "Copyright (C) 2018 Fyne.io developers", read at
-# https://raw.githubusercontent.com/fyne-io/fyne/v2.8.2/LICENSE
+# https://raw.githubusercontent.com/fyne-io/fyne/v2.8.3/LICENSE
 #
 # THIRD QUESTION OF THE SIEVE. It carries fonts under licences of their own -
 # Noto Sans and its symbols under OFL-1.1, DejaVu Sans Mono under the Bitstream
@@ -184,7 +184,7 @@ golang.org/x/text v0.43.0
 # translations, all compiled in (go:embed). It reads the system's language,
 # which is OBS206. Its app package, not imported yet, starts other programs to
 # open a link and writes the window's preferences (ADR124 (e)).
-fyne.io/fyne/v2 v2.8.2
+fyne.io/fyne/v2 v2.8.3
 
 # Line breaking by Unicode rules. MIT - "Copyright (c) 2020 Matt Sherman", read at
 # https://raw.githubusercontent.com/clipperhouse/uax29/v2.7.0/LICENSE

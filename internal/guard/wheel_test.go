@@ -17,7 +17,7 @@ import (
 // the toolkit's source the module cache holds, and the window's copy of it from
 // the window's source.
 var (
-	toolkitStep = regexp.MustCompile(`scrollSpeed\s*=\s*float32\((\d+)\)`)
+	toolkitStep = regexp.MustCompile(`ScrollSpeed\s*=\s*float32\((\d+)\)`)
 	windowStep  = regexp.MustCompile(`const ToolkitNotch = (\d+)`)
 )
 
@@ -50,7 +50,7 @@ func TestTheWheelStepIsTheToolkitsStep(t *testing.T) {
 	if err := json.Unmarshal(out, &m); err != nil || m.Dir == "" {
 		t.Fatalf("go list -m fyne.io/fyne/v2 answered no directory (%v) - is the module downloaded?", err)
 	}
-	toolkit := stepIn(t, filepath.Join(m.Dir, "internal", "driver", "glfw", "scroll_speed_default.go"), toolkitStep)
+	toolkit := stepIn(t, filepath.Join(m.Dir, "internal", "driver", "common", "scroll_speed_default.go"), toolkitStep)
 	window := stepIn(t, filepath.Join(root, "internal", "gui", "parts", "wheel_other.go"), windowStep)
 	if toolkit != window {
 		t.Errorf("the toolkit moves %s for a notch and the window divides by %s - set ToolkitNotch to the toolkit's step",

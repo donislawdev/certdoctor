@@ -8,6 +8,19 @@ This file records only what a person would notice by running the program. Intern
 
 ## [Unreleased]
 
+### Changed
+
+- The window shows what each finding rests on, under its sentence, as the terminal does: the
+  addresses each name lookup returned and how long it took, the port of each connection, the TLS
+  version, cipher suite and protocol each address agreed, and every certificate the server
+  presented - subject, host names, issuer, validity dates and SHA-256 fingerprint. Under who signed
+  the certificate it lists the trust stores that hold that signer and those that do not, with the
+  note on what that does not settle. Under a proxy setting, a PAC script or a proxy asked about
+  sign-in it shows the notes on what that row does not settle - the reason the proxy layer can come
+  out undetermined.
+- The environment variables nobody set are listed in the window as one paragraph of names, so a
+  variable that is set stands out instead of being one row among two dozen.
+
 ## [0.3.0] - 2026-11-18
 
 ### Added

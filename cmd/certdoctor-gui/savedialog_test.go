@@ -212,7 +212,7 @@ func findButton(o fyne.CanvasObject, label string) fyne.CanvasObject {
 // TestChooseOpensTheFolderDialogOverTheDialog - Choose stands the toolkit's
 // folder dialog over the save dialog, in the window's words rather than the
 // system's language (OBS206). Choosing a folder in it is not driven here: the
-// answer comes back through URI.Path, read in fyne v2.8.2.
+// answer comes back through URI.Path, read in fyne v2.8.3.
 func TestChooseOpensTheFolderDialogOverTheDialog(t *testing.T) {
 	win, _ := reported(t)
 	win.prefs.SetString(lastFolder, t.TempDir())
