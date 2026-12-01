@@ -33,6 +33,12 @@ This file records only what a person would notice by running the program. Intern
   the days left. Soon means less than a quarter of its validity is left, and never earlier than 30
   days before its end, so a short-lived certificate that renews on schedule does not warn. A
   warning does not change the exit code.
+- When nothing failed, the top line names a certificate that ends soon and gives its end date, for
+  example "Everything assessed passed, but the server's certificate CN=example.com expires on
+  2026-12-11, in 10 days, with less than a quarter of its validity left - after that date clients
+  refuse it". It gives way when the top line already has something else to say - a proxy that
+  wants credentials, a handshake that could not be judged, or this system's own trust store unable
+  to judge the chain - and when the TLS layer has another warning to give.
 - Every trust store that refuses the chain says why on its own line, for example that a certificate
   in the path is past its validity. Until now the reason was only in the JSON output.
 

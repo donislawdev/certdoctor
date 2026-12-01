@@ -179,7 +179,8 @@ func (t timeTally) sentDetail() string {
 }
 
 // endingDetail is the layer's line over a certificate that is still valid and
-// ending. A leaf is named before a certificate after it.
+// ending. A leaf is named before a certificate after it. It closes with
+// report.EndingClose, which is how the verdict knows it.
 func (t timeTally) endingDetail() string {
 	q, who := t.leaf, ""
 	if q.at == ending {
@@ -188,8 +189,8 @@ func (t timeTally) endingDetail() string {
 		q = t.sent
 		who = q.c.Subject + ", which the server sent,"
 	}
-	return fmt.Sprintf("%s expires on %s, %s, with less than a quarter of its validity left - after that date clients refuse it",
-		who, report.When(q.c.NotAfter, preciseEnd(q.c.NotAfter, t.now)), inDays(q.c.NotAfter, t.now))
+	return fmt.Sprintf("%s expires on %s, %s, with less than a quarter of its validity left - %s",
+		who, report.When(q.c.NotAfter, preciseEnd(q.c.NotAfter, t.now)), inDays(q.c.NotAfter, t.now), report.EndingClose)
 }
 
 // preciseEnd says whether an end still ahead is written with its time of day:

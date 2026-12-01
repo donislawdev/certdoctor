@@ -234,8 +234,14 @@ func TestTheClockKeepsItsPlaceInTheLine(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			in := workingInput(presenting(c.chain, c.match))
 			in.Now = clockAt(b2Clock)
-			if got := Ask(context.Background(), in); !strings.HasPrefix(got.Detail, c.opens) {
+			got := Ask(context.Background(), in)
+			if !strings.HasPrefix(got.Detail, c.opens) {
 				t.Errorf("the line opens %q, want %q", got.Detail, c.opens)
+			}
+			// The verdict knows the ending line by its close alone, so no other
+			// line may end with it - least of all one over an ending leaf.
+			if strings.HasSuffix(got.Detail, report.EndingClose) {
+				t.Errorf("a line that is not the ending one closes with report.EndingClose: %q", got.Detail)
 			}
 		})
 	}

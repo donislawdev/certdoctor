@@ -129,7 +129,7 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 
 // sentenceFor picks the verdict sentence and the layer it speaks about.
 //
-// Seven shapes, in this order:
+// Eight shapes, in this order:
 //
 //   - nothing assessed: the settled sentence, because "nothing could be
 //     assessed" reads better than "6 of 6 could not be assessed" and says the
@@ -151,6 +151,9 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but the platform's own store could not judge the chain: said
 //     out loud too, because every program without a store of its own judges
 //     by that one. See platformStoreUndetermined.
+//   - no failure, but a certificate the server sent ends soon and L4 has
+//     nothing else to say: said with its end date, because every client gets
+//     through today and none will after it. See certificateEnding.
 //   - no failure: the settled success sentence when there is nothing else to
 //     say, otherwise "everything assessed passed" and the tail.
 //
@@ -187,6 +190,9 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := platformStoreUndetermined(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+	}
+	if why, about, ok := certificateEnding(results); ok {
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if unknown == 0 && counts[status.Warn] == 0 {
@@ -530,6 +536,32 @@ func platformStoreUndetermined(results []LayerResult) (string, layer.ID, bool) {
 				f.TrustStore.TrustsPresentedChain == nil && f.Summary != "" {
 				return period(f.Summary), r.ID, true
 			}
+		}
+	}
+	return "", "", false
+}
+
+// certificateEnding returns L4's line over a certificate that is still valid and
+// ends soon, when that line is the layer's one warning - ADR157, decided by the
+// owner on 2026-12-01.
+//
+// MEASURED 2026-12-01 ON THE BINARY against a local server presenting a leaf
+// ten days from its end: L4 named the certificate and the date, and the top line
+// gave a count of warnings - the one warning that comes with a date after which
+// every client is refused was left to a number.
+//
+// LAST AMONG THE "BUT" CLAUSES. The ones above say something could not be
+// judged at all, which "everything assessed passed" would otherwise hide, and a
+// run with both keeps this line in its row and in the count of warnings - one
+// "but", as platformStoreUndetermined explains.
+//
+// RECOGNISED BY THE CLOSE L4 WRITES IT WITH, EndingClose, and only on a layer
+// that warns. L4 says that line only when nothing else on the layer is worth
+// saying, so a run whose L4 warns about a name or a chain never reaches it.
+func certificateEnding(results []LayerResult) (string, layer.ID, bool) {
+	for _, r := range results {
+		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, EndingClose) {
+			return period(r.Detail), r.ID, true
 		}
 	}
 	return "", "", false
