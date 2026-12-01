@@ -123,8 +123,9 @@ type Certificate struct {
 	// the same reason tcp.Target exists one layer down.
 	Subject string
 	Issuer  string
-	// NotBefore and NotAfter bound validity. They are reported rather than
-	// judged against a trust store, which is L5's question.
+	// NotBefore and NotAfter bound validity. This layer judges them against
+	// this machine's clock and nothing else - ADR157: whether a store accepts
+	// the chain they sit in is L5's question.
 	NotBefore time.Time
 	NotAfter  time.Time
 	// FingerprintSHA256 identifies this certificate exactly. It is the evidence
@@ -493,17 +494,36 @@ func chainComplete(chain []Certificate) bool {
 	return chain[0].SelfSigned || chain[0].IssuerSent
 }
 
-// detailFor is the layer's one line.
+// shape is everything the layer's one line is chosen from.
+type shape struct {
+	completed, total int
+	chain            []Certificate
+	complete         bool
+	disagreed        bool
+	names            nameTally
+	times            timeTally
+}
+
+// detail is the layer's one line.
 //
 // THE ORDER IS ADR106's: no certificate, then a name the certificate does not
 // cover, then an incomplete chain, then a name covered only by the common
 // name, then addresses that disagree. A name that does not fit fails every
 // client whatever it trusts, so it is said before the chain - completing a
 // chain for a certificate issued to another name would fix nothing.
-func detailFor(completed, total int, chain []Certificate, complete bool, disagreed bool, names nameTally) string {
+//
+// THE CLOCK TAKES THREE PLACES IN IT - ADR157. A leaf outside its validity
+// fails, so it comes with the failures, after the name for the same reason the
+// chain does: a new certificate for the wrong name would still be refused. A
+// certificate after the leaf outside its validity comes right after the missing
+// issuer, which stays first among the warnings because the verdict quotes that
+// sentence when no store built a path. A certificate that is only ending comes
+// last, since it is the one warning about later rather than now.
+func (s shape) detail() string {
+	chain, names := s.chain, s.names
 	switch {
-	case completed == 0:
-		return fmt.Sprintf("none of the %d address(es) completed a TLS handshake", total)
+	case s.completed == 0:
+		return fmt.Sprintf("none of the %d address(es) completed a TLS handshake", s.total)
 	case len(chain) == 0:
 		// A HANDSHAKE COMPLETED AND NOTHING AUTHENTICATED THE SERVER. It has to
 		// come before the branch below, which would otherwise describe a missing
@@ -518,20 +538,26 @@ func detailFor(completed, total int, chain []Certificate, complete bool, disagre
 		// authenticates itself with nothing leaves every trust store on this
 		// machine with nothing to judge.
 		return fmt.Sprintf("%d of %d address(es) completed a handshake and presented no certificate, so nothing on this machine has anything to judge - this is a fact about the server rather than about this machine",
-			completed, total)
+			s.completed, s.total)
 	case names.notCovered > 0:
 		return nameDetail(names)
-	case !complete:
+	case s.times.leafOutside():
+		return s.times.leafDetail()
+	case !s.complete:
 		return fmt.Sprintf("the server presented %d certificate(s) and did not send the issuer of the first one, so only a client that already holds it can build a path",
 			len(chain))
+	case s.times.sentOutside():
+		return s.times.sentDetail()
 	case names.commonOnly > 0:
 		return nameDetail(names)
-	case disagreed:
+	case s.disagreed:
 		return fmt.Sprintf("%d of %d address(es) completed a handshake, and they did not all present the same chain",
-			completed, total)
+			s.completed, s.total)
+	case s.times.isEnding():
+		return s.times.endingDetail()
 	}
 	return fmt.Sprintf("%d of %d address(es) completed a handshake and presented the same chain of %d certificate(s)",
-		completed, total, len(chain))
+		s.completed, s.total, len(chain))
 }
 
 // presentedOf returns the chain the report shows, DER encoded, for L5 to verify.

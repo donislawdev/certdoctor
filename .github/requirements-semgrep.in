@@ -9,8 +9,8 @@
 # Pinned rather than floating, because an unpinned analyser turns somebody
 # else's release into a red build on a commit that changed nothing.
 #
-# LGPL-2.1-or-later, read from the wheel metadata of 1.185.0 on PyPI on
-# 2026-11-23. It reads the tree in CI and is never part of anything this
+# LGPL-2.1-or-later, read from the wheel metadata of 1.186.0 on PyPI on
+# 2026-12-01. It reads the tree in CI and is never part of anything this
 # project ships, so its licence is recorded rather than sieved.
 #
 # This is the one line a person writes. requirements-semgrep.txt beside it is
@@ -32,4 +32,4 @@
 # The date holds back what is younger than a week, the way the cooldown in
 # .github/dependabot.yml does. A security fix is the exception, as it is for
 # Dependabot.
-semgrep==1.185.0
+semgrep==1.186.0
