@@ -16,8 +16,9 @@
 #
 # Resolved 2026-11-02 in python:3.12-slim from spdx-tools==0.8.5, with the
 # hashes and the licences read from https://pypi.org/pypi/<name>/<version>/json
-# the same day. Nothing here reaches a user - it runs beside the build and is
-# never part of it - so the licences are recorded rather than sieved.
+# the same day, and on 2026-12-01 for PyYAML 6.0.4 and uritools 7.0.1. Nothing
+# here reaches a user - it runs beside the build and is never part of it - so
+# the licences are recorded rather than sieved.
 
 # Apache-2.0 - the validator, LICENSE read at the v0.8.5 tag
 spdx-tools==0.8.5 \
@@ -42,10 +43,10 @@ ply==3.11 \
 pyparsing==3.3.3 \
     --hash=sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4
 # MIT
-PyYAML==6.0.3 \
-    --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6 \
-    --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc \
-    --hash=sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5
+PyYAML==6.0.4 \
+    --hash=sha256:93bfb2459195406a518e2f487a9bbf01df240175f31e06f5a252ac6734c7bbf0 \
+    --hash=sha256:50588147ab2c6a59b5f990a4905db80899a6c2bd197e046a6201f1e67587e794 \
+    --hash=sha256:c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7
 # BSD-3-Clause
 rdflib==7.6.0 \
     --hash=sha256:30c0a3ebf4c0e09215f066be7246794b6492e054e782d7ac2a34c9f70a15e0dd
@@ -53,9 +54,9 @@ rdflib==7.6.0 \
 semantic-version==2.10.0 \
     --hash=sha256:de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177
 # MIT
-uritools==7.0.0 \
-    --hash=sha256:110b773e3f8fbaebcdcbe1377d04e418b1985adf69deeca4ed569f3e328cbf48 \
-    --hash=sha256:41a5d1c0ff82d73fc3c59a34e8103f699791d41fff9e3bd272a055249641b889
+uritools==7.0.1 \
+    --hash=sha256:68ef533cebb6b5b6a79cc94c9e8c06d7521e3fe60a11f6689ec51795f25b4617 \
+    --hash=sha256:abf09f899b925fad05407d7f39061318c6be62cce065db727a024daadf96eebf
 # MIT
 xmltodict==1.0.4 \
     --hash=sha256:a4a00d300b0e1c59fc2bfccb53d7b2e88c32f200df138a0dd2229f842497026a
