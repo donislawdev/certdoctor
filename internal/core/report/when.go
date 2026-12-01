@@ -38,3 +38,16 @@ func SentExpired(subject string, notAfter time.Time, precise bool) string {
 func SentNotYetValid(subject string, notBefore time.Time, precise bool) string {
 	return subject + ", which the server sent, is valid only from " + When(notBefore, precise)
 }
+
+// EndingClose is how L4's line over a certificate that is still valid and ends
+// soon closes, and how the verdict knows that line - ADR157, decided by the
+// owner on 2026-12-01: with nothing else to say, the top line quotes it after
+// "everything assessed passed, but".
+//
+// ONE CONSTANT FOR THE LINE AND FOR RECOGNISING IT, the way NotSetSummary
+// serves ADR137. The line opens with the certificate and its end, and the
+// clause naming them cannot be rebuilt here the way SentExpired's is: a leaf
+// another address presented is named in the line and carried nowhere else on
+// the page, since only one row carries a chain. The close is the part of the
+// line that is fixed, and no other line of that layer ends with it.
+const EndingClose = "after that date clients refuse it"

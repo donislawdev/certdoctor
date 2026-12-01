@@ -84,6 +84,60 @@ func TestTheVerdictSaysWhichCertificateIsOutOfTimeAndSince(t *testing.T) {
 	}
 }
 
+// TestTheVerdictGivesTheEndOfACertificateEndingSoon - ADR157, decided by the
+// owner on 2026-12-01: with no failure, L4's line over a certificate that ends
+// soon follows "Everything assessed passed, but", and the verdict points at L4.
+// A "but" about something nobody could judge still goes first, and a warning
+// in L4 about anything else stays a count.
+func TestTheVerdictGivesTheEndOfACertificateEndingSoon(t *testing.T) {
+	left := ", in 10 days, with less than a quarter of its validity left - " + EndingClose
+	leaf := "the server's certificate CN=partner.test expires on 2026-12-11" + left
+	oneOfTwo := "the certificate 1 of 2 address(es) presented, CN=old.partner.test, expires on 2026-12-11" + left
+	sent := "CN=R3, which the server sent, expires on 2026-12-11" + left
+	wpad := LayerResult{ID: layer.Proxy, Status: status.Unknown, Reason: status.ReasonUndetermined, Detail: "a PAC script could not be read"}
+	trusted := row(layer.TrustMatrix, status.Pass, "", storeTrusting("curl"))
+	noStore := row(layer.TrustMatrix, status.Unknown, "none of the 1 store(s) found could be assessed",
+		storeUndetermined(RuntimeSystemStore, "ubuntu", noBundle))
+	for _, c := range []struct {
+		name  string
+		rows  []LayerResult
+		about layer.ID
+		want  string
+	}{
+		{"the server's certificate ends soon: its end in the top line",
+			timedRun(timedTLS(status.Warn, leaf), trusted), layer.TLS,
+			"Everything assessed passed, but " + leaf + ". Warnings in 1 of 6 diagnostic layers."},
+		{"the certificate one address of two presented, which no row carries: the line is still quoted",
+			timedRun(timedTLS(status.Warn, oneOfTwo), trusted), layer.TLS,
+			"Everything assessed passed, but " + oneOfTwo + ". Warnings in 1 of 6 diagnostic layers."},
+		{"a certificate after the leaf ends soon",
+			timedRun(timedTLS(status.Warn, sent), trusted), layer.TLS,
+			"Everything assessed passed, but " + sent + ". Warnings in 1 of 6 diagnostic layers."},
+		{"beside a proxy layer that could not be judged, as on Windows with WPAD on: the end, and the layer counted",
+			[]LayerResult{pass(layer.Context), pass(layer.Resolution), wpad, pass(layer.TCP), timedTLS(status.Warn, leaf), trusted}, layer.TLS,
+			"Everything assessed passed, but " + leaf + ". Warnings in 1 of 6 diagnostic layers. 1 of 6 diagnostic layers could not be assessed."},
+		{"beside the platform with no store: one but, and the store's goes first",
+			timedRun(timedTLS(status.Warn, leaf), noStore), layer.TrustMatrix,
+			"Everything assessed passed, but system-store ubuntu could not be assessed: " + noBundle + ". Warnings in 1 of 6 diagnostic layers. 1 of 6 diagnostic layers could not be assessed."},
+		{"L4 warns about a chain without its issuer: a count, as before",
+			timedRun(timedTLS(status.Warn, l4Incomplete), trusted), noLayer,
+			"Everything assessed passed. Warnings in 1 of 6 diagnostic layers."},
+		{"the close on a layer that does not warn is not the ending line: the status decides, not the words alone",
+			timedRun(timedTLS(status.Pass, leaf), trusted), noLayer,
+			everythingPassed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := Assess(c.rows)
+			if got.Sentence != c.want {
+				t.Errorf("\n got %q\nwant %q", got.Sentence, c.want)
+			}
+			if got.Layer != c.about {
+				t.Errorf("the verdict points at %q, want %q", got.Layer, c.about)
+			}
+		})
+	}
+}
+
 func TestAMomentIsWrittenInUTCWhateverZoneItCameIn(t *testing.T) {
 	warsaw := time.FixedZone("CET", 3600)
 	late := time.Date(2026, 12, 2, 0, 30, 0, 0, warsaw)
