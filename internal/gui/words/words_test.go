@@ -11,7 +11,7 @@ func TestAKeyWithNoTextCannotPassForASentence(t *testing.T) {
 	if got := T("no.such.key"); got != "<no.such.key>" {
 		t.Errorf("a missing key reads %q", got)
 	}
-	for _, m := range []map[Key]string{english, catalogue} {
+	for _, m := range []map[Key]string{english, catalogue, evidence} {
 		for k, s := range m {
 			if strings.TrimSpace(s) == "" {
 				t.Errorf("%s has no words", k)

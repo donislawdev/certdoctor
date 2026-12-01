@@ -271,19 +271,21 @@ func layerDetail(l model.Layer, open int) fyne.CanvasObject {
 	cards := []fyne.CanvasObject{parts.Stack(look.GapTight, head...)}
 	// One card a kind of finding, in the order the report lists them: the
 	// kind is the card's name and how many there are, and the report's own
-	// sentences are the rows.
+	// sentences are the rows, each with its evidence under it. The chain a
+	// server presented follows the card of the handshake that carried it.
 	for _, g := range groups(l.Findings) {
-		var rows []fyne.CanvasObject
-		for i, summary := range g.summaries {
-			if i > 0 {
-				rows = append(rows, parts.Rule())
+		cards = append(cards, findingCard(g))
+		for _, f := range g.findings {
+			if f.Handshake != nil {
+				cards = append(cards, chainCards(f.Handshake.Chain)...)
 			}
-			rows = append(rows, parts.Para(parts.Body, summary))
 		}
-		cards = append(cards, parts.Card(words.Kind(g.kind), parts.Middle(parts.Text(parts.CaptionMuted, strconv.Itoa(len(g.summaries)))), parts.Stack(look.GapRow, rows...)))
+	}
+	if len(l.NotSet) > 0 {
+		cards = append(cards, notSetCard(l.NotSet))
 	}
 	if len(l.Stores) > 0 {
-		cards = append(cards, parts.Card(words.T(words.MatrixCard), parts.Middle(parts.Text(parts.CaptionMuted, strconv.Itoa(len(l.Stores)))), parts.Matrix(l.Stores, open)))
+		cards = append(cards, parts.Card(words.T(words.MatrixCard), countOf(len(l.Stores)), parts.Matrix(l.Stores, open)))
 	}
 	if len(cards) == 1 {
 		cards = append(cards, parts.Empty(words.T(words.EmptyLayer)))
@@ -291,9 +293,31 @@ func layerDetail(l model.Layer, open int) fyne.CanvasObject {
 	return parts.Stack(look.GapCard, cards...)
 }
 
+// findingCard is the card of one kind of finding: each sentence, and under
+// it the evidence the report carries for it.
+func findingCard(g group) fyne.CanvasObject {
+	var rows []fyne.CanvasObject
+	for i, f := range g.findings {
+		if i > 0 {
+			rows = append(rows, parts.Rule())
+		}
+		row := []fyne.CanvasObject{parts.Para(parts.Body, f.Summary)}
+		if evidence := evidenceRows(f); len(evidence) > 0 {
+			row = append(row, parts.Fields(evidence))
+		}
+		rows = append(rows, parts.Stack(look.GapTight, row...))
+	}
+	return parts.Card(words.Kind(g.kind), countOf(len(g.findings)), parts.Stack(look.GapRow, rows...))
+}
+
+// countOf is how many things a card holds, beside its name.
+func countOf(n int) fyne.CanvasObject {
+	return parts.Middle(parts.Text(parts.CaptionMuted, strconv.Itoa(n)))
+}
+
 type group struct {
-	kind      string
-	summaries []string
+	kind     string
+	findings []model.Finding
 }
 
 func groups(findings []model.Finding) []group {
@@ -306,7 +330,7 @@ func groups(findings []model.Finding) []group {
 			at[f.Kind] = i
 			out = append(out, group{kind: f.Kind})
 		}
-		out[i].summaries = append(out[i].summaries, f.Summary)
+		out[i].findings = append(out[i].findings, f)
 	}
 	return out
 }

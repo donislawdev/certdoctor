@@ -72,13 +72,43 @@ type Layer struct {
 	Detail   string
 	Findings []Finding
 	Stores   []Store
+	// NotSet are the variables nobody set whose finding says nothing but
+	// that, by name and in the report's order. The window lists them as one
+	// paragraph of names, as the terminal does (ADR137), so a variable that is
+	// set is not a row among two dozen that are not.
+	NotSet []string
 }
 
-// Finding is one fact a layer found, in the report's own words.
+// Finding is one fact a layer found, in the report's own words, and the
+// evidence the report carries beside it (evidence.go). At most one of the
+// evidence fields is set, by the kind.
 type Finding struct {
 	Kind    string
 	Summary string
+
+	Variable  *Variable
+	Lookup    *Lookup
+	Connect   *Connect
+	Handshake *Handshake
+	Authority *Authority
+	Proxy     *Proxy
+	Script    *Script
+	Challenge *Challenge
+	// Caveats are the report's own sentences about what the finding does not
+	// settle - for a proxy setting, a PAC script and a proxy asked about
+	// sign-in, they are why the layer's answer came out as it did.
+	Caveats []string
 }
+
+// notSetWords and sourceDefault are how the report marks a variable nobody set:
+// the words after its name in its sentence (report.NotSetSummary) and where it
+// was known from (report.SourceDefault). Copies, because the window may not
+// import the report (ADR124), held equal to the report's own by a guard that
+// reads both (internal/guard/window_test.go).
+const (
+	notSetWords   = " is not set"
+	sourceDefault = "default"
+)
 
 // Trust is what one store says of the presented chain: yes, no, or not
 // assessed - three states, never two.
@@ -149,9 +179,18 @@ type wireLayer struct {
 }
 
 type wireFinding struct {
-	Kind       string     `json:"kind"`
-	Summary    string     `json:"summary"`
-	TrustStore *wireStore `json:"trust_store"`
+	Kind       string         `json:"kind"`
+	Summary    string         `json:"summary"`
+	Source     string         `json:"source"`
+	TrustStore *wireStore     `json:"trust_store"`
+	Variable   *wireVariable  `json:"environment_variable"`
+	Lookup     *wireLookup    `json:"name_resolution"`
+	Connect    *wireConnect   `json:"tcp_connect"`
+	Handshake  *wireHandshake `json:"tls_handshake"`
+	Authority  *wireAuthority `json:"signing_authority"`
+	Proxy      *wireProxy     `json:"proxy_stack"`
+	Script     *wireScript    `json:"pac_script"`
+	Challenge  *wireChallenge `json:"proxy_challenge"`
 }
 
 type wireStore struct {
@@ -211,20 +250,34 @@ func Decode(document []byte) (Report, error) {
 }
 
 // layerOf reads one layer. A finding that carries a trust store is a row of
-// the matrix and nothing else, because the matrix is how the window shows it.
+// the matrix and nothing else, because the matrix is how the window shows it,
+// and a variable nobody set is a name in the layer's paragraph of them.
 func layerOf(l wireLayer) Layer {
 	layer := Layer{ID: l.ID, Name: l.Name, Status: l.Status, Detail: l.Detail}
 	if l.Reason != nil {
 		layer.Reason = *l.Reason
 	}
 	for _, f := range l.Findings {
-		if f.TrustStore != nil {
+		switch {
+		case f.TrustStore != nil:
 			layer.Stores = append(layer.Stores, storeOf(*f.TrustStore))
-			continue
+		case saysOnlyNotSet(f):
+			layer.NotSet = append(layer.NotSet, f.Variable.Name)
+		default:
+			layer.Findings = append(layer.Findings, findingOf(f))
 		}
-		layer.Findings = append(layer.Findings, Finding{Kind: f.Kind, Summary: f.Summary})
 	}
 	return layer
+}
+
+// saysOnlyNotSet is the terminal's rule for the paragraph of names (ADR137,
+// internal/adapter/render/notset.go): an absent variable, known from the
+// default, whose sentence is exactly the one L0 writes for that. Anything else
+// - a variable set to nothing, a sentence that says more - keeps its row,
+// because the paragraph shows names and would drop whatever else was said.
+func saysOnlyNotSet(f wireFinding) bool {
+	v := f.Variable
+	return v != nil && !v.Set && f.Source == sourceDefault && f.Summary == v.Name+notSetWords
 }
 
 // storeOf reads one row of the matrix. The store's answer has three states in

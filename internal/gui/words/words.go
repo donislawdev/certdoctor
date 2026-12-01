@@ -642,5 +642,8 @@ func T(k Key) string {
 	if s, ok := catalogue[k]; ok {
 		return s
 	}
+	if s, ok := evidence[k]; ok {
+		return s
+	}
 	return "<" + string(k) + ">"
 }

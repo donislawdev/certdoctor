@@ -9,4 +9,11 @@ package report
 // can drop the sentence only when the sentence is this one, and comparing
 // against the same function is what keeps a longer sentence written for an
 // absent variable some day from being dropped with it.
-func NotSetSummary(name string) string { return name + " is not set" }
+//
+// The window draws the same paragraph and may not import this package, so it
+// holds a copy of notSetWords that a guard keeps equal to this one
+// (internal/guard/window_test.go).
+func NotSetSummary(name string) string { return name + notSetWords }
+
+// notSetWords are the words after the name.
+const notSetWords = " is not set"
