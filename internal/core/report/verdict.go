@@ -275,6 +275,9 @@ func causeOf(results []LayerResult) (string, layer.ID, bool) {
 			cause, named := directly(results, withheld)
 			return cause, r.ID, named
 		}
+		if timed, ok := sentOutOfTime(results, r); ok {
+			return timed, r.ID, true
+		}
 		cause, named := trustCause(r)
 		return cause, r.ID, named
 	}
@@ -370,12 +373,55 @@ func issuerWithheld(results []LayerResult, trust LayerResult) (string, bool) {
 // carriesIncompleteChain says whether the row carrying the chain says the issuer
 // of its leaf did not arrive.
 func carriesIncompleteChain(tls LayerResult) bool {
+	carrier := carrierOf(tls)
+	return carrier != nil && !carrier.ChainComplete
+}
+
+// carrierOf is the L4 row carrying the chain, or nil.
+func carrierOf(tls LayerResult) *TLSHandshake {
 	for _, f := range tls.Findings {
 		if f.Kind == FindingTLSHandshake && f.TLSHandshake != nil && len(f.TLSHandshake.Chain) > 0 {
-			return !f.TLSHandshake.ChainComplete
+			return f.TLSHandshake
 		}
 	}
-	return false
+	return nil
+}
+
+// sentOutOfTime is the verdict over stores that all refuse for one date in the
+// path, when L4's line names the certificate the server sent besides its leaf
+// that is outside its validity - ADR157, decided by the owner.
+//
+// L4 ONLY WARNS ABOUT SUCH A CERTIFICATE, because a client can build its path
+// around it, so the stores decide and the count is theirs. What they cannot say
+// is which certificate and since when, and L4's line can: it is quoted after
+// the count. A leaf outside its validity never reaches this rung - L4 fails
+// over it, and the rung for L4 speaks first.
+//
+// THE LINE IS RECOGNISED BY THE CLAUSE IT OPENS WITH, rebuilt here from a
+// certificate in the chain on the same page by the function L4 wrote it with -
+// never by searching the text. The clause is built with the date alone, which
+// opens the line whether or not L4 added the time of day after it. A store
+// refusing for a date of a certificate the server did not send - an anchor of
+// its own past its end - finds no such clause, and the count speaks with the
+// reason alone, as it did before.
+func sentOutOfTime(results []LayerResult, trust LayerResult) (string, bool) {
+	failure, agreed := agreedFailure(trust.Findings)
+	count, named := sentence(trust.Detail)
+	tls, _ := resultOf(results, layer.TLS)
+	carrier := carrierOf(tls)
+	if !agreed || !named || carrier == nil || (failure != Expired && failure != NotYetValid) {
+		return "", false
+	}
+	for _, c := range carrier.Chain[1:] {
+		opening := SentExpired(c.Subject, c.NotAfter, false)
+		if failure == NotYetValid {
+			opening = SentNotYetValid(c.Subject, c.NotBefore, false)
+		}
+		if strings.HasPrefix(tls.Detail, opening) {
+			return strings.TrimSuffix(count, ".") + " - " + period(tls.Detail), true
+		}
+	}
+	return "", false
 }
 
 // resultOf returns the first result carrying id.
@@ -596,6 +642,16 @@ func trustCause(r LayerResult) (string, bool) {
 // store reports, when there is exactly one and it is not the unknown-authority
 // case the signing-authority sentence already covers.
 func sharedFailure(findings []Finding) (string, bool) {
+	found, agreed := agreedFailure(findings)
+	if !agreed || found == UnknownAuthority {
+		return "", false
+	}
+	return found.Meaning(), true
+}
+
+// agreedFailure returns the one trust failure every refusing store reports,
+// when there is exactly one and it is a declared one.
+func agreedFailure(findings []Finding) (TrustFailure, bool) {
 	var found TrustFailure
 	kinds := 0
 	for _, f := range findings {
@@ -608,10 +664,7 @@ func sharedFailure(findings []Finding) (string, bool) {
 			kinds++
 		}
 	}
-	if kinds != 1 || found == UnknownAuthority || !found.Valid() {
-		return "", false
-	}
-	return found.Meaning(), true
+	return found, kinds == 1 && found.Valid()
 }
 
 // sentence turns a row's detail - written to follow the row's label, so it

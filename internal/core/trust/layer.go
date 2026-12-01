@@ -456,8 +456,21 @@ func summaryOf(store report.TrustStore) string {
 		return fmt.Sprintf("%s %s does NOT trust the presented chain (%d anchors) - %s", store.Runtime, store.Instance,
 			store.TrustAnchorCount, store.RefusalDetail)
 	default:
-		return fmt.Sprintf("%s %s does NOT trust the presented chain (%d anchors)", store.Runtime, store.Instance, store.TrustAnchorCount)
+		return fmt.Sprintf("%s %s does NOT trust the presented chain (%d anchors)%s", store.Runtime, store.Instance,
+			store.TrustAnchorCount, refusedFor(store, " - "))
 	}
+}
+
+// refusedFor is the reason a refusing row gives in its own line, after joint,
+// or nothing for a reason outside the declared list - ADR157, decided by the
+// owner: every refusing row says why. The reason was in --json alone before,
+// as trust_failure, so the terminal, md, html and the window showed a red row
+// without one, and an expired certificate read like an unknown authority.
+func refusedFor(store report.TrustStore, joint string) string {
+	if !store.TrustFailure.Valid() {
+		return ""
+	}
+	return joint + store.TrustFailure.Meaning()
 }
 
 // anchorsOf is the count a trusting row gives, with the certificates of the

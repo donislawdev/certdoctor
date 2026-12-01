@@ -20,6 +20,21 @@ This file records only what a person would notice by running the program. Intern
   out undetermined.
 - The environment variables nobody set are listed in the window as one paragraph of names, so a
   variable that is set stands out instead of being one row among two dozen.
+- When the server's certificate has expired or is not valid yet, the top line names the
+  certificate and the date and gives this machine's clock beside it, for example "The server's
+  certificate CN=example.com expired on 2026-11-30 - this machine's clock reads 2026-12-01 (UTC)".
+  A certificate that is not valid yet adds that a clock behind the real date is the usual cause.
+  The TLS layer now fails over such a certificate, so a run where no trust store could be judged
+  ends with exit code 4 rather than 5.
+- When the server sends a certificate besides its own that has expired, the TLS layer warns and
+  names it. When every trust store that refuses the chain refuses it for that date, the top line
+  says which certificate it is.
+- A certificate the server sent that ends soon is a warning in the TLS layer, with its end date and
+  the days left. Soon means less than a quarter of its validity is left, and never earlier than 30
+  days before its end, so a short-lived certificate that renews on schedule does not warn. A
+  warning does not change the exit code.
+- Every trust store that refuses the chain says why on its own line, for example that a certificate
+  in the path is past its validity. Until now the reason was only in the JSON output.
 
 ## [0.3.0] - 2026-11-18
 

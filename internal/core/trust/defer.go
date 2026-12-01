@@ -92,8 +92,8 @@ func refusedByTheStore(store, target report.TrustStore, name string) row {
 	store.TrustAnchorCount = target.TrustAnchorCount
 	store.NotAssessed = ""
 	return row{store: store, summary: fmt.Sprintf(
-		"%s %s does NOT trust the presented chain (%d anchors) - it judges by %s, which refuses it",
-		store.Runtime, store.Instance, store.TrustAnchorCount, name)}
+		"%s %s does NOT trust the presented chain (%d anchors) - it judges by %s, which refuses it%s",
+		store.Runtime, store.Instance, store.TrustAnchorCount, name, refusedFor(store, ", because "))}
 }
 
 // refusedByTheRuntime keeps a refusal the runtime is certain of whatever the

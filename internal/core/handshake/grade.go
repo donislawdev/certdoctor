@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/report"
 	"github.com/donislawdev/certdoctor/internal/core/status"
@@ -53,6 +54,9 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// address presented its own, and one path handing out a certificate for a
 	// different name is exactly what a client on that path will refuse.
 	names := nameTally{host: in.ServerName}
+	// EVERY CERTIFICATE IS ALSO ASKED ABOUT THE CLOCK - ADR157. One reading for
+	// the whole layer, so the line and every row compare against the same second.
+	times := timeTally{now: in.Now()}
 
 	for i, o := range outcomes {
 		// MatchesFirstAddress KEEPS ITS PUBLISHED MEANING, the same certificate,
@@ -64,6 +68,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 		case o.err == nil && o.shown.Completed:
 			completed++
 			names.count(o.shown)
+			times.count(o.shown, i == carrier)
 			if i != carrier {
 				same := leafOf(o.shown.Chain) == leafOf(firstChain)
 				matches = &same
@@ -75,11 +80,11 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 		default:
 			missed.count(o.err)
 		}
-		findings = append(findings, in.row(o, i == carrier, matches, sameChain))
+		findings = append(findings, in.row(o, i == carrier, matches, sameChain, times.now))
 	}
 
 	complete := chainComplete(firstChain)
-	detail := detailFor(completed, len(addresses), firstChain, complete, others > 0, names)
+	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times}.detail()
 	// ChainWhole travels on EVERY outcome, including the failing ones, because
 	// L5 asks it in order to decide whether a store can be advised at all - and
 	// the case it most needs it for is the FAIL below.
@@ -100,7 +105,12 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// whatever its trust store holds, which is why it is asked here and not in
 	// L5: there, every store would say it does not trust a chain it trusts
 	// perfectly well.
-	case completed == 0, len(firstChain) == 0, names.notCovered > 0:
+	//
+	// A LEAF OUTSIDE ITS VALIDITY BY THIS MACHINE'S CLOCK - ADR157, decided by the
+	// owner. No client builds a path around the leaf, so every client using this
+	// clock refuses it whatever it trusts, and the verdict names the certificate
+	// and the date in this layer's words.
+	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside():
 		graded.Status = status.Fail
 	// THREE WARNINGS, ONE BRANCH, all decided by the owner.
 	//
@@ -117,7 +127,12 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// them, so a run can pass on the address that happened to come first while
 	// a client sent to another refuses. The matrix per chain is for after the first release,
 	// because it changes the shape of --json.
-	case !complete, names.commonOnly > 0, others > 0:
+	//
+	// A CERTIFICATE AFTER THE LEAF OUTSIDE ITS VALIDITY, AND ONE ENDING - ADR157.
+	// A client can build its path around the first, a cross-signed certificate
+	// past its end beside a root that replaced it being the known case, so the
+	// stores in L5 decide. The second still works today.
+	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding():
 		graded.Status = status.Warn
 	default:
 		graded.Status = status.Pass
@@ -371,7 +386,7 @@ func chainsEqual(a, b []Certificate) bool {
 // IT ALWAYS PRODUCES A ROW, including for an address whose handshake never
 // happened, because a report with fewer rows reads as a name with fewer
 // addresses.
-func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain bool) report.Finding {
+func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain bool, now time.Time) report.Finding {
 	body := &report.TLSHandshake{
 		Address:   o.address,
 		Port:      in.Port,
@@ -414,8 +429,9 @@ func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain 
 	}
 
 	return report.Finding{
-		Kind:         report.FindingTLSHandshake,
-		Summary:      summaryFor(o.address, in.Port, o.shown, carriesChain, matchesFirst, sameChain) + nameClause(o.shown.Name, in.ServerName),
+		Kind: report.FindingTLSHandshake,
+		Summary: summaryFor(o.address, in.Port, o.shown, carriesChain, matchesFirst, sameChain) +
+			nameClause(o.shown.Name, in.ServerName) + timeClause(o.shown.Chain, now),
 		Source:       report.SourceDetected,
 		TLSHandshake: body,
 	}
