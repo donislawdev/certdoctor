@@ -114,10 +114,7 @@ func handshakeOf(h wireHandshake) *Handshake {
 		ClientCertificate: h.ClientCertificate != nil && *h.ClientCertificate,
 	}
 	for _, c := range h.Chain {
-		out.Chain = append(out.Chain, Certificate{
-			Subject: c.Subject, Issuer: c.Issuer, Names: c.Names, NotBefore: c.NotBefore, NotAfter: c.NotAfter,
-			Fingerprint: c.Fingerprint, Authority: c.Authority,
-		})
+		out.Chain = append(out.Chain, Certificate(c))
 	}
 	return out
 }
