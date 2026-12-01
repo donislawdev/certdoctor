@@ -32,4 +32,4 @@
 # The date holds back what is younger than a week, the way the cooldown in
 # .github/dependabot.yml does. A security fix is the exception, as it is for
 # Dependabot.
-semgrep==1.185.0
+semgrep==1.186.0
