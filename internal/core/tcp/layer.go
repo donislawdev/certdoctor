@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/netip"
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/report"
@@ -219,6 +218,7 @@ func Ask(ctx context.Context, in Input) Result {
 		}
 	}
 	reached := len(connected)
+	seen := seenIn(findings, addresses, in.Port)
 
 	// A VERDICT AGAINST THESE ADDRESSES REQUIRES THAT THIS LAYER FINISHED TRYING
 	// - ADR58. Both outcomes counted above are facts about US: one is this layer
@@ -243,14 +243,9 @@ func Ask(ctx context.Context, in Input) Result {
 		// perfectly well were all refused. The branch above it stays nil on
 		// purpose: a walk that did not finish trying has not established that
 		// none of them would accept.
-		return Result{Status: status.Fail, Detail: detailFor(reached, addresses), Findings: findings, Connected: connected}
+		return Result{Status: status.Fail, Detail: seen.failed(), Findings: findings, Connected: connected}
 	}
-	return Result{
-		Status:    status.Pass,
-		Detail:    detailFor(reached, addresses),
-		Findings:  findings,
-		Connected: connected,
-	}
+	return Result{Status: seen.grade(), Detail: seen.passed(reached), Findings: findings, Connected: connected}
 }
 
 // unusable names the port this layer was not given, or returns empty.
@@ -414,21 +409,6 @@ func (in Input) finding(address string, outcome report.ConnectOutcome, elapsed t
 	}
 }
 
-// detailFor is the layer's one line.
-//
-// IT NAMES THE FAMILY THAT FAILED RATHER THAN JUST COUNTING, and that is the
-// difference between a sentence and arithmetic. Every IPv6 address failing on a
-// machine with no IPv6 is a fact about the machine and reads as one; the same
-// count without the family reads as a broken destination.
-func detailFor(reached int, addresses []string) string {
-	if reached == 0 {
-		return fmt.Sprintf("none of the %d address(es) this name resolved to accepted a connection%s",
-			len(addresses), familyNote(addresses))
-	}
-	return fmt.Sprintf("%d of %d address(es) accepted a connection%s",
-		reached, len(addresses), familyNote(addresses))
-}
-
 // notFinishedDetail says nothing connected and this layer did not finish trying.
 //
 // IT NAMES BOTH COUNTS RATHER THAN THE WINNING ONE. The reason on the row is a
@@ -450,28 +430,4 @@ func notFinishedDetail(skipped, refused int, addresses []string) string {
 	}
 	return "no address accepted a connection, and this layer did not finish trying: " + why +
 		" - so this is a limit of this run rather than a finding about those addresses"
-}
-
-// familyNote says which families were tried, when there is more than one.
-//
-// IT NEVER NAMES AN ADDRESS, only a family and a count. This sentence goes
-// through the same masking as everything else, and a sentence built out of counts
-// cannot leak one by being written before somebody thought about it.
-func familyNote(addresses []string) string {
-	four, six := 0, 0
-	for _, address := range addresses {
-		parsed, err := netip.ParseAddr(address)
-		switch {
-		case err != nil:
-			continue
-		case parsed.Is4():
-			four++
-		default:
-			six++
-		}
-	}
-	if four == 0 || six == 0 {
-		return ""
-	}
-	return fmt.Sprintf(", across %d IPv4 and %d IPv6", four, six)
 }

@@ -39,6 +39,17 @@ This file records only what a person would notice by running the program. Intern
   refuse it". It gives way when the top line already has something else to say - a proxy that
   wants credentials, a handshake that could not be judged, or this system's own trust store unable
   to judge the chain - and when the TLS layer has another warning to give.
+- The TCP layer says how the addresses that did not connect failed - no route, no answer before
+  the deadline, refused or reset - and which address family they are, so a machine without IPv6
+  is no longer described like a server nobody can reach. When nothing connected, the top line
+  says the same, with the usual cause where the outcomes point at one, for example "the network
+  reported no route to any of them, all IPv6 - the usual cause is that this machine has no IPv6
+  connectivity".
+- An address that does not answer at all, beside one that accepted the connection, is a warning
+  in the TCP layer, because a program that tries addresses one after another waits on it for its
+  whole timeout. When nothing failed, the top line says so after "Everything assessed passed,
+  but". A missing route or a refusal beside a working address stays a pass, because programs move
+  on from those at once. A warning does not change the exit code.
 - Every trust store that refuses the chain says why on its own line, for example that a certificate
   in the path is past its validity. Until now the reason was only in the JSON output.
 

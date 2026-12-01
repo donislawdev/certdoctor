@@ -138,6 +138,54 @@ func TestTheVerdictGivesTheEndOfACertificateEndingSoon(t *testing.T) {
 	}
 }
 
+// TestTheVerdictSaysAnAddressStayedSilent - ADR158, decided by the owner on
+// 2026-12-01: with no failure, L3's warning about a silent address follows
+// "Everything assessed passed, but", before a certificate that ends soon and
+// after anything that could not be judged.
+func TestTheVerdictSaysAnAddressStayedSilent(t *testing.T) {
+	silent := "2 of 4 address(es) accepted a connection, across 2 IPv4 and 2 IPv6 - the 2 IPv6 did not answer within 10 s, so a program that tries them first waits that long before it moves on"
+	ending := "the server's certificate CN=partner.test expires on 2026-12-11, in 10 days, with less than a quarter of its validity left - " + EndingClose
+	tcpWarns := row(layer.TCP, status.Warn, silent)
+	trusted := row(layer.TrustMatrix, status.Pass, "", storeTrusting("curl"))
+	noStore := row(layer.TrustMatrix, status.Unknown, "none of the 1 store(s) found could be assessed",
+		storeUndetermined(RuntimeSystemStore, "ubuntu", noBundle))
+	run := func(tcp, tls, trust LayerResult) []LayerResult {
+		return []LayerResult{pass(layer.Context), pass(layer.Resolution), pass(layer.Proxy), tcp, tls, trust}
+	}
+	for _, c := range []struct {
+		name  string
+		rows  []LayerResult
+		about layer.ID
+		want  string
+	}{
+		{"an address silent beside ones that connected: L3's line",
+			run(tcpWarns, pass(layer.TLS), trusted), layer.TCP,
+			"Everything assessed passed, but " + silent + ". Warnings in 1 of 6 diagnostic layers."},
+		{"and a certificate ending soon: L3 first, in layer order",
+			run(tcpWarns, timedTLS(status.Warn, ending), trusted), layer.TCP,
+			"Everything assessed passed, but " + silent + ". Warnings in 2 of 6 diagnostic layers."},
+		{"and the platform with no store: the store's but first",
+			run(tcpWarns, pass(layer.TLS), noStore), layer.TrustMatrix,
+			"Everything assessed passed, but system-store ubuntu could not be assessed: " + noBundle + ". Warnings in 1 of 6 diagnostic layers. 1 of 6 diagnostic layers could not be assessed."},
+		{"an L3 warning with no line names nothing",
+			run(row(layer.TCP, status.Warn, ""), pass(layer.TLS), trusted), noLayer,
+			"Everything assessed passed. Warnings in 1 of 6 diagnostic layers."},
+		{"an L3 that passes with a line about a missing route says nothing more",
+			run(row(layer.TCP, status.Pass, "2 of 4 address(es) accepted a connection, across 2 IPv4 and 2 IPv6 - the network reported no route to the 2 IPv6"), pass(layer.TLS), trusted), noLayer,
+			everythingPassed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := Assess(c.rows)
+			if got.Sentence != c.want {
+				t.Errorf("\n got %q\nwant %q", got.Sentence, c.want)
+			}
+			if got.Layer != c.about {
+				t.Errorf("the verdict points at %q, want %q", got.Layer, c.about)
+			}
+		})
+	}
+}
+
 func TestAMomentIsWrittenInUTCWhateverZoneItCameIn(t *testing.T) {
 	warsaw := time.FixedZone("CET", 3600)
 	late := time.Date(2026, 12, 2, 0, 30, 0, 0, warsaw)

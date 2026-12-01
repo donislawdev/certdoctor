@@ -129,7 +129,7 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 
 // sentenceFor picks the verdict sentence and the layer it speaks about.
 //
-// Eight shapes, in this order:
+// Nine shapes, in this order:
 //
 //   - nothing assessed: the settled sentence, because "nothing could be
 //     assessed" reads better than "6 of 6 could not be assessed" and says the
@@ -151,6 +151,9 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but the platform's own store could not judge the chain: said
 //     out loud too, because every program without a store of its own judges
 //     by that one. See platformStoreUndetermined.
+//   - no failure, but an address did not answer beside one that connected:
+//     said with how long it stayed silent, because a program trying addresses
+//     in turn waits that long. See silentAddress.
 //   - no failure, but a certificate the server sent ends soon and L4 has
 //     nothing else to say: said with its end date, because every client gets
 //     through today and none will after it. See certificateEnding.
@@ -190,6 +193,9 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := platformStoreUndetermined(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+	}
+	if why, about, ok := silentAddress(results); ok {
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := certificateEnding(results); ok {
@@ -541,6 +547,27 @@ func platformStoreUndetermined(results []LayerResult) (string, layer.ID, bool) {
 	return "", "", false
 }
 
+// silentAddress returns L3's line when that layer warns - ADR158, decided by the
+// owner on 2026-12-01.
+//
+// L3 WARNS FOR ONE THING ONLY: an address that did not answer at all beside
+// one that connected. A program trying addresses one after another waits on it
+// for its whole timeout before it moves on, so a run whose every layer passed
+// still hangs for some programs, and the top line used to give that a count.
+// Recognised by the status, which L3 gives no other outcome - the way the
+// clauses above are recognised by their reason.
+//
+// AFTER THE CLAUSES ABOUT WHAT COULD NOT BE JUDGED, BEFORE certificateEnding:
+// layer order among the warnings, and one "but".
+func silentAddress(results []LayerResult) (string, layer.ID, bool) {
+	for _, r := range results {
+		if r.ID == layer.TCP && r.Status == status.Warn && r.Detail != "" {
+			return period(r.Detail), r.ID, true
+		}
+	}
+	return "", "", false
+}
+
 // certificateEnding returns L4's line over a certificate that is still valid and
 // ends soon, when that line is the layer's one warning - ADR157, decided by the
 // owner on 2026-12-01.
@@ -550,10 +577,11 @@ func platformStoreUndetermined(results []LayerResult) (string, layer.ID, bool) {
 // gave a count of warnings - the one warning that comes with a date after which
 // every client is refused was left to a number.
 //
-// LAST AMONG THE "BUT" CLAUSES. The ones above say something could not be
-// judged at all, which "everything assessed passed" would otherwise hide, and a
-// run with both keeps this line in its row and in the count of warnings - one
-// "but", as platformStoreUndetermined explains.
+// LAST AMONG THE "BUT" CLAUSES. Most of the ones above say something could not
+// be judged at all, which "everything assessed passed" would otherwise hide, and
+// silentAddress is a warning from a layer before this one. A run with any of
+// them keeps this line in its row and in the count of warnings - one "but", as
+// platformStoreUndetermined explains.
 //
 // RECOGNISED BY THE CLOSE L4 WRITES IT WITH, EndingClose, and only on a layer
 // that warns. L4 says that line only when nothing else on the layer is worth
