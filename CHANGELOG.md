@@ -10,6 +10,16 @@ This file records only what a person would notice by running the program. Intern
 
 ### Changed
 
+- A server that speaks only TLS 1.0 or 1.1, or accepts only an old cipher suite, is now named
+  rather than reported as a handshake that did not complete. When the first handshake is refused
+  before any certificate arrives, Cert Doctor tries once more offering TLS 1.0 and every older
+  cipher suite it can speak, and says what the server agreed to. TLS 1.0, TLS 1.1 and RC4 fail,
+  because RFC 8996 and RFC 7465 forbid them. Another old suite, such as 3DES or RSA key exchange,
+  is a warning, because programs written in Go leave it out while other clients may still connect.
+  The certificates from that handshake are judged by the trust matrix as usual.
+- A server that refuses both offers before sending a certificate is now reported as undetermined
+  (exit code 5) rather than failed (exit code 4): it may want a cipher suite Cert Doctor cannot
+  speak, such as finite-field Diffie-Hellman, which other clients connect with.
 - The window shows what each finding rests on, under its sentence, as the terminal does: the
   addresses each name lookup returned and how long it took, the port of each connection, the TLS
   version, cipher suite and protocol each address agreed, and every certificate the server

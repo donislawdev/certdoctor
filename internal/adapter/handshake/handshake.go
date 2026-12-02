@@ -18,6 +18,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/tcp"
@@ -55,21 +56,43 @@ func Shake(mayReach func(address string) error) core.Shake {
 			return core.Presented{}, err
 		}
 
-		var dialer net.Dialer
-		conn, err := dialer.DialContext(ctx, "tcp", target)
-		if err != nil {
-			// L3 CONNECTED TO THIS ADDRESS, so this is a second connection failing
-			// - core.NotOpened. It is named by the connecting adapter's own mapping,
-			// so the two layers say one thing about one kind of event, and by
-			// error value rather than by the system's localised text.
-			return core.Presented{}, core.NotOpened{Words: tcp.Classify(err).Error()}
+		first := attempt(ctx, target, serverName, false)
+		if !first.worthAnOlderOffer() {
+			return first.shown, first.err
 		}
-		// The connection is closed whatever happens next. Nothing is ever sent
-		// over it beyond the handshake itself.
-		defer func() { _ = conn.Close() }()
-
-		return negotiate(ctx, conn, serverName)
+		// THE SAME TARGET, ALREADY PERMITTED, AND ONE MORE CONNECTION TO IT -
+		// ADR159. The server refused the first offer before it sent a
+		// certificate, so the older offer asks what it does accept.
+		return afterOlderOffer(first, attempt(ctx, target, serverName, true))
 	}
+}
+
+// try is one connection and one handshake on it.
+type try struct {
+	shown core.Presented
+	err   error
+	// read says the library had read the server's certificates when the
+	// handshake failed - past that point the server had accepted the offer.
+	read bool
+}
+
+// attempt opens one connection to a permitted target and completes one
+// handshake on it, with the first offer or the older one.
+func attempt(ctx context.Context, target, serverName string, older bool) try {
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "tcp", target)
+	if err != nil {
+		// L3 CONNECTED TO THIS ADDRESS, so this is a second connection failing
+		// - core.NotOpened. It is named by the connecting adapter's own mapping,
+		// so the two layers say one thing about one kind of event, and by
+		// error value rather than by the system's localised text.
+		return try{err: core.NotOpened{Words: tcp.Classify(err).Error()}}
+	}
+	// The connection is closed whatever happens next. Nothing is ever sent
+	// over it beyond the handshake itself.
+	defer func() { _ = conn.Close() }()
+
+	return negotiate(ctx, conn, serverName, older)
 }
 
 // permitted answers with the string to dial, or with the refusal.
@@ -93,8 +116,8 @@ func permitted(mayReach func(address string) error, address string, port int) (s
 }
 
 // negotiate completes the handshake on an open connection and reports what the
-// server presented.
-func negotiate(ctx context.Context, conn net.Conn, serverName string) (core.Presented, error) {
+// server presented. older asks for the older offer - ADR159.
+func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool) try {
 	// requested is written by the callback below and read after the handshake
 	// returns. The callback runs on the handshake's own call path, in this
 	// goroutine, so nothing here is shared between goroutines - the fan-out gives
@@ -106,7 +129,7 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string) (core.Pres
 	// goroutine, like requested.
 	read := false
 
-	client := tls.Client(conn, &tls.Config{
+	config := &tls.Config{
 		// THE NAME IS SENT SEPARATELY FROM THE ADDRESS AND THAT IS THE POINT OF
 		// TLS. SNI decides which certificate a virtual host chooses; the address
 		// decides where the packets go. Sending the address as the name would ask
@@ -144,17 +167,11 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string) (core.Pres
 		// handshake, with nothing in this repository having changed. That is the
 		// same argument the toolchain line in go.mod already carries.
 		//
-		// WHAT IT DELIBERATELY DOES NOT DO, WRITTEN DOWN BECAUSE IT IS A REAL
-		// DIAGNOSTIC GAP: a server speaking only TLS 1.0 or 1.1 - an internal
-		// appliance, which is exactly the machine this tool is for - is refused
-		// by US. Since ADR129 the row says so when the server answers with its
-		// old version: our own library ended the handshake, in its own words,
-		// and the layer says it cannot tell whether another client would
-		// complete it. Answering that properly means trying again at a lower
-		// floor and reporting the old version as the finding, which is a new
-		// behaviour and a new sentence rather than a constant. Open question O10
-		// is the other half of it: a real 1.0 server usually offers only cipher
-		// suites Go has removed, so the version alone would not settle the retry.
+		// A SERVER SPEAKING ONLY TLS 1.0 OR 1.1 - an internal appliance, which
+		// is exactly the machine this tool is for - refuses this first offer, and
+		// the older offer below is what reaches it - ADR159. This floor
+		// stays what a current client sends, so the first answer is the one such
+		// a client gets.
 		MinVersion: tls.VersionTLS12,
 
 		NextProtos: alpn,
@@ -179,12 +196,16 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string) (core.Pres
 			read = true
 			return nil
 		},
-	})
+	}
+	if older {
+		widen(config)
+	}
+	client := tls.Client(conn, config)
 
 	if err := client.HandshakeContext(ctx); err != nil {
-		return core.Presented{}, failure(err, read)
+		return try{err: failure(err, read), read: read}
 	}
-	return presented(client.ConnectionState(), serverName, requested), nil
+	return try{shown: presented(client.ConnectionState(), serverName, requested)}
 }
 
 // presented carries what the standard library established into our own record.
@@ -197,6 +218,7 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string) (core.Pres
 // than as a blank.
 func presented(state tls.ConnectionState, serverName string, requested bool) core.Presented {
 	return core.Presented{
+		Older:                      olderOf(state),
 		Completed:                  true,
 		Version:                    tls.VersionName(state.Version),
 		CipherSuite:                state.CipherSuite,
@@ -283,4 +305,115 @@ func bounded(words string) string {
 		cut--
 	}
 	return words[:cut] + "..."
+}
+
+// THE OLDER OFFER - ADR159, decided by the owner on 2026-12-01, closing open
+// question O10.
+//
+// THIS IS THE ONE PLACE IN THIS PROGRAM THAT OFFERS TLS 1.0 OR A CIPHER SUITE
+// crypto/tls CALLS INSECURE, and a guard keeps it that way (older_test.go in
+// internal/guard). It lives in this file because this file is the one on the
+// dial allowlist that imports crypto/tls. It is what makes an old server answer at all: a server that
+// speaks only TLS 1.0, or only RC4, 3DES or RSA key transport, refuses the
+// first offer before it sends a certificate, and the person reading the report
+// learns nothing but "the handshake did not complete".
+//
+// MEASURED 2026-12-01 WITH PROBE S37 (internal_tools/probes/s37_stare_tls):
+// tls-v1-0 and tls-v1-1.badssl.com completed at TLS 1.0 and 1.1, rc4, 3des and
+// static-rsa.badssl.com with the suite named, and OpenSSL 4.1 agreed with every
+// one it could complete. WHAT IT DOES NOT REACH: finite-field Diffie-Hellman and
+// NULL suites, which go1.27.4 crypto/tls does not implement at all - those
+// servers refuse both offers, and the layer says it cannot tell here whether
+// another client would connect.
+//
+// NOTHING IS TRUSTED OR SENT BECAUSE OF IT. Like the first handshake, this one
+// verifies nothing, sends nothing past the handshake and closes the connection.
+// No GODEBUG is involved: go1.27 removed tls10server, tls3des and tlsrsakex, and
+// the config below is the only switch, for this connection alone.
+
+// widen turns the first offer into the older one: TLS 1.0 as the floor and
+// every cipher suite crypto/tls still implements.
+func widen(config *tls.Config) {
+	config.MinVersion = tls.VersionTLS10
+	config.CipherSuites = everySuite()
+}
+
+// everySuite is every TLS 1.0-1.2 cipher suite crypto/tls implements, the ones
+// it calls secure and the ones it calls insecure.
+//
+// FROM THE LIBRARY'S OWN TWO LISTS, NEVER A LIST OF OURS - inviolable rule 18.
+// The order does not matter: crypto/tls offers them in its own preference order,
+// so a suite a current client offers is still chosen over an old one.
+func everySuite() []uint16 {
+	var ids []uint16
+	for _, suite := range append(tls.CipherSuites(), tls.InsecureCipherSuites()...) {
+		if slices.Contains(suite.SupportedVersions, tls.VersionTLS12) {
+			ids = append(ids, suite.ID)
+		}
+	}
+	return ids
+}
+
+// rc4 is the RC4 suites crypto/tls implements, named by the library's own
+// constants. RFC 7465 section 2 forbids a client from offering them, which is
+// why they fail where the other older suites only warn.
+var rc4 = map[uint16]bool{
+	tls.TLS_RSA_WITH_RC4_128_SHA:         true,
+	tls.TLS_ECDHE_RSA_WITH_RC4_128_SHA:   true,
+	tls.TLS_ECDHE_ECDSA_WITH_RC4_128_SHA: true,
+}
+
+// olderOf says what a completed handshake needed from the older offer.
+//
+// READ FROM WHAT WAS AGREED ALONE, NOT FROM WHICH OFFER WAS MADE. The first
+// offer can agree neither a version below TLS 1.2 nor a suite on the library's
+// insecure list, so it always answers OlderNone - and so does the older offer
+// when it agreed terms the first one carried, a server that refused once and
+// accepted the same thing a moment later.
+func olderOf(state tls.ConnectionState) core.Older {
+	switch {
+	case state.Version < tls.VersionTLS12:
+		return core.OlderVersion
+	case rc4[state.CipherSuite]:
+		return core.OlderRC4
+	case insecure(state.CipherSuite):
+		return core.OlderSuite
+	}
+	return core.OlderNone
+}
+
+// insecure says crypto/tls lists the suite as insecure - and so leaves it out
+// of what it offers unless a program lists it (go1.27.4 cipher_suites.go,
+// disabledCipherSuites holds every one of them).
+func insecure(id uint16) bool {
+	return slices.ContainsFunc(tls.InsecureCipherSuites(), func(s *tls.CipherSuite) bool { return s.ID == id })
+}
+
+// worthAnOlderOffer says the first attempt failed in a way the older offer may
+// answer: refused before the server's certificates arrived, by the server or
+// by our own library. A timeout, a connection that did not open, or a failure
+// after the certificates were read is not about what was offered.
+func (t try) worthAnOlderOffer() bool {
+	var ended core.EndedHere
+	return t.err != nil && !t.read && (errors.Is(t.err, core.ErrRejected) || errors.As(t.err, &ended))
+}
+
+// afterOlderOffer is the answer once both offers were made.
+//
+// THE OLDER ATTEMPT SPEAKS WHEN IT GOT AN ANSWER: completed, ended by our own
+// library, or refused by the server. When it got none - no time left, or its
+// connection did not open - the first attempt's account stands.
+func afterOlderOffer(first, second try) (core.Presented, error) {
+	var ended core.EndedHere
+	switch {
+	case second.err == nil:
+		return second.shown, nil
+	case errors.As(second.err, &ended):
+		return core.Presented{}, second.err
+	case errors.Is(second.err, core.ErrRejected) && !second.read:
+		return core.Presented{}, core.ErrRefusedEveryOffer
+	case errors.Is(second.err, core.ErrRejected):
+		return core.Presented{}, second.err
+	}
+	return first.shown, first.err
 }
