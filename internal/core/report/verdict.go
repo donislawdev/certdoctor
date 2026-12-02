@@ -129,7 +129,7 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 
 // sentenceFor picks the verdict sentence and the layer it speaks about.
 //
-// Nine shapes, in this order:
+// Ten shapes, in this order:
 //
 //   - nothing assessed: the settled sentence, because "nothing could be
 //     assessed" reads better than "6 of 6 could not be assessed" and says the
@@ -154,6 +154,9 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but an address did not answer beside one that connected:
 //     said with how long it stayed silent, because a program trying addresses
 //     in turn waits that long. See silentAddress.
+//   - no failure, but the server completed a handshake only with a cipher
+//     suite programs written in Go leave out: said with the suite, because
+//     every one of them is refused there. See olderSuite.
 //   - no failure, but a certificate the server sent ends soon and L4 has
 //     nothing else to say: said with its end date, because every client gets
 //     through today and none will after it. See certificateEnding.
@@ -196,6 +199,9 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := silentAddress(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+	}
+	if why, about, ok := olderSuite(results); ok {
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := certificateEnding(results); ok {
@@ -478,7 +484,9 @@ func credentialsDemand(results []LayerResult) (string, layer.ID, bool) {
 // assessed nothing about TLS at all.
 //
 // IN LAYER ORDER, LIKE THE OTHER TWO: after the proxy, before the platform's
-// store. Recognised by the reason, the code L4 gives no other outcome.
+// store. Recognised by the reason, which L4 gives to two outcomes only, both a
+// handshake this program could not complete where another client may: its own
+// library ending it, and a server refusing every offer it can make - ADR159.
 func handshakeEndedHere(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {
 		if r.ID == layer.TLS && r.Status == status.Unknown &&
@@ -557,8 +565,8 @@ func platformStoreUndetermined(results []LayerResult) (string, layer.ID, bool) {
 // Recognised by the status, which L3 gives no other outcome - the way the
 // clauses above are recognised by their reason.
 //
-// AFTER THE CLAUSES ABOUT WHAT COULD NOT BE JUDGED, BEFORE certificateEnding:
-// layer order among the warnings, and one "but".
+// AFTER THE CLAUSES ABOUT WHAT COULD NOT BE JUDGED, BEFORE olderSuite and
+// certificateEnding: layer order among the warnings, and one "but".
 func silentAddress(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {
 		if r.ID == layer.TCP && r.Status == status.Warn && r.Detail != "" {

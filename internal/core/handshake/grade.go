@@ -47,8 +47,10 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	others := 0
 
 	// THE OUTCOMES NO SERVER CAN BE BLAMED FOR, counted in the same walk as
-	// everything else here - ADR58, ADR129 and NotOpened.
-	var missed unheard
+	// everything else here - ADR58, ADR129, ADR159 and NotOpened. And EVERY
+	// COMPLETED ADDRESS IS ASKED WHAT IT NEEDED FROM THE OLDER OFFER - ADR159,
+	// like the name: a client sent to the one that needed it is refused.
+	missed, older := unheard{}, olderTally{}
 
 	// EVERY LEAF IS ASKED ABOUT THE NAME, NOT ONLY THE CARRIER'S - ADR106. Each
 	// address presented its own, and one path handing out a certificate for a
@@ -68,6 +70,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 		case o.err == nil && o.shown.Completed:
 			completed++
 			names.count(o.shown)
+			older.count(o.shown)
 			times.count(o.shown, i == carrier)
 			if i != carrier {
 				same := leafOf(o.shown.Chain) == leafOf(firstChain)
@@ -84,7 +87,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	}
 
 	complete := chainComplete(firstChain)
-	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times}.detail()
+	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times, older}.detail()
 	// ChainWhole travels on EVERY outcome, including the failing ones, because
 	// L5 asks it in order to decide whether a store can be advised at all - and
 	// the case it most needs it for is the FAIL below.
@@ -110,7 +113,11 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// owner. No client builds a path around the leaf, so every client using this
 	// clock refuses it whatever it trusts, and the verdict names the certificate
 	// and the date in this layer's words.
-	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside():
+	//
+	// A VERSION BELOW TLS 1.2 OR AN RC4 SUITE - ADR159, decided by the owner.
+	// The RFCs forbid both, so a client following them stops at the server's
+	// hello whatever it trusts.
+	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside(), older.fails():
 		graded.Status = status.Fail
 	// THREE WARNINGS, ONE BRANCH, all decided by the owner.
 	//
@@ -132,7 +139,10 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// A client can build its path around the first, a cross-signed certificate
 	// past its end beside a root that replaced it being the known case, so the
 	// stores in L5 decide. The second still works today.
-	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding():
+	//
+	// A CIPHER SUITE ONLY GO LEAVES OUT - ADR159, decided by the owner. Programs
+	// written in Go refuse it by default, and other clients may connect.
+	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding(), older.warns():
 		graded.Status = status.Warn
 	default:
 		graded.Status = status.Pass
@@ -153,6 +163,10 @@ type unheard struct {
 	// the layer's line quotes.
 	ended int
 	first EndedHere
+	// everyOffer REFUSED BOTH OFFERS BEFORE SENDING A CERTIFICATE - ADR159. A
+	// server that wants a cipher suite this program does not have answers this
+	// way, and other clients may complete it.
+	everyOffer int
 	// unopened ACCEPTED L3's CONNECTION AND NOT THIS LAYER'S - NotOpened. No
 	// handshake was started with them, so nothing they said can be held against
 	// their TLS. firstUnopened is the first such address's account.
@@ -177,6 +191,8 @@ func (u *unheard) count(err error) {
 			u.first = ended
 		}
 		u.ended++
+	case errors.Is(err, ErrRefusedEveryOffer):
+		u.everyOffer++
 	case errors.As(err, &unopened):
 		if u.unopened == 0 {
 			u.firstUnopened = unopened
@@ -205,6 +221,13 @@ func (u unheard) settle(graded *Result, addresses int) bool {
 		graded.Status = status.Unknown
 		graded.Reason = status.ReasonUndetermined
 		graded.Detail = endedDetail(u.ended, addresses, u.first.Words)
+	case u.everyOffer > 0:
+		// THE SAME ARGUMENT AGAIN - ADR159, decided by the owner. Measured with
+		// probe S37: OpenSSL completes dh2048.badssl.com, and FAIL here blamed a
+		// server for a cipher suite this program's library does not have.
+		graded.Status = status.Unknown
+		graded.Reason = status.ReasonUndetermined
+		graded.Detail = everyOfferDetail(u.everyOffer, addresses)
 	case u.unopened > 0:
 		// NO HANDSHAKE WAS STARTED WITH THESE ADDRESSES - NotOpened. The same
 		// argument as ADR58: a verdict against a server's TLS requires that this
@@ -431,7 +454,7 @@ func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain 
 	return report.Finding{
 		Kind: report.FindingTLSHandshake,
 		Summary: summaryFor(o.address, in.Port, o.shown, carriesChain, matchesFirst, sameChain) +
-			nameClause(o.shown.Name, in.ServerName) + timeClause(o.shown.Chain, now),
+			olderClause(o.shown) + nameClause(o.shown.Name, in.ServerName) + timeClause(o.shown.Chain, now),
 		Source:       report.SourceDetected,
 		TLSHandshake: body,
 	}
@@ -476,6 +499,8 @@ func reasonFor(err error) string {
 		return "nothing answered before the deadline"
 	case errors.As(err, &ended):
 		return ended.Error() + undecided
+	case errors.Is(err, ErrRefusedEveryOffer):
+		return err.Error() + undecided
 	}
 	return "the server did not complete a TLS handshake"
 }

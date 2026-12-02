@@ -59,6 +59,40 @@ var (
 	ErrRejected = errors.New("the server did not complete a TLS handshake")
 	// ErrTimeout - nothing answered before the deadline.
 	ErrTimeout = errors.New("nothing answered before the deadline")
+	// ErrRefusedEveryOffer - the server refused the handshake before sending
+	// its certificates, and refused it again when offered everything this
+	// program's library can still speak - ADR159, decided by the owner.
+	//
+	// NOT A FACT ABOUT THE SERVER ALONE. Measured 2026-12-01 with probe S37:
+	// dh1024 and dh2048.badssl.com accept only finite-field Diffie-Hellman,
+	// which crypto/tls does not implement, and OpenSSL 4.1 completes both.
+	ErrRefusedEveryOffer = errors.New("the server refused every TLS version and cipher suite this program can offer, down to TLS 1.0")
+)
+
+// Older says what a handshake needed from the OLDER OFFER - the second attempt
+// the adapter makes, with TLS 1.0 and every cipher suite crypto/tls still has,
+// after the first one was refused before the server's certificates arrived -
+// ADR159, closing open question O10.
+//
+// THE ZERO VALUE IS THE ORDINARY CASE: the handshake completed on the first
+// offer, or on the older one with terms the first offer already carried.
+type Older int
+
+const (
+	// OlderNone - nothing older was needed.
+	OlderNone Older = iota
+	// OlderVersion - a version below TLS 1.2. RFC 8996 sections 4 and 5:
+	// TLS 1.0 and 1.1 "MUST NOT be used", and go1.27.4 crypto/tls offers
+	// neither unless MinVersion asks for it (common.go, supportedVersions).
+	OlderVersion
+	// OlderRC4 - an RC4 cipher suite. RFC 7465 section 2: "TLS clients MUST
+	// NOT include RC4 cipher suites in the ClientHello message".
+	OlderRC4
+	// OlderSuite - a cipher suite crypto/tls leaves out of what it offers
+	// unless a program lists it: 3DES, RSA key transport and CBC with SHA-256
+	// (go1.27.4 cipher_suites.go, disabledCipherSuites). Other clients may
+	// offer it, so this is a warning rather than a failure.
+	OlderSuite
 )
 
 // EndedHere - THIS PROGRAM'S OWN TLS LIBRARY ended the handshake, before it had
@@ -211,6 +245,10 @@ type Presented struct {
 	// the adapter side, where the parsed certificate is, by the standard
 	// library's own matching rules rather than by a copy of them here.
 	Name NameMatch
+	// Older says whether this handshake completed only on the older offer, and
+	// what it needed from it - ADR159. It does not reach --json: Version and
+	// CipherSuite already say what was agreed, and the sentences say the rest.
+	Older Older
 }
 
 // NameMatch is what the leaf says about the name this run asked for.
@@ -502,6 +540,7 @@ type shape struct {
 	disagreed        bool
 	names            nameTally
 	times            timeTally
+	older            olderTally
 }
 
 // detail is the layer's one line.
@@ -519,11 +558,18 @@ type shape struct {
 // issuer, which stays first among the warnings because the verdict quotes that
 // sentence when no store built a path. A certificate that is only ending comes
 // last, since it is the one warning about later rather than now.
+//
+// THE OLDER OFFER TAKES TWO PLACES - ADR159. A version or a cipher suite the
+// RFCs forbid comes first among the failures: a client following them stops at
+// the server's hello, before any certificate. A cipher suite only Go leaves out
+// comes among the warnings, after the ones the trust rung may quote.
 func (s shape) detail() string {
 	chain, names := s.chain, s.names
 	switch {
 	case s.completed == 0:
 		return fmt.Sprintf("none of the %d address(es) completed a TLS handshake", s.total)
+	case s.older.fails():
+		return s.older.detail()
 	case len(chain) == 0:
 		// A HANDSHAKE COMPLETED AND NOTHING AUTHENTICATED THE SERVER. It has to
 		// come before the branch below, which would otherwise describe a missing
@@ -548,6 +594,8 @@ func (s shape) detail() string {
 			len(chain))
 	case s.times.sentOutside():
 		return s.times.sentDetail()
+	case s.older.warns():
+		return s.older.detail()
 	case names.commonOnly > 0:
 		return nameDetail(names)
 	case s.disagreed:

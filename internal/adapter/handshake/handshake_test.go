@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -74,10 +75,25 @@ func mint(t testing.TB, commonName string, parent *minted, isCA bool) minted {
 }
 
 // serve starts a TLS listener on loopback and hands back its address and port.
-//
-// It answers exactly one connection and then stops, which is all any test here
-// needs and means a hung test cannot leave a listener behind.
 func serve(t *testing.T, config *tls.Config) (string, int) {
+	t.Helper()
+	host, port, _ := listen(t, func(conn net.Conn) {
+		// The error is deliberately dropped: several tests here make the
+		// handshake fail on purpose, and a server complaining about it would be
+		// noise rather than a result.
+		_ = tls.Server(conn, config).Handshake()
+	})
+	return host, port
+}
+
+// listen answers every connection on a loopback port with handle, counts them,
+// and stops when the test ends.
+//
+// EVERY CONNECTION, NOT ONE - ADR159. A handshake refused before the server's
+// certificates arrived is asked again with the older offer, on a second
+// connection, and a listener that answered once would leave that one waiting
+// for a reply nobody sends. The count is how a test sees the second one.
+func listen(t *testing.T, handle func(net.Conn)) (string, int, *atomic.Int32) {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -85,17 +101,19 @@ func serve(t *testing.T, config *tls.Config) (string, int) {
 	}
 	t.Cleanup(func() { listener.Close() })
 
+	var accepted atomic.Int32
 	go func() {
-		conn, acceptErr := listener.Accept()
-		if acceptErr != nil {
-			return
+		for {
+			conn, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				return
+			}
+			accepted.Add(1)
+			go func() {
+				defer conn.Close()
+				handle(conn)
+			}()
 		}
-		defer conn.Close()
-		server := tls.Server(conn, config)
-		// The error is deliberately dropped: several tests here make the
-		// handshake fail on purpose, and a server complaining about it would be
-		// noise rather than a result.
-		_ = server.Handshake()
 	}()
 
 	host, port, err := net.SplitHostPort(listener.Addr().String())
@@ -106,7 +124,7 @@ func serve(t *testing.T, config *tls.Config) (string, int) {
 	if _, err := fmt.Sscanf(port, "%d", &number); err != nil {
 		t.Fatalf("reading the port back: %v", err)
 	}
-	return host, number
+	return host, number, &accepted
 }
 
 // bundle is a root, an intermediate under it, and a leaf under that - the shape
