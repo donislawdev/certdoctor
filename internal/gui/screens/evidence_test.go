@@ -102,14 +102,25 @@ func TestWhoSignedItEndsWithItsNote(t *testing.T) {
 	}
 }
 
-// TestEachStoreStandsOnARowOfItsOwn - a store is a runtime and a path with
-// spaces in it, so the list is a row a store, the label beside the first.
-func TestEachStoreStandsOnARowOfItsOwn(t *testing.T) {
-	stores := []string{`java C:\Program Files\Java\jre1.8.0_503`, `git C:\Program Files\Git\cmd\git.exe`}
-	rows := evidenceRows(model.Finding{Authority: &model.Authority{NotHeldBy: stores}})
-	if len(rows) != 2 || rows[0].Label != words.T(words.EvNotHeldBy) || rows[1].Label != "" ||
-		rows[0].Value != stores[0] || rows[1].Value != stores[1] {
-		t.Errorf("rows %+v", rows)
+// TestTheStoresAreOneParagraphEach - ADR160: the stores that hold the signer,
+// and the ones that do not, are one row each under their label, every store
+// whole and in its order, so twelve stores take a paragraph rather than twelve
+// lines above the matrix.
+func TestTheStoresAreOneParagraphEach(t *testing.T) {
+	held := []string{`system-store CurrentUser`}
+	refused := []string{`java C:\Program Files\Java\jre1.8.0_503`, `git C:\Program Files\Git\cmd\git.exe`}
+	rows := evidenceRows(model.Finding{Authority: &model.Authority{HeldBy: held, NotHeldBy: refused}})
+	want := []parts.FieldRow{
+		{Label: words.T(words.EvHeldBy), Value: held[0]},
+		{Label: words.T(words.EvNotHeldBy), Value: refused[0] + ", " + refused[1]},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("rows %+v, want %+v", rows, want)
+	}
+	for i := range want {
+		if rows[i] != want[i] {
+			t.Errorf("row %d is %+v, want %+v", i, rows[i], want[i])
+		}
 	}
 }
 

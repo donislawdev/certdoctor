@@ -444,20 +444,22 @@ func storesOf(rows []row) []report.TrustStore {
 }
 
 // summaryOf is the one line a surface prints without knowing the kind.
+//
+// IT OPENS WITH report.StoreOpening, as every row this layer judges does, so the
+// pages for people can set the rows of one runtime that say the same thing
+// under one heading - ADR160.
 func summaryOf(store report.TrustStore) string {
 	switch {
 	case store.TrustsPresentedChain == nil:
-		return fmt.Sprintf("%s %s could not be assessed: %s", store.Runtime, store.Instance, store.NotAssessed)
+		return report.StoreOpening(store, "") + ": " + store.NotAssessed
 	case *store.TrustsPresentedChain:
-		return fmt.Sprintf("%s %s trusts the presented chain (%s)", store.Runtime, store.Instance, anchorsOf(store))
+		return report.StoreOpening(store, anchorsOf(store))
 	case store.RefusalDetail != "":
 		// THE DETAIL REACHES EVERY SURFACE THROUGH THIS LINE - it is not a key of
 		// the JSON, decided by the owner 2026-10-21 (ADR112).
-		return fmt.Sprintf("%s %s does NOT trust the presented chain (%d anchors) - %s", store.Runtime, store.Instance,
-			store.TrustAnchorCount, store.RefusalDetail)
+		return report.StoreOpening(store, report.StoreAnchors(store.TrustAnchorCount)) + " - " + store.RefusalDetail
 	default:
-		return fmt.Sprintf("%s %s does NOT trust the presented chain (%d anchors)%s", store.Runtime, store.Instance,
-			store.TrustAnchorCount, refusedFor(store, " - "))
+		return report.StoreOpening(store, report.StoreAnchors(store.TrustAnchorCount)) + refusedFor(store, " - ")
 	}
 }
 
@@ -478,11 +480,12 @@ func refusedFor(store report.TrustStore, joint string) string {
 // out of a store of 128 do not read as the whole store. Only a row that trusts
 // carries such a count, so only this line says it.
 func anchorsOf(store report.TrustStore) string {
+	anchors := report.StoreAnchors(store.TrustAnchorCount)
 	if store.UnreadableCount == 0 {
-		return fmt.Sprintf("%d anchors", store.TrustAnchorCount)
+		return anchors
 	}
-	return fmt.Sprintf("%d anchors, and %d certificate(s) in the store the Go library could not read",
-		store.TrustAnchorCount, store.UnreadableCount)
+	return fmt.Sprintf("%s, and %d certificate(s) in the store the Go library could not read",
+		anchors, store.UnreadableCount)
 }
 
 // askProbe runs one probe and turns a panic into an ordinary error, so that a

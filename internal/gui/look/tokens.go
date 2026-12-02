@@ -44,6 +44,10 @@ const (
 	GapButtons = step3
 	// InsetCard is the room a card keeps between its edge and its content.
 	InsetCard = step5
+	// InsetVerdict is the room the verdict card keeps round its words: a step
+	// under a card's, because the card stands above every layer's page and
+	// each line it takes is one the page has not got (ADR160).
+	InsetVerdict = step4
 	// InsetPage is the room between the window's edge and the cards.
 	InsetPage = step6
 	// InsetBar is the room the bars at the top and the foot keep round what

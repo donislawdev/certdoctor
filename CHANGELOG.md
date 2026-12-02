@@ -10,6 +10,19 @@ This file records only what a person would notice by running the program. Intern
 
 ### Changed
 
+- The trust stores of one runtime that give the same answer for the same reason are listed under
+  one line in the terminal, markdown and HTML reports, for example "each of 8 java stores does NOT
+  trust the presented chain". Beneath it each store has its path, its anchor count and its own
+  command, and what the commands share - the rights they need, what to replace and the note - is
+  said once. When every store's command is the same line, as for the two git programs of one
+  installation, it is printed once. The JSON report still has one entry per store.
+- The terminal report leaves a blank line between layers.
+- The notes at the end of the terminal, markdown and HTML reports leave out the two that are about
+  fields only the JSON report has - the schema version and whether this is a container. Both are
+  still in the JSON report.
+- In the window, the verdict's status and the run's details - exit code, time, rights and
+  platform - share one line above the sentence, so a layer's page starts higher. The trust stores
+  that hold the signer, and those that do not, are listed as one paragraph each.
 - A server that speaks only TLS 1.0 or 1.1, or accepts only an old cipher suite, is now named
   rather than reported as a handshake that did not complete. When the first handshake is refused
   before any certificate arrives, Cert Doctor tries once more offering TLS 1.0 and every older

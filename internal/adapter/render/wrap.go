@@ -143,10 +143,19 @@ func writeFlow(b *strings.Builder, lead string, leadWidth, indent int, pieces []
 // LINED UP AFTER THE LABEL rather than under it, so the label column stays
 // empty below a label and the eye finds the next one without reading the text.
 func writeLabelled(b *strings.Builder, label string, pieces []piece) {
-	lead := subIndent + label + " "
+	writeLabelledAt(b, subIndent, label, pieces)
+}
+
+// writeLabelledAt is writeLabelled for a line one level further in - the
+// command under one store of a group, ADR160.
+func writeLabelledAt(b *strings.Builder, indent, label string, pieces []piece) {
+	lead := indent + label + " "
 	writeFlow(b, lead, widthOf(lead), widthOf(lead), pieces)
 }
 
 // subIndent is where the block under a finding starts - the chain, the command,
 // the authority and every note.
 const subIndent = "        "
+
+// memberIndent is where the block under one store of a group starts.
+const memberIndent = subIndent + "  "
