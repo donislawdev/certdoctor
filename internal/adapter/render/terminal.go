@@ -97,6 +97,11 @@ func (t Terminal) writeVerdict(b *strings.Builder, r report.Report) {
 //
 // THE DETAIL WRAPS UNDER ITSELF. A continuation that went back to the left edge
 // would sit in the status column, where the eye looks for the next layer.
+//
+// A BLANK LINE STANDS BETWEEN TWO LAYERS - ADR160, decided by the owner
+// 2026-12-02. A layer's findings run on for dozens of lines, and without it the
+// next layer's row read as one more of them. The other two pages for people
+// part the layers by their headings.
 func (t Terminal) writeLayers(b *strings.Builder, r report.Report) {
 	b.WriteString("\nLAYERS\n")
 
@@ -107,7 +112,10 @@ func (t Terminal) writeLayers(b *strings.Builder, r report.Report) {
 		nameWidth = max(nameWidth, widthOf(row.ID.Name()))
 	}
 
-	for _, row := range r.Layers {
+	for i, row := range r.Layers {
+		if i > 0 {
+			b.WriteString("\n")
+		}
 		lead := fmt.Sprintf("  %s %s  %s  %s",
 			t.badge(row.Status),
 			Paint(row.Status, t.Color, pad(Label(row.Status), labelWidth)),
@@ -304,8 +312,14 @@ func (t Terminal) writeFindings(b *strings.Builder, row report.LayerResult) {
 	// the paragraph below would otherwise go on setting the width of the summary
 	// column for rows it is no longer among.
 	rows, notSet := splitNotSet(row.Findings)
-	columns := measureFindings(rows)
-	for _, finding := range rows {
+	entries := groupStores(rows)
+	columns := measureFindings(headings(entries))
+	for _, e := range entries {
+		if e.group != nil {
+			writeStoreGroup(b, *e.group, columns)
+			continue
+		}
+		finding := e.finding
 		writeFindingRow(b, finding, columns)
 		writeChain(b, finding)
 		writeFix(b, finding)
@@ -575,13 +589,22 @@ func writeFix(b *strings.Builder, finding report.Finding) {
 		return
 	}
 	fix := finding.TrustStore.Fix
+	writeRepair(b, *fix, func() {
+		// THE COMMAND IS ONE PIECE, so it is the one line on this page allowed to
+		// run past the page's width - and it is the line that has to. A command
+		// broken over two lines is pasted as two commands.
+		writeLabelled(b, "run:", []piece{{text: visible(fix.Command)}})
+	})
+}
+
+// writeRepair prints everything said around a command - the elevation before
+// it, the placeholders and the caveat after it - with commands writing what
+// stands between: one row's command, or the stores of a group with theirs.
+func writeRepair(b *strings.Builder, fix report.Fix, commands func()) {
 	if fix.RequiresElevation {
 		writeLabelled(b, "needs elevated rights:", prose(visible(fix.Elevation)))
 	}
-	// THE COMMAND IS ONE PIECE, so it is the one line on this page allowed to run
-	// past the page's width - and it is the line that has to. A command broken
-	// over two lines is pasted as two commands.
-	writeLabelled(b, "run:", []piece{{text: visible(fix.Command)}})
+	commands()
 	if len(fix.Placeholders) > 0 {
 		// NAMED RATHER THAN COUNTED. "Two things to replace" makes somebody hunt;
 		// the words themselves can be searched for in the line above.
@@ -589,6 +612,42 @@ func writeFix(b *strings.Builder, finding report.Finding) {
 	}
 	if fix.Caveat != "" {
 		writeLabelled(b, "note:", prose(visible(fix.Caveat)))
+	}
+}
+
+// writeStoreGroup prints the trust store rows of one runtime that say the same
+// thing under one heading - ADR160 - with every store on a line of its own.
+//
+// THE ELEVATION STILL COMES BEFORE THE FIRST COMMAND, for the reason writeFix
+// gives, so the stores and their commands stand where a single row's command
+// would.
+func writeStoreGroup(b *strings.Builder, g storeGroup, columns findingColumns) {
+	writeFindingRow(b, g.headingFinding(), columns)
+	if g.fix == nil {
+		writeMembers(b, g)
+		return
+	}
+	writeRepair(b, *g.fix, func() { writeMembers(b, g) })
+}
+
+// writeMembers prints the stores of a group, each with its command when theirs
+// differ, and the one command after them when it is the same line for all.
+//
+// A STORE IS DATA, so its instance is one piece and its count wraps after it -
+// a path broken at its space would read as two stores.
+func writeMembers(b *strings.Builder, g storeGroup) {
+	for _, m := range g.members {
+		pieces := []piece{{text: visible(m.instance)}}
+		if m.anchors != "" {
+			pieces = append(pieces, prose(" ("+m.anchors+")")...)
+		}
+		writeFlow(b, subIndent, widthOf(subIndent), widthOf(memberIndent), pieces)
+		if m.command != "" {
+			writeLabelledAt(b, memberIndent, "run:", []piece{{text: visible(m.command)}})
+		}
+	}
+	if g.fix != nil && g.fix.Command != "" {
+		writeLabelled(b, "run:", []piece{{text: visible(g.fix.Command)}})
 	}
 }
 
@@ -900,7 +959,7 @@ func (t Terminal) writeNotes(b *strings.Builder, r report.Report) {
 		b.WriteString("  nothing was skipped and nothing was left undetermined\n")
 		return
 	}
-	for _, note := range r.Notes {
+	for _, note := range notesForPeople(r.Notes) {
 		var pieces []piece
 		if note.Layer != "" {
 			pieces = append(pieces, piece{text: visible(string(note.Layer)), gap: 1})

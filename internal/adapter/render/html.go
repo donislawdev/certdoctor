@@ -172,8 +172,12 @@ func (h HTML) writeFindings(b *strings.Builder, r report.Report) {
 		fmt.Fprintf(b, "<section class=\"findings\" id=\"%s\">\n", anchorFor(row))
 		fmt.Fprintf(b, "<h2>%s - %s</h2>\n", htmlText(row.ID.String()), htmlText(row.ID.Name()))
 		rows, notSet := splitNotSet(row.Findings)
-		for _, finding := range rows {
-			h.writeFinding(b, finding)
+		for _, e := range groupStores(rows) {
+			if e.group != nil {
+				h.writeStoreGroup(b, *e.group)
+				continue
+			}
+			h.writeFinding(b, e.finding)
 		}
 		if len(notSet) > 0 {
 			// One paragraph for every variable nobody set, the source in the label
@@ -274,16 +278,59 @@ func (h HTML) writeFix(b *strings.Builder, finding report.Finding) {
 		return
 	}
 	fix := finding.TrustStore.Fix
+	h.writeRepair(b, *fix, func() { b.WriteString(runItem(fix.Command)) })
+}
+
+// runItem is one command as a list item, in a pre element nothing re-wraps.
+func runItem(command string) string {
+	return fmt.Sprintf("<li>run:<pre class=\"cmd\">%s</pre></li>\n", htmlText(command))
+}
+
+// writeRepair prints everything said around a command, with commands writing
+// what stands between - the shape Terminal's writeRepair gives.
+func (h HTML) writeRepair(b *strings.Builder, fix report.Fix, commands func()) {
 	if fix.RequiresElevation {
 		fmt.Fprintf(b, "<li class=\"elevation\">needs elevated rights: %s</li>\n", htmlText(fix.Elevation))
 	}
-	fmt.Fprintf(b, "<li>run:<pre class=\"cmd\">%s</pre></li>\n", htmlText(fix.Command))
+	commands()
 	if len(fix.Placeholders) > 0 {
 		fmt.Fprintf(b, "<li>replace first: <code>%s</code></li>\n",
 			htmlText(strings.Join(fix.Placeholders, ", ")))
 	}
 	if fix.Caveat != "" {
 		fmt.Fprintf(b, "<li>note: %s</li>\n", htmlText(fix.Caveat))
+	}
+}
+
+// writeStoreGroup prints the trust store rows of one runtime that say the same
+// thing under one heading - ADR160, the grouping the terminal prints.
+func (h HTML) writeStoreGroup(b *strings.Builder, g storeGroup) {
+	fmt.Fprintf(b, "<article class=\"finding\">\n<p class=\"summary\">%s <span class=\"source\">%s</span></p>\n",
+		htmlText(g.heading()), htmlText(g.source.String()))
+	var detail strings.Builder
+	if g.fix == nil {
+		h.writeMembers(&detail, g)
+	} else {
+		h.writeRepair(&detail, *g.fix, func() { h.writeMembers(&detail, g) })
+	}
+	fmt.Fprintf(b, "<ul class=\"detail\">\n%s</ul>\n</article>\n", detail.String())
+}
+
+// writeMembers prints the stores of a group, each with its command when theirs
+// differ, and the one command after them when it is the same line for all.
+func (h HTML) writeMembers(b *strings.Builder, g storeGroup) {
+	for _, m := range g.members {
+		fmt.Fprintf(b, "<li><code>%s</code>", htmlText(m.instance))
+		if m.anchors != "" {
+			fmt.Fprintf(b, " (%s)", htmlText(m.anchors))
+		}
+		if m.command != "" {
+			fmt.Fprintf(b, "\n<ul class=\"detail\">\n%s</ul>\n", runItem(m.command))
+		}
+		b.WriteString("</li>\n")
+	}
+	if g.fix != nil && g.fix.Command != "" {
+		b.WriteString(runItem(g.fix.Command))
 	}
 }
 
@@ -364,7 +411,7 @@ func (h HTML) writeNotes(b *strings.Builder, r report.Report) {
 		return
 	}
 	b.WriteString("<ul>\n")
-	for _, note := range r.Notes {
+	for _, note := range notesForPeople(r.Notes) {
 		b.WriteString("<li>")
 		if note.Layer != "" {
 			fmt.Fprintf(b, "%s ", htmlText(string(note.Layer)))

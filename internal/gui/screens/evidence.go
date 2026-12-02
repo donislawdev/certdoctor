@@ -68,19 +68,6 @@ func (l *rowList) addNoted(label words.Key, value, note string) {
 	}
 }
 
-// addEach puts each item on a row of its own, the label beside the first. A
-// store is a runtime and a path, often with a space in it, so a list of them
-// run together would break inside one and read as two.
-func (l *rowList) addEach(label words.Key, items []string) {
-	for i, item := range items {
-		row := parts.FieldRow{Value: item}
-		if i == 0 {
-			row.Label = words.T(label)
-		}
-		*l = append(*l, row)
-	}
-}
-
 // handshake is what was negotiated, and nothing when the handshake did not
 // finish: a version beside one that never happened would measure nothing.
 // Why it did not finish is in the sentence.
@@ -99,11 +86,17 @@ func (l *rowList) handshake(h model.Handshake) {
 // authority is who signed the leaf, the stores that hold that signer and the
 // ones that do not, and - last and on every row - what that does not settle,
 // the heuristic named as one (inviolable rule 21).
+//
+// THE STORES ARE ONE PARAGRAPH EACH - ADR160, decided by the owner 2026-12-02,
+// the way the variables nobody set are (ADR137). One store a line took twelve
+// lines above the matrix on the development machine. A value is drawn by
+// parts.Path, which breaks only after a separator of a path or at a space, as
+// the matrix draws who chose a store (ADR139).
 func (l *rowList) authority(a model.Authority) {
 	l.add(words.EvSignedBy, a.Issuer)
 	l.add(words.EvLeaf, a.LeafFingerprint)
-	l.addEach(words.EvHeldBy, a.HeldBy)
-	l.addEach(words.EvNotHeldBy, a.NotHeldBy)
+	l.add(words.EvHeldBy, strings.Join(a.HeldBy, ", "))
+	l.add(words.EvNotHeldBy, strings.Join(a.NotHeldBy, ", "))
 	if a.Inspection != "" {
 		l.add(words.EvInspection, fmt.Sprintf(words.T(words.EvInspectionNamed), a.Inspection, a.By))
 	}

@@ -114,8 +114,12 @@ func (m Markdown) writeFindings(b *strings.Builder, r report.Report) {
 		}
 		fmt.Fprintf(b, "\n### %s %s\n\n", mdText(row.ID.String()), mdText(row.ID.Name()))
 		rows, notSet := splitNotSet(row.Findings)
-		for _, finding := range rows {
-			m.writeFinding(b, finding)
+		for _, e := range groupStores(rows) {
+			if e.group != nil {
+				m.writeStoreGroup(b, *e.group)
+				continue
+			}
+			m.writeFinding(b, e.finding)
 		}
 		if len(notSet) > 0 {
 			// One bullet for every variable nobody set, the source in the label for
@@ -185,15 +189,50 @@ func (m Markdown) writeFix(b *strings.Builder, finding report.Finding) {
 		return
 	}
 	fix := finding.TrustStore.Fix
+	m.writeRepair(b, *fix, func() { fmt.Fprintf(b, "  - run:\n\n%s\n", fencedBlock(fix.Command)) })
+}
+
+// writeRepair prints everything said around a command, with commands writing
+// what stands between - the shape Terminal's writeRepair gives.
+func (m Markdown) writeRepair(b *strings.Builder, fix report.Fix, commands func()) {
 	if fix.RequiresElevation {
 		fmt.Fprintf(b, "  - needs elevated rights: %s\n", mdText(fix.Elevation))
 	}
-	fmt.Fprintf(b, "  - run:\n\n%s\n", fencedBlock(fix.Command))
+	commands()
 	if len(fix.Placeholders) > 0 {
 		fmt.Fprintf(b, "  - replace first: %s\n", mdCode(strings.Join(fix.Placeholders, ", ")))
 	}
 	if fix.Caveat != "" {
 		fmt.Fprintf(b, "  - note: %s\n", mdText(fix.Caveat))
+	}
+}
+
+// writeStoreGroup prints the trust store rows of one runtime that say the same
+// thing under one heading - ADR160, the grouping the terminal prints.
+func (m Markdown) writeStoreGroup(b *strings.Builder, g storeGroup) {
+	fmt.Fprintf(b, "- %s  *(%s)*\n", mdText(g.heading()), mdText(g.source.String()))
+	if g.fix == nil {
+		m.writeMembers(b, g)
+		return
+	}
+	m.writeRepair(b, *g.fix, func() { m.writeMembers(b, g) })
+}
+
+// writeMembers prints the stores of a group, each with its command when theirs
+// differ, and the one command after them when it is the same line for all.
+func (m Markdown) writeMembers(b *strings.Builder, g storeGroup) {
+	for _, member := range g.members {
+		line := "  - " + mdCode(member.instance)
+		if member.anchors != "" {
+			line += " (" + mdText(member.anchors) + ")"
+		}
+		b.WriteString(line + "\n")
+		if member.command != "" {
+			fmt.Fprintf(b, "    - run:\n\n%s\n", fencedBlock(member.command))
+		}
+	}
+	if g.fix != nil && g.fix.Command != "" {
+		fmt.Fprintf(b, "  - run:\n\n%s\n", fencedBlock(g.fix.Command))
 	}
 }
 
@@ -266,7 +305,7 @@ func (m Markdown) writeNotes(b *strings.Builder, r report.Report) {
 		b.WriteString("nothing was skipped and nothing was left undetermined\n")
 		return
 	}
-	for _, note := range r.Notes {
+	for _, note := range notesForPeople(r.Notes) {
 		b.WriteString("- ")
 		if note.Layer != "" {
 			fmt.Fprintf(b, "%s ", mdText(string(note.Layer)))

@@ -91,9 +91,8 @@ func refusedByTheStore(store, target report.TrustStore, name string) row {
 	store.TrustFailure = target.TrustFailure
 	store.TrustAnchorCount = target.TrustAnchorCount
 	store.NotAssessed = ""
-	return row{store: store, summary: fmt.Sprintf(
-		"%s %s does NOT trust the presented chain (%d anchors) - it judges by %s, which refuses it%s",
-		store.Runtime, store.Instance, store.TrustAnchorCount, name, refusedFor(store, ", because "))}
+	return row{store: store, summary: report.StoreOpening(store, report.StoreAnchors(store.TrustAnchorCount)) +
+		fmt.Sprintf(" - it judges by %s, which refuses it%s", name, refusedFor(store, ", because "))}
 }
 
 // refusedByTheRuntime keeps a refusal the runtime is certain of whatever the
@@ -128,8 +127,7 @@ func trustedByTheStore(store, target report.TrustStore, name string) row {
 	store.TrustAnchorCount = target.TrustAnchorCount
 	store.UnreadableCount = target.UnreadableCount
 	store.NotAssessed = ""
-	summary := fmt.Sprintf("%s %s trusts the presented chain (%s) - it judges by %s",
-		store.Runtime, store.Instance, anchorsOf(store), name)
+	summary := report.StoreOpening(store, anchorsOf(store)) + " - it judges by " + name
 	if beyond := beyondTheStore(store); beyond != "" {
 		summary += ", and " + beyond
 	}

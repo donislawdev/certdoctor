@@ -156,19 +156,23 @@ LAYERS
                                   machine
       HTTPS_PROXY is set and carries credentials  detected  http://[redacted]@proxy.corp:8080
       not set (default): SSL_CERT_FILE
+
   ! WARN     L1  Name resolution  access_denied  one of the configured resolvers could not be read
+
   ? UNKNOWN  L2  Proxy            probe_error  not implemented
+
   + PASS     L3  TCP
       nothing was found
+
   x FAIL     L4  TLS              unrecognized_output  the presented chain does not reach any trust
                                   anchor this runtime knows about, and the issuer is local to this
                                   machine
+
   ! WARN     L5  Trust matrix     access_denied  one of the configured resolvers could not be read
 
 NOTES
   - [not_implemented] no diagnostic layer is implemented yet
   - L5 [skipped] the run exceeded its overall time budget and did not walk this layer
-  - run.platform.container [undetermined] certdoctor does not detect containers yet
 
 This report contains internal names and paths. Read it before pasting it anywhere.
 `
@@ -268,6 +272,12 @@ func TestARedirectedReportCarriesNoEscapeSequences(t *testing.T) {
 // TestEveryLayerAndEveryNoteReachesThePage is the ban on silence at the
 // rendering layer. A row dropped here is a layer the reader never learns about,
 // and the report would look complete without it.
+//
+// ONE NOTE OF THE FIXTURE STAYS OFF THE PAGE, AND IT IS NAMED HERE RATHER THAN
+// LOOKED UP - ADR160, decided by the owner 2026-12-02. A note about a key only
+// the machine readable document carries is written there alone, and this page
+// prints no container field. Read from the renderer's own list, the exception
+// would pass whatever that list said.
 func TestEveryLayerAndEveryNoteReachesThePage(t *testing.T) {
 	source := everyStatusReport()
 	var page bytes.Buffer
@@ -284,7 +294,11 @@ func TestEveryLayerAndEveryNoteReachesThePage(t *testing.T) {
 		}
 	}
 	for _, note := range source.Notes {
-		if !strings.Contains(page.String(), note.Detail) {
+		reached := strings.Contains(page.String(), note.Detail)
+		switch {
+		case note.Field == "run.platform.container" && reached:
+			t.Errorf("the note about %s reached the page, which prints no such field", note.Field)
+		case note.Field != "run.platform.container" && !reached:
 			t.Errorf("a note saying %q never reached the page", note.Detail)
 		}
 	}
