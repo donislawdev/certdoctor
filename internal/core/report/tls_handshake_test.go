@@ -358,3 +358,60 @@ func TestTheNameAnswerGoesWithALeafAndNowhereElse(t *testing.T) {
 		})
 	}
 }
+
+// aRefusedRow is ADR161: the server refused us for want of a client
+// certificate after its own side arrived, so the row did not complete and still
+// holds what was agreed and presented.
+func aRefusedRow() TLSHandshake {
+	b := aCompletedRow()
+	b.Completed = false
+	b.NotCompleted = "the server asked for a client certificate and refused this program, which sent none"
+	b.ClientCertificateRequested = true
+	return b
+}
+
+// TestARefusalForWantOfAClientCertificateKeepsWhatArrived is ADR161's half of
+// the contract, decided by the owner: the one row that did not complete and
+// still carries evidence, held to every rule of a row that presented something.
+// The accepted row is the canary for the refused ones - a contract refusing
+// every unfinished row with a version would pass the refusals alone.
+func TestARefusalForWantOfAClientCertificateKeepsWhatArrived(t *testing.T) {
+	check := func(body TLSHandshake) string {
+		return Finding{Kind: FindingTLSHandshake, Summary: "a row about one address", Source: SourceDetected,
+			TLSHandshake: &body}.Breach()
+	}
+	if got := check(aRefusedRow()); got != "" {
+		t.Fatalf("the contract refused a server's refusal for want of a client certificate: %s", got)
+	}
+	for _, tc := range []struct {
+		name   string
+		body   func() TLSHandshake
+		refuse string
+	}{
+		{"the request without the version agreed before it",
+			func() TLSHandshake { b := aRefusedRow(); b.Version = ""; return b },
+			"does not say what it agreed and presented"},
+		{"the request without the certificate presented before it",
+			func() TLSHandshake {
+				b := aRefusedRow()
+				b.LeafFingerprintSHA256, b.Chain, b.ChainComplete, b.NameCovered = "", nil, false, nil
+				return b
+			},
+			"does not say what it agreed and presented"},
+		{"a leaf fingerprint that is not the first certificate's",
+			func() TLSHandshake { b := aRefusedRow(); b.LeafFingerprintSHA256 = "bb"; return b },
+			"not the fingerprint of the first certificate"},
+		{"nothing said about the name",
+			func() TLSHandshake { b := aRefusedRow(); b.NameCovered = nil; return b },
+			"does not say whether it covers the name"},
+		{"no request, and still a version",
+			func() TLSHandshake { b := aRefusedRow(); b.ClientCertificateRequested = false; return b },
+			"did not happen"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := check(tc.body()); !strings.Contains(got, tc.refuse) {
+				t.Errorf("the refusal is %q, wanted it to mention %q", got, tc.refuse)
+			}
+		})
+	}
+}

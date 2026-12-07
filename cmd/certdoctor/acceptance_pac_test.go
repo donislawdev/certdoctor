@@ -50,7 +50,7 @@ func TestAPACFileAskingForTenGigabytesLeavesAReport(t *testing.T) {
 	if run.code != 4 && run.code != 5 {
 		t.Errorf("code %d, want the diagnosis's own 4 or 5", run.code)
 	}
-	if document["schema_version"] != "2.5" {
+	if document["schema_version"] != "2.6" {
 		t.Errorf("schema_version %v", document["schema_version"])
 	}
 	outcomes := pacOutcomes(document)

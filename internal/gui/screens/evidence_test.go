@@ -29,6 +29,10 @@ func TestARowShowsOnlyWhatWasEstablished(t *testing.T) {
 		want    []words.Key
 	}{
 		{"a handshake that did not finish", model.Finding{Handshake: &model.Handshake{Version: "TLS 1.3"}}, nil},
+		// A REFUSAL FOR WANT OF A CLIENT CERTIFICATE KEEPS WHAT WAS AGREED - ADR161.
+		{"a server that refused us without a client certificate", model.Finding{Handshake: &model.Handshake{
+			Version: "TLS 1.3", Cipher: "TLS_AES_128_GCM_SHA256", ClientCertificate: true}},
+			[]words.Key{words.EvVersion, words.EvCipher, words.EvClientCertificate}},
 		{"a finished handshake", model.Finding{Handshake: &model.Handshake{Completed: true, Version: "TLS 1.3",
 			Cipher: "TLS_AES_128_GCM_SHA256", ClientCertificate: true}},
 			[]words.Key{words.EvVersion, words.EvCipher, words.EvClientCertificate}},

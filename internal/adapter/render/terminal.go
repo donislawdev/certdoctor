@@ -883,7 +883,10 @@ func bypassWord(bypasses bool) string {
 	return "via proxy"
 }
 
-// handshakeValue is what was negotiated, for a row where anything was.
+// handshakeValue is what was negotiated, for a row where anything was - also
+// one that did not complete because the server refused us for want of a client
+// certificate, ADR161. A row where nothing was negotiated has none of the three
+// and shows nothing.
 //
 // THE REASON A HANDSHAKE FAILED IS DELIBERATELY NOT HERE, for the same reason
 // the outcome is missing from connectValue one function up: it belongs in the
@@ -895,9 +898,6 @@ func bypassWord(bypasses bool) string {
 // is the surface a person reads; the number is in the document a program reads,
 // beside the name, and the contract says which of the two to branch on.
 func handshakeValue(shake report.TLSHandshake) string {
-	if !shake.Completed {
-		return ""
-	}
 	// Assembled by skipping what is absent rather than by joining and trimming.
 	// A protocol nobody agreed on is a real state, and an empty entry in this
 	// list would render as a stray comma that reads like a missing value.

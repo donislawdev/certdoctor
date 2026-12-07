@@ -387,15 +387,18 @@ func TestTheServerAskingUsToAuthenticateIsReported(t *testing.T) {
 
 	asking := serverConfig(leaf, intermediate, true)
 	asking.ClientAuth = tls.RequestClientCert
-	host, port := serve(t, asking)
+	// HOLDING, because a server closing right after the handshake is what a
+	// refusal looks like in TLS 1.3 - ADR161 - and this one only asked.
+	host, port := serveHolding(t, asking)
 
 	shown, err := Shake(func(string) error { return nil })(
 		context.Background(), host, port, "partner.test")
 	if err != nil {
 		t.Fatalf("the handshake failed: %v", err)
 	}
-	if !shown.ClientCertificateRequested {
-		t.Error("the server asked us to authenticate and the report does not say so")
+	if !shown.ClientCertificate.Asked || shown.ClientCertificate.Refused || !shown.Completed {
+		t.Errorf("the server asked us to authenticate and the report says %+v, completed %v",
+			shown.ClientCertificate, shown.Completed)
 	}
 
 	// The other side, without which the assertion above is satisfied by a field
@@ -406,7 +409,7 @@ func TestTheServerAskingUsToAuthenticateIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the handshake failed: %v", err)
 	}
-	if shown.ClientCertificateRequested {
+	if shown.ClientCertificate.Asked {
 		t.Error("a server that asked for nothing was reported as requesting a client certificate")
 	}
 }

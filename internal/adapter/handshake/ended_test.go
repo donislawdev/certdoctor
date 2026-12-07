@@ -146,17 +146,17 @@ func TestTheLibraryEndingTheHandshakeIsToldFromTheServerEndingIt(t *testing.T) {
 // TestTheLibrarysWordsAreBounded: crypto/x509 can quote a field the server
 // chose, so a row must not carry all of it.
 func TestTheLibrarysWordsAreBounded(t *testing.T) {
-	if got := bounded("short"); got != "short" {
+	if got := boundedTo("short", wordsLimit); got != "short" {
 		t.Errorf("words under the limit came back as %q", got)
 	}
 	exact := strings.Repeat("a", wordsLimit)
-	if got := bounded(exact); got != exact {
+	if got := boundedTo(exact, wordsLimit); got != exact {
 		t.Error("words exactly at the limit were cut")
 	}
 	// One byte, then two-byte characters: with an even limit the cut falls
 	// inside one of them, which is the case the walk back exists for.
 	long := "a" + strings.Repeat(string(rune(0x17c)), wordsLimit)
-	got := bounded(long)
+	got := boundedTo(long, wordsLimit)
 	if !strings.HasSuffix(got, "...") || len(got) > wordsLimit+len("...") {
 		t.Errorf("long words came back %d bytes long, without saying they were cut", len(got))
 	}

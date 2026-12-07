@@ -213,6 +213,13 @@ type Presented struct {
 	// meaningless when this is false, and the layer refuses to fill them in - a
 	// negotiated version on a handshake that never happened is a measurement of
 	// something that did not occur.
+	//
+	// ONE EXCEPTION, AND IT IS SAID BY ClientCertificate.Refused - ADR161. A
+	// server that refused us for want of a client certificate did so after its
+	// own side had arrived: the version and suite were agreed and its
+	// certificates read. The handshake did not complete, and everything it
+	// presented is still filled in, because that is what a person asking why
+	// needs to see. arrived is the rule for both.
 	Completed bool
 	// Version is the negotiated version as a name. IT IS THE ONE PLACE WHERE A
 	// NAME RATHER THAN A NUMBER IS THE IDENTITY, and the reason is that the set is
@@ -233,10 +240,11 @@ type Presented struct {
 	// ServerName is what WE sent in SNI. It is ours, not theirs, and is recorded
 	// so a reader can tell which name the certificate was chosen for.
 	ServerName string
-	// ClientCertificateRequested says the server asked us to authenticate. It is
-	// one of the commonest causes of "works in the browser, fails in the tool"
-	// and is invisible from a browser that has a certificate installed.
-	ClientCertificateRequested bool
+	// ClientCertificate is what the server said about authenticating us - ADR161.
+	// A server asking for a certificate is one of the commonest causes of "works
+	// in the browser, fails in the tool", and it is invisible from a browser that
+	// has a certificate installed.
+	ClientCertificate ClientCertificate
 	// Chain is what the server sent, leaf first, exactly as presented. NOT what a
 	// verifier would build: the gap between the two IS the diagnosis in the
 	// commonest real misconfiguration there is.
@@ -249,6 +257,44 @@ type Presented struct {
 	// what it needed from it - ADR159. It does not reach --json: Version and
 	// CipherSuite already say what was agreed, and the sentences say the rest.
 	Older Older
+}
+
+// arrived says the server's side of the handshake arrived: the handshake
+// completed, or the server refused us for want of a client certificate after
+// its own certificates were read - ADR161. A row is described from what was
+// presented in both cases, and only the second says it did not complete.
+//
+// A REFUSAL WITH NO CERTIFICATE IS NOT AN ARRIVAL. The adapter reports one
+// only after the server's certificates were read, so such a record is our own
+// defect, and the row then says so instead of describing a server's side that
+// carried nothing.
+func (p Presented) arrived() bool {
+	return p.Completed || (p.ClientCertificate.Refused && len(p.Chain) > 0)
+}
+
+// ClientCertificate is what one server said about authenticating us - ADR161,
+// decided by the owner on 2026-12-07.
+//
+// MEASURED WITH PROBE S38 (docs/17 section 2t): a server requiring a
+// certificate ends a TLS 1.2 handshake with an alert after its certificates
+// were read, and in TLS 1.3 lets the client finish and refuses on the first
+// read. A server asking optionally and one refusing only in HTTP (nginx with
+// ssl_verify_client on, client-cert-missing.badssl.com) look the same here:
+// both finish the handshake and say nothing more. The adapter tells them apart
+// only by what arrives, never by an alert number - crypto/tls keeps that type
+// unexported.
+type ClientCertificate struct {
+	// Asked says the server asked for a client certificate in the handshake.
+	Asked bool
+	// Refused says the server ended the connection when we sent none. It
+	// implies Asked.
+	Refused bool
+	// Authorities is at most two of the authorities the request named, each
+	// rendered by the program's one name renderer and cut to a ceiling - the
+	// server chose them. Named is how many the request named in all, counting
+	// the ones that could not be read, so a sentence can say how many more.
+	Authorities []string
+	Named       int
 }
 
 // NameMatch is what the leaf says about the name this run asked for.
@@ -313,8 +359,8 @@ type Result struct {
 	Detail   string
 	Findings []report.Finding
 	// Presented is the chain the report shows, DER encoded, leaf first - the seam
-	// L5 reads. It is EMPTY when no handshake completed, and L5 treats that as
-	// nothing to judge rather than as a store failing.
+	// L5 reads. It is EMPTY when no server's side arrived (arrived), and L5
+	// treats that as nothing to judge rather than as a store failing.
 	Presented [][]byte
 	// ChainWhole says whether the issuer of the leaf actually arrived - the
 	// second half of the seam L5 reads, and the half that decides whether a store
@@ -541,6 +587,7 @@ type shape struct {
 	names            nameTally
 	times            timeTally
 	older            olderTally
+	client           clientTally
 }
 
 // detail is the layer's one line.
@@ -563,6 +610,12 @@ type shape struct {
 // RFCs forbid comes first among the failures: a client following them stops at
 // the server's hello, before any certificate. A cipher suite only Go leaves out
 // comes among the warnings, after the ones the trust rung may quote.
+//
+// A REQUEST FOR A CLIENT CERTIFICATE TAKES TWO PLACES TOO - ADR161. A refusal
+// comes last among the failures: the others are faults of the server that
+// every client meets, and this one is a requirement a client can meet. A
+// request the server did not enforce in the handshake comes among the
+// warnings after the two the trust rungs quote and before the older suite.
 func (s shape) detail() string {
 	chain, names := s.chain, s.names
 	switch {
@@ -589,11 +642,15 @@ func (s shape) detail() string {
 		return nameDetail(names)
 	case s.times.leafOutside():
 		return s.times.leafDetail()
+	case s.client.refuses():
+		return s.client.detail()
 	case !s.complete:
 		return fmt.Sprintf("the server presented %d certificate(s) and did not send the issuer of the first one, so only a client that already holds it can build a path",
 			len(chain))
 	case s.times.sentOutside():
 		return s.times.sentDetail()
+	case s.client.asks():
+		return s.client.detail()
 	case s.older.warns():
 		return s.older.detail()
 	case names.commonOnly > 0:
@@ -673,9 +730,14 @@ func firstShown(outcomes []outcome) *Presented {
 // handshake completed and carries no leaf fingerprint - so this is not the
 // place that reports it, only the place that stops it from deciding what
 // everybody else sees.
+//
+// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE CAN BE ONE - ADR161,
+// decided by the owner. Its certificates were read before it refused, and L5
+// judging them answers the other half of the question: once a client has a
+// certificate, does this machine trust the server.
 func carrierIndex(outcomes []outcome) int {
 	for i, o := range outcomes {
-		if o.err != nil || !o.shown.Completed || len(o.shown.Chain) == 0 {
+		if o.err != nil || !o.shown.arrived() || len(o.shown.Chain) == 0 {
 			continue
 		}
 		return i

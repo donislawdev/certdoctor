@@ -154,6 +154,9 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but an address did not answer beside one that connected:
 //     said with how long it stayed silent, because a program trying addresses
 //     in turn waits that long. See silentAddress.
+//   - no failure, but the server asked for a client certificate and completed
+//     the handshake without one: said with what it asked for, because it may
+//     still turn away a client that has none. See clientCertificateAsked.
 //   - no failure, but the server completed a handshake only with a cipher
 //     suite programs written in Go leave out: said with the suite, because
 //     every one of them is refused there. See olderSuite.
@@ -199,6 +202,9 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := silentAddress(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+	}
+	if why, about, ok := clientCertificateAsked(results); ok {
 		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
 	}
 	if why, about, ok := olderSuite(results); ok {
@@ -565,8 +571,8 @@ func platformStoreUndetermined(results []LayerResult) (string, layer.ID, bool) {
 // Recognised by the status, which L3 gives no other outcome - the way the
 // clauses above are recognised by their reason.
 //
-// AFTER THE CLAUSES ABOUT WHAT COULD NOT BE JUDGED, BEFORE olderSuite and
-// certificateEnding: layer order among the warnings, and one "but".
+// AFTER THE CLAUSES ABOUT WHAT COULD NOT BE JUDGED, BEFORE clientCertificateAsked,
+// olderSuite and certificateEnding: layer order among the warnings, and one "but".
 func silentAddress(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {
 		if r.ID == layer.TCP && r.Status == status.Warn && r.Detail != "" {

@@ -273,7 +273,7 @@ import (
 // with this value or memory_ceiling on the row. A consumer that refused an
 // outcome it does not know refuses this one, which is the reason it is a
 // version and not a quiet addition.
-const SchemaVersion = "2.5"
+const SchemaVersion = "2.6"
 
 // JSON renders the machine readable report.
 //
@@ -1073,11 +1073,16 @@ func tlsHandshakeOf(finding report.Finding) *jsonTLSHandshake {
 		covered := *shake.NameCovered
 		body.NameCovered = &covered
 	}
-	if !shake.Completed {
+	if !shake.Completed && !shake.ClientCertificateRequested {
 		// NOTHING WAS NEGOTIATED, SO NOTHING IS FILLED IN. The core refuses a row
 		// that says otherwise, and this is the same refusal expressed as a
 		// document: the reader gets nulls rather than zero values that read as
 		// measurements.
+		//
+		// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE IS THE ONE
+		// ROW THAT DID NOT COMPLETE AND IS FILLED IN - ADR161, schema 2.6. Its
+		// side arrived before it refused, and client_certificate_requested is
+		// what says so.
 		return &body
 	}
 
