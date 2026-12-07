@@ -10,6 +10,16 @@ This file records only what a person would notice by running the program. Intern
 
 ### Changed
 
+- The top line counts the layers that had nothing to check apart from those that could not be
+  assessed, for example "1 of 6 diagnostic layers could not be assessed, and 3 had nothing to
+  check." A layer has nothing to check when the target is an IP address and there is no name to
+  look up, when the target is an http:// address and there is no TLS to look at, or when nothing
+  connected for it to examine. The exit code does not change.
+- When the target is an http:// address, the top line says that no TLS handshake was attempted and
+  to give the https:// address, instead of only "Everything assessed passed".
+- When the target is an IP address that does not accept a connection, the TCP layer and the top
+  line say "the address given as the target did not accept a connection" instead of speaking of a
+  name that resolved to it.
 - The trust stores of one runtime that give the same answer for the same reason are listed under
   one line in the terminal, markdown and HTML reports, for example "each of 8 java stores does NOT
   trust the presented chain". Beneath it each store has its path, its anchor count and its own

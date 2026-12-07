@@ -79,11 +79,14 @@ func inspected(summary string, held AnchorHolding) Finding {
 	return f
 }
 
-// row is a layer result with the detail its layer would have written.
+// row is a layer result with the detail its layer would have written. An
+// unknown one is a layer that could not be assessed - the probe fell over - and
+// a layer with nothing to check is skipped's, because the tail counts the two
+// apart (ADR162).
 func row(id layer.ID, s status.Status, detail string, findings ...Finding) LayerResult {
 	r := LayerResult{ID: id, Status: s, Detail: detail, Findings: findings}
 	if s == status.Unknown {
-		r.Reason = status.ReasonNothingToCheck
+		r.Reason = status.ReasonProbeError
 	}
 	return r
 }
@@ -173,8 +176,13 @@ func TestTheVerdictPointsAtTheLayerItsSentenceSpeaksAbout(t *testing.T) {
 // an absent value reads as a decision rather than as a forgotten field.
 const noLayer layer.ID = ""
 
-func pass(id layer.ID) LayerResult                { return row(id, status.Pass, "") }
-func skipped(id layer.ID, why string) LayerResult { return row(id, status.Unknown, why) }
+func pass(id layer.ID) LayerResult { return row(id, status.Pass, "") }
+
+// skipped is a layer that ran and had nothing to check - what L3, L4 and L5
+// write under a layer that established nothing, and L1 over an address.
+func skipped(id layer.ID, why string) LayerResult {
+	return LayerResult{ID: id, Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: why}
+}
 
 // causeScenarios are the bench scenarios of docs/21 written as rows, with the
 // sentence each must produce at the top of the report and the layer that
@@ -191,7 +199,7 @@ var causeScenarios = []struct {
 			row(layer.Resolution, status.Fail, "neither view found an address for this name, and at least one of them said so"),
 			skipped(layer.Proxy, "x"), skipped(layer.TCP, "nothing to connect to"), skipped(layer.TLS, "x"), skipped(layer.TrustMatrix, "x")},
 		about: layer.Resolution,
-		want:  "Neither view found an address for this name, and at least one of them said so. 4 of 6 diagnostic layers could not be assessed.",
+		want:  "Neither view found an address for this name, and at least one of them said so. 4 of 6 diagnostic layers had nothing to check.",
 	},
 	{
 		name: "no address accepts a connection: L3 is the cause and L4/L5 are consequences",
@@ -199,7 +207,7 @@ var causeScenarios = []struct {
 			row(layer.TCP, status.Fail, "none of the 2 address(es) this name resolved to accepted a connection"),
 			skipped(layer.TLS, "x"), skipped(layer.TrustMatrix, "x")},
 		about: layer.TCP,
-		want:  "None of the 2 address(es) this name resolved to accepted a connection. 2 of 6 diagnostic layers could not be assessed.",
+		want:  "None of the 2 address(es) this name resolved to accepted a connection. 2 of 6 diagnostic layers had nothing to check.",
 	},
 	{
 		name: "the direct route fails and a proxy applies: the measurement stays the cause and says which route it was - ADR114",
@@ -210,7 +218,7 @@ var causeScenarios = []struct {
 		about: layer.TCP,
 		want: "None of the 2 address(es) this name resolved to accepted a connection, but that was measured on the " +
 			"direct route, and a proxy applies to this URL - a program set to use it goes through the proxy instead. " +
-			"2 of 6 diagnostic layers could not be assessed.",
+			"2 of 6 diagnostic layers had nothing to check.",
 	},
 	{
 		name: "a name only the proxy resolves: L1 is the cause and says it looked directly",
@@ -221,7 +229,7 @@ var causeScenarios = []struct {
 		about: layer.Resolution,
 		want: "Neither view found an address for this name, but that was measured on the direct route, and a proxy " +
 			"applies to this URL - a program set to use it goes through the proxy instead. " +
-			"3 of 6 diagnostic layers could not be assessed.",
+			"3 of 6 diagnostic layers had nothing to check.",
 	},
 	{
 		name: "S-5 through a proxy: the server is still to blame, on the route that was measured",
@@ -241,7 +249,7 @@ var causeScenarios = []struct {
 			row(layer.Proxy, status.Pass, "", Finding{Kind: FindingProxyStack, Summary: "no proxy named"}),
 			skipped(layer.TCP, "x"), skipped(layer.TLS, "x"), skipped(layer.TrustMatrix, "x")},
 		about: layer.Resolution,
-		want:  "Neither view found an address for this name. 3 of 6 diagnostic layers could not be assessed.",
+		want:  "Neither view found an address for this name. 3 of 6 diagnostic layers had nothing to check.",
 	},
 	{
 		name: "S-5 the server forgot its intermediate: every trust row is red and the server is still to blame",
@@ -493,39 +501,39 @@ var causeScenarios = []struct {
 	{
 		name: "OBS211 our own TLS library ended the handshake, measured with probe S30: the top line says so instead of blaming the server",
 		rows: []LayerResult{pass(layer.Context), pass(layer.Resolution), pass(layer.Proxy), pass(layer.TCP),
-			endedHere(), row(layer.TrustMatrix, status.Unknown, "no certificate from the server reached this program")},
+			endedHere(), skipped(layer.TrustMatrix, "no certificate from the server reached this program")},
 		about: layer.TLS,
-		want:  "Everything assessed passed, but " + l4Ended + ". 2 of 6 diagnostic layers could not be assessed.",
+		want:  "Everything assessed passed, but " + l4Ended + ". 1 of 6 diagnostic layers could not be assessed, and 1 had nothing to check.",
 	},
 	{
 		name: "the proxy wants credentials AND our library ended the handshake: one but, the proxy's first in layer order",
 		rows: []LayerResult{pass(layer.Context), pass(layer.Resolution),
 			{ID: layer.Proxy, Status: status.Unknown, Reason: status.ReasonCredentialsRequired, Detail: wantsCreds},
-			pass(layer.TCP), endedHere(), row(layer.TrustMatrix, status.Unknown, "no certificate from the server reached this program")},
+			pass(layer.TCP), endedHere(), skipped(layer.TrustMatrix, "no certificate from the server reached this program")},
 		about: layer.Proxy,
-		want:  "Everything assessed passed, but " + wantsCreds + ". 3 of 6 diagnostic layers could not be assessed.",
+		want:  "Everything assessed passed, but " + wantsCreds + ". 2 of 6 diagnostic layers could not be assessed, and 1 had nothing to check.",
 	},
 	{
 		name: "the second connection made for the handshake did not open, measured on untrusted-root.badssl.com 2026-11-12: the top line says so instead of blaming the server",
 		rows: []LayerResult{pass(layer.Context), pass(layer.Resolution), pass(layer.Proxy), pass(layer.TCP),
-			notOpened(), row(layer.TrustMatrix, status.Unknown, "no certificate from the server reached this program")},
+			notOpened(), skipped(layer.TrustMatrix, "no certificate from the server reached this program")},
 		about: layer.TLS,
-		want:  "Everything assessed passed, but " + l4NotOpened + ". 2 of 6 diagnostic layers could not be assessed.",
+		want:  "Everything assessed passed, but " + l4NotOpened + ". 1 of 6 diagnostic layers could not be assessed, and 1 had nothing to check.",
 	},
 	{
 		name: "the proxy wants credentials AND the handshake's connection did not open: one but, the proxy's first in layer order",
 		rows: []LayerResult{pass(layer.Context), pass(layer.Resolution),
 			{ID: layer.Proxy, Status: status.Unknown, Reason: status.ReasonCredentialsRequired, Detail: wantsCreds},
-			pass(layer.TCP), notOpened(), row(layer.TrustMatrix, status.Unknown, "no certificate from the server reached this program")},
+			pass(layer.TCP), notOpened(), skipped(layer.TrustMatrix, "no certificate from the server reached this program")},
 		about: layer.Proxy,
-		want:  "Everything assessed passed, but " + wantsCreds + ". 3 of 6 diagnostic layers could not be assessed.",
+		want:  "Everything assessed passed, but " + wantsCreds + ". 2 of 6 diagnostic layers could not be assessed, and 1 had nothing to check.",
 	},
 	{
 		name: "an L4 that could not be assessed for another reason is not quoted: the code decides, never the words",
 		rows: []LayerResult{pass(layer.Context), pass(layer.Resolution), pass(layer.Proxy), pass(layer.TCP),
-			row(layer.TLS, status.Unknown, l4Ended), row(layer.TrustMatrix, status.Unknown, "no certificate from the server reached this program")},
+			row(layer.TLS, status.Unknown, l4Ended), skipped(layer.TrustMatrix, "no certificate from the server reached this program")},
 		about: noLayer,
-		want:  "Everything assessed passed. 2 of 6 diagnostic layers could not be assessed.",
+		want:  "Everything assessed passed. 1 of 6 diagnostic layers could not be assessed, and 1 had nothing to check.",
 	},
 	{
 		name: "S-5 with the platform's row undetermined: a failure outranks it, the server is still to blame, and only the assessed stores are counted",

@@ -79,6 +79,12 @@ type Input struct {
 	// A nil one means the layer was given no way to know, which is our defect and
 	// is reported as one - not as a machine with nothing to connect to.
 	Addresses func() []string
+	// GivenAsAddress says, at walk time like Addresses, whether the target was an
+	// address rather than a name. L1 answers it, because L1 is the one place that
+	// tells the two apart (ADR62), and this layer only words its line by it: "this
+	// name resolved to" is untrue about an address nobody resolved - ADR162. A nil
+	// one reads as a name, which is the wording this layer had before.
+	GivenAsAddress func() bool
 	// Port is the port to try, taken from the target URL.
 	Port int
 	// Connect is how a connection is opened. A nil one refuses everything, the
@@ -218,7 +224,7 @@ func Ask(ctx context.Context, in Input) Result {
 		}
 	}
 	reached := len(connected)
-	seen := seenIn(findings, addresses, in.Port)
+	seen := seenIn(findings, addresses, in.Port, in.GivenAsAddress != nil && in.GivenAsAddress())
 
 	// A VERDICT AGAINST THESE ADDRESSES REQUIRES THAT THIS LAYER FINISHED TRYING
 	// - ADR58. Both outcomes counted above are facts about US: one is this layer

@@ -45,7 +45,7 @@ func TestTheVerdictSaysWhatTheOlderOfferWasNeededFor(t *testing.T) {
 			"The server completed a handshake only at TLS 1.0, which RFC 8996 retired - programs written in Go and other clients following it refuse that unless configured to allow it."},
 		{"every offer refused: what could not be judged, after but",
 			run(pass(layer.TCP), LayerResult{ID: layer.TLS, Status: status.Unknown, Reason: status.ReasonUndetermined, Detail: refused}, nothing), layer.TLS,
-			"Everything assessed passed, but " + refused + ". 2 of 6 diagnostic layers could not be assessed."},
+			"Everything assessed passed, but " + refused + ". 1 of 6 diagnostic layers could not be assessed, and 1 had nothing to check."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := Assess(c.rows)

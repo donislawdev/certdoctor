@@ -129,7 +129,7 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 
 // sentenceFor picks the verdict sentence and the layer it speaks about.
 //
-// Ten shapes, in this order:
+// Twelve shapes, in this order:
 //
 //   - nothing assessed: the settled sentence, because "nothing could be
 //     assessed" reads better than "6 of 6 could not be assessed" and says the
@@ -142,6 +142,9 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but the proxy this URL goes through wants credentials: said
 //     out loud, because this program connects directly and a runtime that
 //     goes through the proxy does not.
+//   - no failure, but the target was given as an http:// address: said with
+//     L4's own line, because nothing about TLS was looked at and the counts
+//     behind the sentence would not say so. See targetWithoutTLS.
 //   - no failure, but this program's own TLS library ended the handshakes it
 //     could not complete: said out loud, because nothing about TLS was judged.
 //     See handshakeEndedHere.
@@ -179,6 +182,7 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, layer.ID) {
 	total := len(results)
 	unknown := counts[status.Unknown]
+	idle := idleIn(results)
 	switch {
 	case total == 0 || unknown == total:
 		return nothingAssessed, ""
@@ -187,36 +191,39 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		if !named {
 			cause, about = fmt.Sprintf("Failures in %d of %d diagnostic layers.", counts[status.Fail], total), ""
 		}
-		return cause + tail(counts, total, named), about
+		return cause + tail(counts, idle, total, named), about
 	}
 	if demand, about, ok := credentialsDemand(results); ok {
-		return everythingAssessedPassed + ", but " + demand + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + demand + tail(counts, idle, total, false), about
+	}
+	if why, about, ok := targetWithoutTLS(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := handshakeEndedHere(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := handshakeNotOpened(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := platformStoreUndetermined(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := silentAddress(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := clientCertificateAsked(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := olderSuite(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := certificateEnding(results); ok {
-		return everythingAssessedPassed + ", but " + why + tail(counts, total, false), about
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if unknown == 0 && counts[status.Warn] == 0 {
 		return everythingPassed, ""
 	}
-	return everythingAssessedPassed + "." + tail(counts, total, false), ""
+	return everythingAssessedPassed + "." + tail(counts, idle, total, false), ""
 }
 
 // tail is what follows the cause: the counts the sentence used to consist of.
@@ -224,7 +231,18 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 // The failure count is stated only when a cause was named and more than one
 // layer failed, because then the sentence names one and the rows hold another
 // - and when no cause was named, the count IS the sentence, already printed.
-func tail(counts map[status.Status]int, total int, causeNamed bool) string {
+//
+// A LAYER THAT HAD NOTHING TO CHECK IS COUNTED APART FROM ONE THAT COULD NOT BE
+// ASSESSED - ADR162, decided by the owner on 2026-12-07. Measured on the binary:
+// https://127.0.0.1:1 read "4 of 6 diagnostic layers could not be assessed"
+// where one layer could not - L2, over automatic discovery - and three had
+// nothing in front of them: an address needs no resolving, and nothing
+// connected for L4 and L5 to look at. Both kinds are UNKNOWN and both keep the
+// exit code at 5 (ADR108), so the count stays whole - the two numbers add up to
+// the one this used to print, and each row's own reason decides which one it is
+// in. Nothing here claims that one layer's state follows from another's, which
+// is the claim ADR99 refused to make.
+func tail(counts map[status.Status]int, idle, total int, causeNamed bool) string {
 	var b strings.Builder
 	if causeNamed && counts[status.Fail] > 1 {
 		fmt.Fprintf(&b, " Failures in %d of %d diagnostic layers.", counts[status.Fail], total)
@@ -232,10 +250,27 @@ func tail(counts map[status.Status]int, total int, causeNamed bool) string {
 	if counts[status.Warn] > 0 {
 		fmt.Fprintf(&b, " Warnings in %d of %d diagnostic layers.", counts[status.Warn], total)
 	}
-	if counts[status.Unknown] > 0 {
-		fmt.Fprintf(&b, " %d of %d diagnostic layers could not be assessed.", counts[status.Unknown], total)
+	switch unassessed := counts[status.Unknown] - idle; {
+	case unassessed > 0 && idle > 0:
+		fmt.Fprintf(&b, " %d of %d diagnostic layers could not be assessed, and %d had nothing to check.", unassessed, total, idle)
+	case unassessed > 0:
+		fmt.Fprintf(&b, " %d of %d diagnostic layers could not be assessed.", unassessed, total)
+	case idle > 0:
+		fmt.Fprintf(&b, " %d of %d diagnostic layers had nothing to check.", idle, total)
 	}
 	return b.String()
+}
+
+// idleIn counts the layers that ran and had nothing to check - UNKNOWN with
+// that reason and no other. A row is in this count by its own reason alone.
+func idleIn(results []LayerResult) int {
+	n := 0
+	for _, r := range results {
+		if r.Status == status.Unknown && r.Reason == status.ReasonNothingToCheck {
+			n++
+		}
+	}
+	return n
 }
 
 // causeOf names the cause of a failing run, in the words of the layer that

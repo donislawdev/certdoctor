@@ -718,6 +718,10 @@ func TestATargetGivenAsAnAddressIsNotAskedAboutInDNS(t *testing.T) {
 	if len(got.Addresses) != 1 || got.Addresses[0] != "1.1.1.1" {
 		t.Errorf("the seam carries %v, and L3 has nothing to dial without the address the user typed", got.Addresses)
 	}
+	// L3 says "the address given as the target" from this fact - ADR162.
+	if !got.GivenAsAddress {
+		t.Error("the seam does not say the target was an address, so L3 would call it a name")
+	}
 
 	// AND IT IS NORMALISED, because the allowed set compares strings and the
 	// dialler builds its own from this one - the lesson ADR34 paid for.
@@ -733,8 +737,12 @@ func TestATargetGivenAsAnAddressIsNotAskedAboutInDNS(t *testing.T) {
 		return nil, ErrTimeout
 	})
 	asked = 0
-	if got := Ask(context.Background(), in); asked == 0 {
+	got = Ask(context.Background(), in)
+	if asked == 0 {
 		t.Errorf("no query went out for an ordinary name, and the layer answered %s", got.Status)
+	}
+	if got.GivenAsAddress {
+		t.Error("an ordinary name is said to be an address given as the target")
 	}
 }
 

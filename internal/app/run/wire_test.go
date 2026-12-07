@@ -338,6 +338,34 @@ func TestTheAddressesL1FoundReachL3AndTheAllowedSet(t *testing.T) {
 	}
 }
 
+// TestWhetherTheTargetWasAnAddressCrossesTheSameSeam is ADR162's third decision
+// through the real seam: L3 names the address the person gave only because L1
+// said so, and a name keeps the wording it had.
+func TestWhetherTheTargetWasAnAddressCrossesTheSameSeam(t *testing.T) {
+	clock := func() time.Time { return time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC) }
+	for _, c := range []struct{ target, want string }{
+		{"192.0.2.10", "the address given as the target did not accept a connection: "},
+		{"example.com", "none of the 1 address(es) this name resolved to accepted a connection: "},
+	} {
+		layers := Wire(Wiring{
+			Environment: envOf(nil),
+			Resolution: resolve.Input{Name: c.target, Resolvers: []string{"192.0.2.53"}, Now: clock,
+				QueryID: func() uint16 { return 7 }, PerQuery: 2 * time.Second,
+				System: func(context.Context, string) resolve.SystemAnswer {
+					return resolve.SystemAnswer{Addresses: []string{"192.0.2.10"}}
+				},
+				Exchange: func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }},
+			Reach: tcp.Input{Port: 443, PerAddress: 2 * time.Second, Now: clock,
+				Connect: func(context.Context, string, int) (io.Closer, error) { return nil, tcp.ErrRefused }},
+			Authorise: func([]string) {},
+		})
+		layers[layer.Resolution](context.Background())
+		if got := layers[layer.TCP](context.Background()); !strings.HasPrefix(got.Detail, c.want) {
+			t.Errorf("%s: L3 said %q, want it to start %q", c.target, got.Detail, c.want)
+		}
+	}
+}
+
 // TestWithNothingToAuthoriseTheWalkStillRuns covers the nil rule: a forgotten
 // wire must cost this layer and nothing else.
 func TestWithNothingToAuthoriseTheWalkStillRuns(t *testing.T) {

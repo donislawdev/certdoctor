@@ -44,13 +44,16 @@ type seen struct {
 	total     int
 	four, six int
 	groups    map[report.ConnectOutcome]*group
+	// given says the target was an address rather than a name - L1's fact,
+	// handed across the seam (ADR162).
+	given bool
 }
 
 // seenIn folds the rows of one walk. The families are counted over the
 // addresses, as familyNote counts them, so a row and the line cannot disagree
 // about which family an address belongs to.
-func seenIn(findings []report.Finding, addresses []string, port int) seen {
-	s := seen{port: port, total: len(addresses), groups: map[report.ConnectOutcome]*group{}}
+func seenIn(findings []report.Finding, addresses []string, port int, given bool) seen {
+	s := seen{port: port, total: len(addresses), groups: map[report.ConnectOutcome]*group{}, given: given}
 	s.four, s.six = families(addresses)
 	for _, f := range findings {
 		row := f.TCPConnect
@@ -98,8 +101,22 @@ func (s seen) failed() string {
 			note = s.familyNote()
 		}
 	}
-	return fmt.Sprintf("none of the %d address(es) this name resolved to accepted a connection%s: %s%s",
-		s.total, note, s.clauses(false), s.cause())
+	return fmt.Sprintf("%s%s: %s%s", s.subject(), note, s.clauses(false), s.cause())
+}
+
+// subject is what the failed line is about.
+//
+// A TARGET GIVEN AS AN ADDRESS RESOLVED TO NOTHING - ADR162, decided by the
+// owner on 2026-12-07. Measured on https://127.0.0.1:1, the line read "none of
+// the 1 address(es) this name resolved to", about a name nobody typed. The fact
+// comes from L1, which owns the rule that recognises an address (ADR62), so this
+// layer does not keep a second copy of it. A single address is the only shape a
+// literal resolves to, and the count is kept for anything else.
+func (s seen) subject() string {
+	if s.given && s.total == 1 {
+		return "the address given as the target did not accept a connection"
+	}
+	return fmt.Sprintf("none of the %d address(es) this name resolved to accepted a connection", s.total)
 }
 
 // passed is the line over a walk where some address connected, with what
