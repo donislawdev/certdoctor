@@ -124,6 +124,9 @@ func Wire(w Wiring) Layers {
 	}
 
 	var resolved []string
+	// given travels beside resolved: whether L1 was handed an address rather than
+	// a name, so that L3 does not say a name resolved to it - ADR162.
+	var given bool
 	// L1 receives a context carrying the layer's deadline, which is where its
 	// budget arithmetic starts. Everything else it needs arrived in the Input the
 	// entry point built - the ports, the raw host, and this machine's resolvers,
@@ -146,6 +149,7 @@ func Wire(w Wiring) Layers {
 			return answer
 		}
 		resolved = result.Addresses
+		given = result.GivenAsAddress
 		// AUTHORISED HERE, BEFORE L3 EXISTS AS A POSSIBILITY, and never inside
 		// L3 itself. A layer that adds its own targets to the allowed set is a
 		// layer permitting itself, which would make the set a description of what
@@ -214,6 +218,7 @@ func Wire(w Wiring) Layers {
 	var connected []string
 	reach := w.Reach
 	reach.Addresses = func() []string { return resolved }
+	reach.GivenAsAddress = func() bool { return given }
 	layers[layer.TCP] = func(ctx context.Context) Answer {
 		result := tcp.Ask(ctx, reach)
 		answer := answerFromReach(result)

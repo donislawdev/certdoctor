@@ -189,6 +189,13 @@ type Result struct {
 	// somebody's next TCP connection might go to. The classification of how those
 	// two differ is a separate question, already answered above.
 	Addresses []string
+	// GivenAsAddress is true when the target was an address rather than a name,
+	// so nothing was resolved and Addresses holds that address as it was given -
+	// ADR62. It goes to L3 beside the addresses, because "this name resolved to"
+	// is untrue about an address nobody resolved - ADR162. This layer is the one
+	// place that tells an address from a name, and the next layer asks it rather
+	// than parsing the target a second time.
+	GivenAsAddress bool
 }
 
 // unlimited is what limitFor answers when nothing caps one query at all.
@@ -275,10 +282,11 @@ func (in Input) walk(ctx context.Context) Result {
 	// start from the same spelling - the lesson ADR34 paid for with resolvers.
 	if address, err := netip.ParseAddr(in.Name); err == nil {
 		return Result{
-			Status:    status.Unknown,
-			Reason:    status.ReasonNothingToCheck,
-			Detail:    targetIsAnAddress,
-			Addresses: []string{address.String()},
+			Status:         status.Unknown,
+			Reason:         status.ReasonNothingToCheck,
+			Detail:         targetIsAnAddress,
+			Addresses:      []string{address.String()},
+			GivenAsAddress: true,
 		}
 	}
 	// A MACHINE THAT LISTS NO RESOLVER CAN STILL RESOLVE NAMES, and that is not a

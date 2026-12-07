@@ -100,7 +100,7 @@ func TestTheLineNamesHowEachAddressDidNotConnect(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			findings, addresses := walk(c.port, c.attempts...)
-			s := seenIn(findings, addresses, c.port)
+			s := seenIn(findings, addresses, c.port, false)
 			var got string
 			if c.reached > 0 {
 				got = s.passed(c.reached)
@@ -109,6 +109,40 @@ func TestTheLineNamesHowEachAddressDidNotConnect(t *testing.T) {
 			}
 			if got != c.want {
 				t.Errorf("\n got %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestATargetGivenAsAnAddressIsNotCalledAName is ADR162's third decision: a
+// target given as an address resolved to nothing, so the line about it failing
+// names the address the person gave rather than a name nobody typed. It runs
+// through Ask, so what is tested is the layer reading L1's fact - nil included.
+func TestATargetGivenAsAnAddressIsNotCalledAName(t *testing.T) {
+	yes, no := func() bool { return true }, func() bool { return false }
+	const refusedHere = "it refused the connection - the address answers, and nothing there accepts connections on port 443"
+	for _, c := range []struct {
+		name      string
+		given     func() bool
+		addresses []string
+		want      string
+	}{
+		{"https://127.0.0.1:1, measured: the address given", yes, []string{"127.0.0.1"},
+			"the address given as the target did not accept a connection: " + refusedHere},
+		{"a name that resolved to one address keeps its wording", no, []string{v4a},
+			"none of the 1 address(es) this name resolved to accepted a connection: " + refusedHere},
+		{"no fact from L1 reads as a name", nil, []string{v4a},
+			"none of the 1 address(es) this name resolved to accepted a connection: " + refusedHere},
+		{"more than one address keeps the count, whatever the fact says", yes, []string{v4a, v4b},
+			"none of the 2 address(es) this name resolved to accepted a connection: both refused the connection - the addresses answer, and nothing there accepts connections on port 443"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			in := workingInput(connectFailing(ErrRefused))
+			in.Addresses = func() []string { return c.addresses }
+			in.GivenAsAddress = c.given
+			got := Ask(context.Background(), in)
+			if got.Status != status.Fail || got.Detail != c.want {
+				t.Errorf("\n got %s %q\nwant FAIL %q", got.Status, got.Detail, c.want)
 			}
 		})
 	}

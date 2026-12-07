@@ -414,14 +414,10 @@ const (
 	// described a layer two floors down, guessed at its result, and guessed wrong.
 	nothingToDo = "no address accepted a connection, so there was nothing to hand shake with"
 	// plaintextTarget is what this layer says about a target that does not use
-	// TLS. It names the scheme rather than the server, because the server was
-	// never asked, and it says what to type instead.
-	//
-	// EVERY "://" IN IT IS FOLLOWED BY A SPACE, AND THAT IS MEASURED RATHER THAN
-	// STYLE. The first wording had "http://," and under --redact the comma came
-	// out as [host-2]: the masking reads whatever follows a scheme up to the next
-	// space as a host name - OBS152.
-	plaintextTarget = "the target was given as an http:// address, which does not use TLS, so no handshake was attempted - give the https:// address to diagnose TLS"
+	// TLS. Its spelling lives in the report package, because the verdict quotes
+	// it as the "but" of such a run and recognises it by that one spelling -
+	// ADR162. Why it reads the way it does is written beside it there.
+	plaintextTarget = report.PlaintextTarget
 	// nothingEstablished is the other way this layer can be handed nothing, and
 	// telling the two apart is ADR20 applied to a seam: an empty list is a
 	// measurement, a nil one means the layer before this established nothing at
