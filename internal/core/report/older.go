@@ -22,8 +22,9 @@ const OlderSuiteClose = "other clients may still connect"
 // clause the top line would read "Everything assessed passed" and a count of
 // warnings, over a server every program written in Go refuses.
 //
-// AFTER silentAddress AND BEFORE certificateEnding: layer order among the
-// warnings, and the warning about later stays last. Recognised by the close L4
+// AFTER silentAddress AND clientCertificateAsked, BEFORE certificateEnding:
+// layer order among the warnings, the order L4's own line keeps within it, and
+// the warning about later stays last. Recognised by the close L4
 // writes it with, on a layer that warns.
 func olderSuite(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {

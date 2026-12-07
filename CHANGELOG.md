@@ -75,6 +75,22 @@ This file records only what a person would notice by running the program. Intern
   on from those at once. A warning does not change the exit code.
 - Every trust store that refuses the chain says why on its own line, for example that a certificate
   in the path is past its validity. Until now the reason was only in the JSON output.
+- A server that asks for a client certificate and turns Cert Doctor away for not sending one now
+  fails the TLS layer, and the top line says why, naming up to two of the authorities the server
+  accepts and how many more it named. Until now such a server was reported as a handshake that did
+  not complete, or, with TLS 1.3, not reported at all. The TLS version, cipher suite and
+  certificates the server sent before it refused are still shown, and the trust matrix judges them
+  as usual.
+- With TLS 1.3 a server refuses only after the handshake, so when the server asked for a client
+  certificate Cert Doctor waits once more on the same connection - twice as long as the handshake
+  took, at least a quarter of a second - without sending anything.
+- A server that asks for a client certificate and completes the handshake without one is a
+  warning in the TLS layer, because it may still refuse the request itself - some servers, nginx
+  among them, answer it with an HTTP error. When nothing failed, the top line says so after
+  "Everything assessed passed, but". A warning does not change the exit code.
+- The JSON report's schema version is 2.6. A TLS row that did not complete now carries the
+  version, cipher suite and certificates when `client_certificate_requested` is true, because the
+  server refused only after it had sent them.
 
 ## [0.3.0] - 2026-11-18
 

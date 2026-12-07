@@ -42,7 +42,9 @@ type Connect struct {
 // Handshake is one TLS handshake with one address (L4).
 type Handshake struct {
 	// Completed is whether the handshake finished. What follows was
-	// negotiated, so it is there only when it did.
+	// negotiated, so it is there only when it did - or when the server asked
+	// for a client certificate and refused this program for want of one
+	// (ADR161).
 	Completed bool
 	Version   string
 	Cipher    string

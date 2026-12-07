@@ -500,3 +500,60 @@ func TestEveryRowWithALeafSaysWhetherItCoversTheName(t *testing.T) {
 		t.Errorf("the comparing row says %v (present: %v), want false", covered, present)
 	}
 }
+
+// refusedHandshakeReport is handshakeReport with the first address refusing
+// this program for want of a client certificate - ADR161, schema 2.6. The row
+// did not complete and still carries what the server agreed and presented.
+func refusedHandshakeReport() report.Report {
+	r := handshakeReport()
+	for i := range r.Layers {
+		if r.Layers[i].ID != layer.TLS {
+			continue
+		}
+		findings := append([]report.Finding(nil), r.Layers[i].Findings...)
+		body := *findings[0].TLSHandshake
+		body.Completed = false
+		body.NotCompleted = "the server asked for a client certificate and refused this program, which sent none"
+		body.ClientCertificateRequested = true
+		findings[0].TLSHandshake = &body
+		findings[0].Summary += ", then it asked for a client certificate and refused this program, which sent none"
+		r.Layers[i].Findings = findings
+	}
+	return r
+}
+
+// TestARefusalForWantOfAClientCertificateKeepsWhatArrived is ADR161 decision 3
+// in the document and on the page: the row says it did not complete and why,
+// and still carries the version, the suite, the leaf and the chain. The row
+// where nothing happened is the canary - it stays all nulls.
+func TestARefusalForWantOfAClientCertificateKeepsWhatArrived(t *testing.T) {
+	document, err := Encode(refusedHandshakeReport())
+	if err != nil {
+		t.Fatalf("encoding failed: %v", err)
+	}
+	if err := ValidateDocument(document); err != nil {
+		t.Fatalf("a document with a refusal is refused by its own schema:\n%v", err)
+	}
+	bodies := decodeBodies(t, document)
+	refused, nothing := bodies[0], bodies[2]
+	if refused["completed"] != false || refused["client_certificate_requested"] != true ||
+		refused["not_completed"] == nil {
+		t.Fatalf("the refusing row says completed %v, requested %v, why %v",
+			refused["completed"], refused["client_certificate_requested"], refused["not_completed"])
+	}
+	for _, field := range []string{"version", "cipher_suite", "alpn", "leaf_fingerprint_sha256", "chain_complete", "name_covered", "chain"} {
+		if refused[field] == nil {
+			t.Errorf("the refusing row lost %q, which the server sent before it refused", field)
+		}
+	}
+	if nothing["version"] != nil || nothing["client_certificate_requested"] != nil {
+		t.Errorf("the row where nothing happened grew values: %v", nothing)
+	}
+
+	page := renderPage(t, refusedHandshakeReport())
+	for _, want := range []string{"TLS 1.3, TLS_AES_128_GCM_SHA256, h2", "refused this program, which sent none", leafFingerprint} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not carry %q:\n%s", want, page)
+		}
+	}
+}

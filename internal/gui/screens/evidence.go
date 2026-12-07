@@ -68,11 +68,13 @@ func (l *rowList) addNoted(label words.Key, value, note string) {
 	}
 }
 
-// handshake is what was negotiated, and nothing when the handshake did not
-// finish: a version beside one that never happened would measure nothing.
-// Why it did not finish is in the sentence.
+// handshake is what was negotiated, and nothing when nothing was: a version
+// beside a handshake that never happened would measure nothing. Why it did not
+// finish is in the sentence. A server that refused us for want of a client
+// certificate negotiated before it refused, and the document carries what it
+// did - ADR161 - so that refusal is the one unfinished handshake shown.
 func (l *rowList) handshake(h model.Handshake) {
-	if !h.Completed {
+	if !h.Completed && !h.ClientCertificate {
 		return
 	}
 	l.add(words.EvVersion, h.Version)

@@ -51,6 +51,9 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// COMPLETED ADDRESS IS ASKED WHAT IT NEEDED FROM THE OLDER OFFER - ADR159,
 	// like the name: a client sent to the one that needed it is refused.
 	missed, older := unheard{}, olderTally{}
+	// AND EVERY ADDRESS WHOSE SIDE ARRIVED IS ASKED WHAT IT SAID ABOUT
+	// AUTHENTICATING US - ADR161, for the same reason.
+	client := clientTally{}
 
 	// EVERY LEAF IS ASKED ABOUT THE NAME, NOT ONLY THE CARRIER'S - ADR106. Each
 	// address presented its own, and one path handing out a certificate for a
@@ -67,10 +70,15 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 		matches := (*bool)(nil)
 		sameChain := true
 		switch {
-		case o.err == nil && o.shown.Completed:
+		// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE IS COUNTED
+		// HERE TOO - ADR161: its side arrived, so its name, its dates and its
+		// chain are judged like any other, and only its row says it did not
+		// complete.
+		case o.err == nil && o.shown.arrived():
 			completed++
 			names.count(o.shown)
 			older.count(o.shown)
+			client.count(o.shown)
 			times.count(o.shown, i == carrier)
 			if i != carrier {
 				same := leafOf(o.shown.Chain) == leafOf(firstChain)
@@ -87,7 +95,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	}
 
 	complete := chainComplete(firstChain)
-	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times, older}.detail()
+	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times, older, client}.detail()
 	// ChainWhole travels on EVERY outcome, including the failing ones, because
 	// L5 asks it in order to decide whether a store can be advised at all - and
 	// the case it most needs it for is the FAIL below.
@@ -117,7 +125,11 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// A VERSION BELOW TLS 1.2 OR AN RC4 SUITE - ADR159, decided by the owner.
 	// The RFCs forbid both, so a client following them stops at the server's
 	// hello whatever it trusts.
-	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside(), older.fails():
+	//
+	// A SERVER REFUSING US FOR WANT OF A CLIENT CERTIFICATE - ADR161, decided by
+	// the owner. Every client without a certificate it accepts is refused, and
+	// on one address of several it fails for the reason a name does.
+	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside(), older.fails(), client.refuses():
 		graded.Status = status.Fail
 	// THREE WARNINGS, ONE BRANCH, all decided by the owner.
 	//
@@ -142,7 +154,12 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	//
 	// A CIPHER SUITE ONLY GO LEAVES OUT - ADR159, decided by the owner. Programs
 	// written in Go refuse it by default, and other clients may connect.
-	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding(), older.warns():
+	//
+	// A REQUEST FOR A CLIENT CERTIFICATE THE HANDSHAKE DID NOT ENFORCE - ADR161,
+	// decided by the owner. Measured with probe S38: an optional request and a
+	// server refusing in HTTP finish the handshake alike, and the second turns
+	// every client without a certificate away.
+	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding(), older.warns(), client.asks():
 		graded.Status = status.Warn
 	default:
 		graded.Status = status.Pass
@@ -410,13 +427,15 @@ func chainsEqual(a, b []Certificate) bool {
 // happened, because a report with fewer rows reads as a name with fewer
 // addresses.
 func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain bool, now time.Time) report.Finding {
+	arrived := o.err == nil && o.shown.arrived()
+	refused := arrived && o.shown.ClientCertificate.Refused
 	body := &report.TLSHandshake{
 		Address:   o.address,
 		Port:      in.Port,
-		Completed: o.err == nil && o.shown.Completed,
+		Completed: arrived && !refused,
 	}
 
-	if !body.Completed {
+	if !arrived {
 		// NOTHING WAS NEGOTIATED, SO NOTHING IS FILLED IN. A version or a cipher
 		// beside a handshake that did not happen is a measurement of something
 		// that did not occur - the same rule that keeps a duration off a
@@ -429,13 +448,21 @@ func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain 
 			TLSHandshake: body,
 		}
 	}
+	if refused {
+		// THE HANDSHAKE DID NOT COMPLETE AND EVERYTHING BELOW IS STILL FILLED IN
+		// - ADR161, decided by the owner. The server agreed a version and a suite
+		// and sent its certificates before it refused, in TLS 1.2 and 1.3 alike,
+		// so these are measurements of what happened. The report's contract lets
+		// such a row carry them only beside the request that explains it.
+		body.NotCompleted = refusedReason
+	}
 
 	body.Version = o.shown.Version
 	body.CipherSuite = o.shown.CipherSuite
 	body.CipherSuiteName = o.shown.CipherSuiteName
 	body.ALPN = o.shown.Protocol
 	body.ServerName = o.shown.ServerName
-	body.ClientCertificateRequested = o.shown.ClientCertificateRequested
+	body.ClientCertificateRequested = o.shown.ClientCertificate.Asked || refused
 	body.LeafFingerprintSHA256 = leafOf(o.shown.Chain)
 	// THE COMPARISON EXISTS ONLY WHERE THERE IS SOMETHING TO COMPARE - OBS78. A
 	// handshake that completed and presented no certificate is legal, and saying
@@ -454,7 +481,8 @@ func (in Input) row(o outcome, carriesChain bool, matchesFirst *bool, sameChain 
 	return report.Finding{
 		Kind: report.FindingTLSHandshake,
 		Summary: summaryFor(o.address, in.Port, o.shown, carriesChain, matchesFirst, sameChain) +
-			olderClause(o.shown) + nameClause(o.shown.Name, in.ServerName) + timeClause(o.shown.Chain, now),
+			clientClause(o.shown.ClientCertificate) + olderClause(o.shown) +
+			nameClause(o.shown.Name, in.ServerName) + timeClause(o.shown.Chain, now),
 		Source:       report.SourceDetected,
 		TLSHandshake: body,
 	}

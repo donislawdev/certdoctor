@@ -19,6 +19,7 @@ import (
 	"io"
 	"net"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/tcp"
@@ -88,8 +89,9 @@ func attempt(ctx context.Context, target, serverName string, older bool) try {
 		// error value rather than by the system's localised text.
 		return try{err: core.NotOpened{Words: tcp.Classify(err).Error()}}
 	}
-	// The connection is closed whatever happens next. Nothing is ever sent
-	// over it beyond the handshake itself.
+	// The connection is closed whatever happens next. Nothing of ours is ever
+	// sent over it beyond the handshake itself - the read after a TLS 1.3
+	// handshake that asked for a certificate only listens (ADR161).
 	defer func() { _ = conn.Close() }()
 
 	return negotiate(ctx, conn, serverName, older)
@@ -118,15 +120,15 @@ func permitted(mayReach func(address string) error, address string, port int) (s
 // negotiate completes the handshake on an open connection and reports what the
 // server presented. older asks for the older offer - ADR159.
 func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool) try {
-	// requested is written by the callback below and read after the handshake
+	// request is written by the callback below and read after the handshake
 	// returns. The callback runs on the handshake's own call path, in this
 	// goroutine, so nothing here is shared between goroutines - the fan-out gives
 	// every address its own call and its own closure.
-	requested := false
+	var request core.ClientCertificate
 	// read is set by the library itself once it has read every certificate the
 	// server sent and accepted them - the hook below runs only then, after the
 	// parse in verifyServerCertificate (go1.27.3). Written and read on this
-	// goroutine, like requested.
+	// goroutine, like request.
 	read := false
 
 	config := &tls.Config{
@@ -149,7 +151,8 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 		// WHAT THIS DOES NOT DO: trust anything. L4's verdict is STRUCTURAL and
 		// reads only the bytes that arrived. Whether this machine trusts them is
 		// one answer per runtime and belongs to L5. Nothing is sent over this
-		// connection, which is closed as soon as the handshake finishes.
+		// connection beyond the handshake, and it is closed as soon as the
+		// handshake and the read after it (ADR161) finish.
 		//
 		// A guard refuses this field in every other file of this program.
 		//
@@ -180,9 +183,10 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 		// "works in the browser, fails in the tool", and it is invisible from a
 		// browser that already holds a certificate. An empty Certificate means we
 		// send none, which is the truth: this program holds no client identity
-		// and must never present one.
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			requested = true
+		// and must never present one. What the request named is kept for the
+		// sentence - ADR161.
+		GetClientCertificate: func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			request = askedBy(info.AcceptableCAs)
 			return &tls.Certificate{}, nil
 		},
 
@@ -202,10 +206,26 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 	}
 	client := tls.Client(conn, config)
 
+	started := time.Now()
 	if err := client.HandshakeContext(ctx); err != nil {
+		// A TLS 1.2 SERVER REQUIRING A CERTIFICATE ENDS THE HANDSHAKE HERE -
+		// ADR161. It asked, it had sent its certificates, and it closed on us
+		// after our empty answer, so what it presented is reported beside the
+		// refusal instead of being thrown away with the error.
+		state := client.ConnectionState()
+		if request.Asked && read && len(state.PeerCertificates) > 0 && closedOnUs(err) {
+			request.Refused = true
+			return try{shown: presented(state, serverName, request)}
+		}
 		return try{err: failure(err, read), read: read}
 	}
-	return try{shown: presented(client.ConnectionState(), serverName, requested)}
+	state := client.ConnectionState()
+	if request.Asked && state.Version == tls.VersionTLS13 {
+		// A TLS 1.3 SERVER REFUSES ONLY AFTER OUR SIDE FINISHED - ADR161
+		// decision 2, so the same connection is read once more before it closes.
+		request.Refused = refusedAfter(ctx, client, time.Since(started))
+	}
+	return try{shown: presented(state, serverName, request)}
 }
 
 // presented carries what the standard library established into our own record.
@@ -216,16 +236,20 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 // exists for. Both functions return a readable rendering of the raw number when
 // they do not recognise it, so an unknown suite is reported as itself rather
 // than as a blank.
-func presented(state tls.ConnectionState, serverName string, requested bool) core.Presented {
+//
+// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE IS NOT A COMPLETED
+// HANDSHAKE, and everything else here is still what it agreed and sent -
+// ADR161, decided by the owner.
+func presented(state tls.ConnectionState, serverName string, request core.ClientCertificate) core.Presented {
 	return core.Presented{
-		Older:                      olderOf(state),
-		Completed:                  true,
-		Version:                    tls.VersionName(state.Version),
-		CipherSuite:                state.CipherSuite,
-		CipherSuiteName:            tls.CipherSuiteName(state.CipherSuite),
-		Protocol:                   state.NegotiatedProtocol,
-		ServerName:                 serverName,
-		ClientCertificateRequested: requested,
+		Older:             olderOf(state),
+		Completed:         !request.Refused,
+		Version:           tls.VersionName(state.Version),
+		CipherSuite:       state.CipherSuite,
+		CipherSuiteName:   tls.CipherSuiteName(state.CipherSuite),
+		Protocol:          state.NegotiatedProtocol,
+		ServerName:        serverName,
+		ClientCertificate: request,
 		// EXACTLY WHAT THE SERVER SENT, leaf first, and never what a verifier
 		// would have built. The gap between those two IS the diagnosis in the
 		// commonest real misconfiguration there is.
@@ -258,7 +282,7 @@ func failure(err error, read bool) error {
 	case errors.As(err, &timeout) && timeout.Timeout():
 		return core.ErrTimeout
 	case !read && endedHere(err):
-		return core.EndedHere{Words: bounded(err.Error())}
+		return core.EndedHere{Words: boundedTo(err.Error(), wordsLimit)}
 	}
 	return core.ErrRejected
 }
@@ -286,6 +310,67 @@ func endedHere(err error) bool {
 		!errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF)
 }
 
+// THE READ AFTER A TLS 1.3 HANDSHAKE LIVES HERE, beside the connection it
+// reads, because this is the one file of the package on the dial allowlist -
+// ADR161, and client.go holds what a request named.
+
+// closedOnUs says an error is the server, or the wire in front of it, ending
+// the connection: an alert, a reset, or the connection closed - not a timeout,
+// and not something our own library decided.
+//
+// BY THE SHAPE OF THE ERROR, NEVER BY ITS TEXT - inviolable rule 19, and the
+// same shapes endedHere reads (go1.27.4 src/crypto/tls): an alert arrives as a
+// *net.OpError, a closed connection as io.EOF or io.ErrUnexpectedEOF. A
+// deadline arrives as a *net.OpError too, so it is asked first.
+func closedOnUs(err error) bool {
+	var timeout net.Error
+	var op *net.OpError
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return false
+	case errors.As(err, &timeout) && timeout.Timeout():
+		return false
+	}
+	return errors.As(err, &op) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
+}
+
+// shortestWait is the least time the read after a TLS 1.3 handshake waits -
+// ADR161 decision 2. On the loopback in probe S38 the alert came within a
+// millisecond, and a window that short would miss a scheduler's pause.
+const shortestWait = 250 * time.Millisecond
+
+// refusedAfter reads the connection once after a TLS 1.3 handshake in which
+// the server asked for a certificate, and says whether the server refused us -
+// ADR161 decision 2.
+//
+// THE WINDOW IS TWICE THE HANDSHAKE, AT LEAST shortestWait, AND NEVER PAST THE
+// ATTEMPT'S OWN DEADLINE. Probe S38 measured the alert one handshake's time
+// after the handshake, the time of one round trip, so twice leaves the same
+// again for a slow path.
+//
+// WHAT COUNTS: the server ending the connection is a refusal. Data is not - a
+// server speaking HTTP/2 sends its settings unasked (example.com in probe S38)
+// - and neither is silence, which is what an optional request gives. Anything
+// else our library reports is not held against the server either.
+//
+// NOTHING OF OURS IS SENT. The read hands crypto/tls the bytes that arrive,
+// and the library answers only its own protocol messages: a KeyUpdate asking
+// for one gets one (go1.27.4 conn.go, handleKeyUpdate).
+func refusedAfter(ctx context.Context, conn net.Conn, took time.Duration) bool {
+	deadline := time.Now().Add(max(2*took, shortestWait))
+	if limit, set := ctx.Deadline(); set && limit.Before(deadline) {
+		deadline = limit
+	}
+	if conn.SetReadDeadline(deadline) != nil {
+		return false
+	}
+	var discard [512]byte
+	_, err := conn.Read(discard[:])
+	return closedOnUs(err)
+}
+
 // wordsLimit is how much of the library's own words a row may quote.
 //
 // A CEILING, BECAUSE THE SERVER CHOSE SOME OF THEM. crypto/x509 quotes a field
@@ -294,13 +379,14 @@ func endedHere(err error) bool {
 // row could carry all of that onto the top line of the report.
 const wordsLimit = 240
 
-// bounded cuts the library's words at wordsLimit bytes, on a character
-// boundary, and says it did.
-func bounded(words string) string {
-	if len(words) <= wordsLimit {
+// boundedTo cuts words somebody else chose at limit bytes, on a character
+// boundary, and says it did - the library's words at wordsLimit, an authority's
+// name at authorityLimit.
+func boundedTo(words string, limit int) string {
+	if len(words) <= limit {
 		return words
 	}
-	cut := wordsLimit
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(words[cut]) {
 		cut--
 	}

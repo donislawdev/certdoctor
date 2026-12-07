@@ -13,8 +13,9 @@ import (
 // name is: one address that speaks only TLS 1.0 refuses every client sent to
 // it, whatever the address beside it speaks.
 type olderTally struct {
-	// completed counts every address that completed a handshake, so a sentence
-	// can say "1 of 2" rather than claiming the server as a whole.
+	// completed counts every address whose side arrived - a handshake that
+	// completed, or a refusal for want of a client certificate (ADR161) - so a
+	// sentence can say "1 of 2" rather than claiming the server as a whole.
 	completed int
 	// refused counts a version below TLS 1.2 or an RC4 suite - what the RFCs
 	// forbid - and left a cipher suite only Go leaves out.
@@ -24,7 +25,7 @@ type olderTally struct {
 	firstRefused, firstLeft Presented
 }
 
-// count records one completed address.
+// count records one address whose side arrived.
 func (o *olderTally) count(shown Presented) {
 	o.completed++
 	switch shown.Older {
@@ -67,18 +68,25 @@ func (o olderTally) detail() string {
 	if affected < o.completed {
 		who = fmt.Sprintf("%d of %d address(es)", affected, o.completed)
 	}
+	// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE DID NOT
+	// COMPLETE THE HANDSHAKE IT IS QUOTED FOR - ADR161 - so the line says what it
+	// did: it answered.
+	did := "completed a handshake"
+	if shown.ClientCertificate.Refused {
+		did = "answered"
+	}
 	switch shown.Older {
 	case OlderVersion:
-		return fmt.Sprintf("%s completed a handshake only at %s, which RFC 8996 retired - programs written in Go "+
-			"and other clients following it refuse that unless configured to allow it", who, shown.Version)
+		return fmt.Sprintf("%s %s only at %s, which RFC 8996 retired - programs written in Go "+
+			"and other clients following it refuse that unless configured to allow it", who, did, shown.Version)
 	case OlderRC4:
-		return fmt.Sprintf("%s completed a handshake only with %s, and RFC 7465 forbids RC4 - clients following "+
-			"it refuse that", who, shown.CipherSuiteName)
+		return fmt.Sprintf("%s %s only with %s, and RFC 7465 forbids RC4 - clients following "+
+			"it refuse that", who, did, shown.CipherSuiteName)
 	case OlderSuite, OlderNone:
 		// OlderNone never arrives: affected counts only rows the older offer completed.
 	}
-	return fmt.Sprintf("%s completed a handshake only with %s, which programs written in Go leave out unless "+
-		"configured to offer it - ", who, shown.CipherSuiteName) + report.OlderSuiteClose
+	return fmt.Sprintf("%s %s only with %s, which programs written in Go leave out unless "+
+		"configured to offer it - ", who, did, shown.CipherSuiteName) + report.OlderSuiteClose
 }
 
 // olderClause is what one row adds to its own summary when its handshake

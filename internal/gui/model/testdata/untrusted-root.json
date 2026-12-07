@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.5",
+  "schema_version": "2.6",
   "tool": {
     "name": "certdoctor",
     "version": "0.1.0"
