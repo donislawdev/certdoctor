@@ -19,8 +19,8 @@ import (
 // loader Windows programs ask for OpenGL by name.
 //
 // The order is not a preference. The loader imports the renderer BY NAME -
-// read off its import table, Mesa 26.2.5 from pal1000/mesa-dist-win, measured
-// 2026-11-04 - and a dependency of a library loaded by path is searched for the
+// read off its import table, Mesa 26.3.1 from pal1000/mesa-dist-win, measured
+// 2026-12-08 - and a dependency of a library loaded by path is searched for the
 // ordinary way rather than beside that library (the search order, read
 // 2026-11-04: https://learn.microsoft.com/windows/win32/dlls/dynamic-link-library-search-order),
 // so loaded second the loader fails with "module not found". Loaded first, the

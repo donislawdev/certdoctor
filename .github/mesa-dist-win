@@ -10,11 +10,11 @@
 # a guard holds the two equal. So a new version here is refused until the
 # notices have been read again for it.
 #
-# 26.2.5 and not the newest: the MSVC build of 26.2.6 carries neither file. A
-# newer release is taken when its archive lists both under x64/, which is
-# asked of the archive's listing and not of its number.
-version=26.2.5
-archive=mesa3d-26.2.5-release-msvc.7z
-sha256=997123ef4ce8896204ab912d5b54f19372c487ff9835bcefafa2fca23b8953c2
-file=x64/libgallium_wgl.dll 700e1fb7b9487d9d1c53752b03aeb040d22f3731b46aa254d88830b6279474de 61880320
-file=x64/opengl32.dll c8511461ba71a0288750467e3be2f5c1c2bbbceaaf0ab5d8c496b0ba7302daa8 139264
+# A release is taken only when its archive lists both files under x64/, which
+# is asked of the archive's listing and not of its number: the MSVC build of
+# 26.2.6 carried neither. 26.3.1 lists both.
+version=26.3.1
+archive=mesa3d-26.3.1-release-msvc.7z
+sha256=64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1
+file=x64/libgallium_wgl.dll 8f6a0670aaf73604ea0ad8241af583a4ebc21d8a0c112102fafe2bf7695ef6c4 61728256
+file=x64/opengl32.dll 2ae2472a335b400bbc0d16b99981feacb3a7653eb4add6f694ac0e6d6351bbb3 139264

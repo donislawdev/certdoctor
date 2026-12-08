@@ -238,7 +238,7 @@ THE SOFTWARE.
 
 ## fyne.io/fyne/v2
 
-Version `v2.8.3`. BSD-3-Clause AND OFL-1.1 AND Bitstream-Vera AND
+Version `v2.8.4`. BSD-3-Clause AND OFL-1.1 AND Bitstream-Vera AND
 LicenseRef-Arev AND MIT AND CC-BY-4.0. The graphics toolkit the window is built with - its
 widgets, its layout, its drawing and its desktop driver. The toolkit's own code
 is under the first text below.
@@ -3745,13 +3745,13 @@ Source: <https://sourceware.org/glibc/>
 
 ## Mesa 3D
 
-Version `26.2.5`. MIT AND Apache-2.0 WITH LLVM-exception AND BSL-1.0 AND BSD-3-Clause. OpenGL drawn by the
+Version `26.3.1`. MIT AND Apache-2.0 WITH LLVM-exception AND BSL-1.0 AND BSD-3-Clause. OpenGL drawn by the
 processor instead of a graphics card. It is not part of the window binary: it
 is two files that travel beside it, in the archive for Windows on amd64 and in
 no other, in a folder called `opengl`.
 
-- `opengl/libgallium_wgl.dll`, 61880320 bytes, SHA-256 `700e1fb7b9487d9d1c53752b03aeb040d22f3731b46aa254d88830b6279474de`
-- `opengl/opengl32.dll`, 139264 bytes, SHA-256 `c8511461ba71a0288750467e3be2f5c1c2bbbceaaf0ab5d8c496b0ba7302daa8`
+- `opengl/libgallium_wgl.dll`, 61728256 bytes, SHA-256 `8f6a0670aaf73604ea0ad8241af583a4ebc21d8a0c112102fafe2bf7695ef6c4`
+- `opengl/opengl32.dll`, 139264 bytes, SHA-256 `2ae2472a335b400bbc0d16b99981feacb3a7653eb4add6f694ac0e6d6351bbb3`
 
 The window loads them only when the graphics driver gave it no OpenGL - a
 virtual machine without 3D acceleration, a remote desktop, a server - or when
@@ -3759,17 +3759,17 @@ it is started with `--software-gl`. On a machine whose driver draws the window
 they are never opened.
 
 They are `x64/libgallium_wgl.dll` and `x64/opengl32.dll` out of
-`mesa3d-26.2.5-release-msvc.7z`, SHA-256 `997123ef4ce8896204ab912d5b54f19372c487ff9835bcefafa2fca23b8953c2`, which
+`mesa3d-26.3.1-release-msvc.7z`, SHA-256 `64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1`, which
 pal1000/mesa-dist-win builds from Mesa's source and publishes at
-<https://github.com/pal1000/mesa-dist-win/releases/tag/26.2.5>. The sizes and
+<https://github.com/pal1000/mesa-dist-win/releases/tag/26.3.1>. The sizes and
 sums above are of the files as that archive holds them. A release signs both
 files, as it signs the programs, and a signature is written into the file it
 signs, so a signed copy is longer and has another sum.
 
 That archive carries no licence file. What is compiled into the two files was
-read from the files themselves, which name Mesa 26.2.5 and LLVM 23.1.4, and
+read from the files themselves, which name Mesa 26.3.1 and LLVM 23.1.6, and
 the texts below are taken from the source of those two versions and of the
-Direct3D 12 headers the build names, 1.619.5. The second file imports the
+Direct3D 12 headers the build names, 1.620.2. The second file imports the
 first, and beyond that they import libraries of Windows itself and no other.
 
 Mesa is several thousand source files. Most are under the MIT licence, and each
@@ -3777,7 +3777,7 @@ states the copyright of whoever wrote it, so no list of those lines short of
 the source would be complete. What follows is the notice of the core library,
 the notice of each driver these two files contain, and every text in them that
 is not the MIT licence. The source at the tag these files were built from is
-<https://gitlab.freedesktop.org/mesa/mesa/-/tree/mesa-26.2.5>.
+<https://gitlab.freedesktop.org/mesa/mesa/-/tree/mesa-26.3.1>.
 
 ### Mesa, the core library
 
@@ -4031,9 +4031,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### LLVM
 
-Version 23.1.4, which llvmpipe turns shaders into machine code with. Apache-2.0
+Version 23.1.6, which llvmpipe turns shaders into machine code with. Apache-2.0
 with the LLVM exceptions. The file is `llvm/LICENSE.TXT` at the tag
-`llvmorg-23.1.4`, whole - it also reproduces the older licence parts of LLVM
+`llvmorg-23.1.6`, whole - it also reproduces the older licence parts of LLVM
 were first published under.
 
 ```
@@ -4319,7 +4319,7 @@ SOFTWARE.
 
 ### The Direct3D 12 headers
 
-Version 1.619.5, which the d3d12 driver is compiled against.
+Version 1.620.2, which the d3d12 driver is compiled against.
 
 ```
 Copyright (c) Microsoft Corporation.

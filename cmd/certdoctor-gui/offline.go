@@ -16,7 +16,7 @@ var errNoAddress = errors.New("certdoctor-gui reads no web address - it reads fi
 
 // offline stands behind the http and https schemes in place of the toolkit's
 // own handler, which app.New registers there and which reads an address with
-// http.Get on the default client (fyne v2.8.3, app/app.go and
+// http.Get on the default client (fyne v2.8.4, app/app.go and
 // internal/repository/http.go). With it, an image, a Markdown link or a path
 // written as an address cannot make the window fetch anything - inviolable
 // rule 16: this program connects only to what the person asked about, and the

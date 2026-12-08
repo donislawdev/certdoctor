@@ -4,7 +4,7 @@ package parts
 
 // ToolkitNotch is the step the toolkit hands over for one notch of a wheel on
 // Windows and Linux: GLFW reports a notch as 1 and the toolkit multiplies it
-// by ScrollSpeed, 25 in fyne v2.8.3 (internal/driver/common/scroll_speed_default.go).
+// by ScrollSpeed, 25 in fyne v2.8.4 (internal/driver/common/scroll_speed_default.go).
 // TestTheWheelStepIsTheToolkitsStep reads that file, so a toolkit that changes
 // its step turns a guard red rather than every notch moving another distance.
 const ToolkitNotch = 25

@@ -134,7 +134,7 @@ func TestWhatTheToolkitWritesOnItsOwnFacesCanBeRead(t *testing.T) {
 	th := Theme()
 	for _, p := range [][2]fyne.ThemeColorName{
 		// The main, the destructive, the confirming and the warning button
-		// (fyne v2.8.3, widget/button.go).
+		// (fyne v2.8.4, widget/button.go).
 		{theme.ColorNameForegroundOnPrimary, theme.ColorNamePrimary},
 		{theme.ColorNameForegroundOnError, theme.ColorNameError},
 		{theme.ColorNameForegroundOnSuccess, theme.ColorNameSuccess},

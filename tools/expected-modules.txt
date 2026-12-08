@@ -176,7 +176,7 @@ golang.org/x/text v0.43.0
 # tests gave the same results on both sets of versions (ADR124 (b)).
 
 # The toolkit. BSD-3-Clause - "Copyright (C) 2018 Fyne.io developers", read at
-# https://raw.githubusercontent.com/fyne-io/fyne/v2.8.3/LICENSE
+# https://raw.githubusercontent.com/fyne-io/fyne/v2.8.4/LICENSE
 #
 # THIRD QUESTION OF THE SIEVE. It carries fonts under licences of their own -
 # Noto Sans and its symbols under OFL-1.1, DejaVu Sans Mono under the Bitstream
@@ -184,7 +184,7 @@ golang.org/x/text v0.43.0
 # translations, all compiled in (go:embed). It reads the system's language,
 # which is OBS206. Its app package, not imported yet, starts other programs to
 # open a link and writes the window's preferences (ADR124 (e)).
-fyne.io/fyne/v2 v2.8.3
+fyne.io/fyne/v2 v2.8.4
 
 # Line breaking by Unicode rules. MIT - "Copyright (c) 2020 Matt Sherman", read at
 # https://raw.githubusercontent.com/clipperhouse/uax29/v2.7.0/LICENSE
@@ -384,7 +384,7 @@ github.com/davecgh/go-spew v1.1.1
 github.com/dop251/goja_nodejs v0.0.0-20211022123610-8dd9abb0616d
 github.com/fogleman/gg v1.3.0
 github.com/fredbi/uri v1.1.1
-github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8
+github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a
 github.com/fyne-io/glfw-js v0.4.0
 github.com/go-ole/go-ole v1.3.0
 github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc

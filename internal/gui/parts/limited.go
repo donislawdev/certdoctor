@@ -15,7 +15,7 @@ import (
 // one cut inside its signature still decodes (OBS229).
 //
 // EVERY WAY TEXT IS TYPED IN IS HELD: a paste by Ctrl+V and by the box's own
-// menu both arrive as TypedShortcut - Fyne v2.8.3 builds the menu on the
+// menu both arrive as TypedShortcut - Fyne v2.8.4 builds the menu on the
 // widget it extends - a character as TypedRune, and Enter and Tab as TypedKey,
 // because Fyne puts their line break and tab in below TypedRune. Text set by
 // the program with SetText is not held; nothing sets a tool's input but a

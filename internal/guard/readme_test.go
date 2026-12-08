@@ -159,7 +159,7 @@ var appIDLine = regexp.MustCompile(`(?m)^const appID = "([^"]+)"\s*$`)
 
 // windowSettings are the folders Fyne keeps the window's preferences in, read
 // in the code of the Fyne the window is built with (internal/app/config_*.go of
-// v2.8.3, 2026-11-30): AppData\Roaming in the user folder on Windows, the XDG
+// v2.8.4, 2026-12-07): AppData\Roaming in the user folder on Windows, the XDG
 // configuration folder on Linux and Library/Preferences on macOS, each with
 // fyne and the window's application ID under it.
 func windowSettings(appID string) []string {

@@ -87,7 +87,7 @@ func TestAPressOnWhatIsOpenIsNotAPressOnThePart(t *testing.T) {
 // it, not under what was drawn over it.
 //
 // What it does not see: the window laying itself out again on its own when a
-// part grows. The real canvas does that before each frame (fyne v2.8.3,
+// part grows. The real canvas does that before each frame (fyne v2.8.4,
 // internal/driver/common/canvas.go, EnsureMinSize); the test canvas has no
 // such step, so here the layout is asked for by resizing the window.
 func TestOpeningAPartMakesRoomForIt(t *testing.T) {

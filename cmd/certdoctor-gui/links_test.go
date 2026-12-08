@@ -106,7 +106,7 @@ func TestAPageTheDesktopDidNotOpenIsSaidUnderItsLink(t *testing.T) {
 
 	// Under Donate, the link it is about, on the running screen: right edges
 	// in line, as the Save report menu stands under its button. In fyne
-	// v2.8.3 the popup itself is moved and what it holds stands at its
+	// v2.8.4 the popup itself is moved and what it holds stands at its
 	// corner (widget/popup.go), and the edges meet within a padding.
 	donate, ok := findButton(win.w.Content(), words.T(words.LinkDonate)).(*parts.Button)
 	if !ok {

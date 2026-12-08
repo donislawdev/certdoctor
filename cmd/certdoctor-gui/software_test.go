@@ -217,7 +217,7 @@ func TestTheLaunchLineIsReadAndKeptWhole(t *testing.T) {
 // named in the order the loader needs, under the folder the archive puts them
 // in, and a load names the file it failed on.
 //
-// Measured 2026-11-04 on Mesa 26.2.5's files: the loader opengl32.dll imports
+// Measured 2026-12-08 on Mesa 26.3.1's files: the loader opengl32.dll imports
 // libgallium_wgl.dll by name, and a dependency of a library loaded by path is
 // searched for by its name alone, so the renderer has to be mapped first.
 func TestTheRendererIsLoadedRendererFirstFromBesideTheProgram(t *testing.T) {
