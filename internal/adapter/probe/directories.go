@@ -166,9 +166,27 @@ var ErrDirectoryTooLarge = errors.New("it holds more than this program reads")
 // counted here and missed there.
 func HashedAnchors(source func(string) (io.ReadCloser, error), files func(string) ([]string, error),
 	dirs CADirectories) ([]byte, string, error) {
+	return readDirectories(source, files, dirs, hashedName)
+}
+
+// DirectoryAnchors reads every file in dirs the way Go reads its certificate
+// directories, as one PEM bundle, or names the directory that stopped it and why.
+//
+// IT IS FOR A POOL, NOT FOR A ROW. WeighDirectories asks whether a directory
+// overturns one refusal. This hands everything Go would read to a caller that
+// builds its own pool of roots from the bundle and the directories together -
+// the fetch of a script over https, OBS259.
+func DirectoryAnchors(source func(string) (io.ReadCloser, error), files func(string) ([]string, error),
+	dirs CADirectories) ([]byte, string, error) {
+	return readDirectories(source, files, dirs, everyFile)
+}
+
+// readDirectories reads the files keep takes from every directory of dirs, in order.
+func readDirectories(source func(string) (io.ReadCloser, error), files func(string) ([]string, error),
+	dirs CADirectories, keep func(string) bool) ([]byte, string, error) {
 	var anchors []byte
 	for _, directory := range dirs.Paths {
-		more, err := readDirectory(source, files, directory, dirs, hashedName, anchors)
+		more, err := readDirectory(source, files, directory, dirs, keep, anchors)
 		if err != nil {
 			return nil, directory, err
 		}

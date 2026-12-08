@@ -101,6 +101,18 @@ This file records only what a person would notice by running the program. Intern
 - The JSON report's schema version is 2.6. A TLS row that did not complete now carries the
   version, cipher suite and certificates when `client_certificate_requested` is true, because the
   server refused only after it had sent them.
+- A proxy auto-configuration (PAC) script at an https:// address is now checked against the roots
+  this machine trusts, read by Cert Doctor itself, rather than by the system's own check. On
+  Windows that check could download a missing certificate from an address written into the
+  script server's certificate, so Cert Doctor connected somewhere nobody asked it to. A script
+  server that leaves out a certificate between its own and the root is now refused, because Cert
+  Doctor does not download a missing certificate.
+- When the certificate of a PAC script's server is refused, the proxy layer now says why: the
+  certificate is for another name, is outside its validity period by this machine's clock, or no
+  root this machine trusts leads to it. Until now it said only that the script could not be
+  fetched.
+- On macOS a PAC script at an https:// address is not fetched for now, and the proxy layer says
+  so and comes out undetermined. A script at an http:// address is fetched as before.
 
 ## [0.3.0] - 2026-11-18
 

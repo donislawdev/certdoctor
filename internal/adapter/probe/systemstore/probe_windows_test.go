@@ -186,7 +186,7 @@ func TestTheClockThisProbeIsHandedIsTheOneWindowsUses(t *testing.T) {
 // Without it every test above passes on a build that never says "trusted".
 func TestARootThisMachineHoldsIsTrusted(t *testing.T) {
 	now := time.Now()
-	for _, der := range rootsIn(t, storeLocalMachine) {
+	for _, der := range enumerated(t, storeLocalMachine) {
 		certificate, err := x509.ParseCertificate(der)
 		if err != nil || now.Before(certificate.NotBefore) || now.After(certificate.NotAfter) {
 			continue
@@ -212,9 +212,41 @@ func TestBothRootStoresCanBeCounted(t *testing.T) {
 		if count == 0 {
 			t.Errorf("%s: the Root store counted empty, and a Windows machine always ships roots", e.instance)
 		}
-		if want := len(rootsIn(t, e.location)); count > want {
+		if want := len(enumerated(t, e.location)); count > want {
 			t.Errorf("%s: %d anchors counted from %d certificates enumerated", e.instance, count, want)
 		}
+	}
+}
+
+// TestTheScriptPoolHoldsTheRootsOfTheStore is the pool a script's server is
+// checked with (OBS259): a root the store holds verifies against it. The same
+// roots against an empty pool are the canary - if they verify there too, the
+// check below proves nothing about the pool.
+func TestTheScriptPoolHoldsTheRootsOfTheStore(t *testing.T) {
+	pool, err := Roots(nil, nil)()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	held, canary := 0, 0
+	for _, der := range enumerated(t, storeCurrentUser) {
+		root, err := x509.ParseCertificate(der)
+		if err != nil || now.Before(root.NotBefore) || now.After(root.NotAfter) {
+			continue
+		}
+		usages := []x509.ExtKeyUsage{x509.ExtKeyUsageAny}
+		if _, err := root.Verify(x509.VerifyOptions{Roots: pool, KeyUsages: usages, CurrentTime: now}); err == nil {
+			held++
+		}
+		if _, err := root.Verify(x509.VerifyOptions{Roots: x509.NewCertPool(), KeyUsages: usages, CurrentTime: now}); err == nil {
+			canary++
+		}
+	}
+	if canary != 0 {
+		t.Fatalf("%d root(s) verified against an empty pool, so verifying against this one proves nothing", canary)
+	}
+	if held == 0 {
+		t.Errorf("no root of the current user's Root store verified against the pool built from it")
 	}
 }
 
@@ -237,7 +269,7 @@ func TestThisMachinesProgramListIsRead(t *testing.T) {
 	// fingerprint - measured 78 of 90 on 2026-10-13, the rest being Microsoft's
 	// own and the enterprise ones.
 	found := 0
-	for _, der := range rootsIn(t, storeLocalMachine) {
+	for _, der := range enumerated(t, storeLocalMachine) {
 		if list.holdsRoot(der) {
 			found++
 		}
@@ -294,9 +326,10 @@ func TestACancelledRunAsksNothing(t *testing.T) {
 	}
 }
 
-// rootsIn enumerates one location's logical Root store, for the tests above to
-// pick from. It is a test helper on purpose - the probe only ever counts.
-func rootsIn(t *testing.T, location uint32) [][]byte {
+// enumerated walks one location's logical Root store with no deduplication, for
+// the tests above to pick from - a walk of its own rather than rootsIn, so the
+// count and the pool are checked against something they did not produce.
+func enumerated(t *testing.T, location uint32) [][]byte {
 	t.Helper()
 	name, _ := syscall.UTF16PtrFromString("Root")
 	store, err := syscall.CertOpenStore(storeProviderSystem, 0, 0, location|storeOpenExisting|storeReadOnly, uintptr(unsafe.Pointer(name)))

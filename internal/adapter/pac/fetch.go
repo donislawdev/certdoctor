@@ -2,6 +2,8 @@ package pac
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +31,18 @@ var ErrSchemeRefused = errors.New("certdoctor fetches an automatic configuration
 
 // ErrRedirectRefused is returned when the server answers with a redirect.
 var ErrRedirectRefused = errors.New("the server answered with a redirect, and certdoctor does not follow one to fetch an automatic configuration script")
+
+// ErrHTTPSUnchecked is returned for a script over https on a platform with no
+// Roots - a gap in this program, said as one (OBS260).
+var ErrHTTPSUnchecked = errors.New("certdoctor cannot yet check the certificate of a script's server on this system " +
+	"without letting the system connect to addresses that certificate names, so it fetches a script over http and not " +
+	"over https here - a gap in certdoctor rather than anything about this machine")
+
+// Roots hands over the roots a script's server is checked with over https, read
+// without the network. systemstore.Roots builds it and says why the platform's
+// own verifier is not asked - OBS259. A nil Roots is a platform with no such
+// reader, and a script is then fetched over http alone.
+type Roots func() (*x509.CertPool, error)
 
 // fetchableSchemes is the closed set of schemes a script may be fetched over.
 //
@@ -115,11 +129,13 @@ func Target(rawURL string) (string, error) {
 // THE FAULT. The test asserting that a fetch works with proxy variables set is
 // still worth having and it proves less than its name suggests; the assertion
 // that can fail is the structural one, and it needs something to assert about.
-func scriptTransport(mayReach func(address string) error) *http.Transport {
+func scriptTransport(mayReach func(address string) error, config *tls.Config) *http.Transport {
 	return &http.Transport{
 		// Explicitly nil. See the paragraph on Fetch; this is not the zero value
 		// being relied on, it is the zero value being chosen.
 		Proxy: nil,
+		// The roots, always given - clientConfig says why.
+		TLSClientConfig: config,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			if err := mayReach(address); err != nil {
 				return nil, err
@@ -145,7 +161,7 @@ func scriptTransport(mayReach func(address string) error) *http.Transport {
 // too_large from it, and the extra byte is what lets it see that the limit was
 // passed. Reading it all in and asking afterwards is what docs/14 section 2.3
 // forbids - after the bytes are in, it is already too late.
-func Fetch(mayReach func(address string) error, max int) Fetcher {
+func Fetch(mayReach func(address string) error, roots Roots, max int) Fetcher {
 	return func(ctx context.Context, rawURL string) (string, error) {
 		if mayReach == nil {
 			return "", errors.New("no permission rule was supplied, so no automatic configuration script could be fetched")
@@ -153,8 +169,12 @@ func Fetch(mayReach func(address string) error, max int) Fetcher {
 		if _, err := Target(rawURL); err != nil {
 			return "", err
 		}
+		config, err := clientConfig(rawURL, roots)
+		if err != nil {
+			return "", err
+		}
 
-		transport := scriptTransport(mayReach)
+		transport := scriptTransport(mayReach, config)
 		defer transport.CloseIdleConnections()
 
 		client := &http.Client{
@@ -201,6 +221,70 @@ func Fetch(mayReach func(address string) error, max int) Fetcher {
 	}
 }
 
+// clientConfig is the TLS configuration one fetch runs with.
+//
+// THE ROOTS ARE ALWAYS GIVEN, because a config without them hands the server's
+// certificate to the platform's verifier - which on Windows fetched from the
+// address that certificate names, measured by S40 (OBS259). The guard on
+// transports in notelemetry_test.go refuses one without them.
+//
+// OVER http NO HANDSHAKE HAPPENS - a redirect is refused, so the scheme cannot
+// change on the way - and the empty pool is there for the direction of a
+// mistake: a handshake that somehow happened would trust nothing.
+//
+// THE POOL IS READ FOR EACH FETCH OVER https, never for http. A run fetches a
+// script or two, and the store is milliseconds to read, so keeping it between
+// fetches would buy nothing and add state.
+func clientConfig(rawURL string, roots Roots) (*tls.Config, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("%q is not an address an automatic configuration script could be fetched from", rawURL)
+	}
+	if parsed.Scheme != "https" {
+		return &tls.Config{RootCAs: x509.NewCertPool()}, nil
+	}
+	if roots == nil {
+		return nil, ErrHTTPSUnchecked
+	}
+	pool, err := roots()
+	if err == nil && pool == nil {
+		err = errors.New("no pool of roots was built")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the automatic configuration script was not fetched, because the roots this machine "+
+			"trusts could not be read to check its server's certificate: %w", err)
+	}
+	return &tls.Config{RootCAs: pool}, nil
+}
+
+// refusedCertificate says why the certificate of a script's server was refused.
+//
+// BY TYPE, NEVER BY TEXT - inviolable rule 19. crypto/x509 documents each of
+// these types, and its own sentences repeat the address and the names in the
+// certificate, the reason failedFetch gives for keeping them out.
+//
+// THE UNKNOWN AUTHORITY NAMES BOTH CAUSES, because a verifier that fetches
+// nothing cannot tell them apart: a root nobody here trusts, and a certificate
+// in between the server left out - or on Windows a root it has not downloaded
+// yet. Windows would fetch the last two, and this program does not (OBS259).
+func refusedCertificate(err error) error {
+	const prefix = "the automatic configuration script could not be fetched: "
+	var name x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	var unknown x509.UnknownAuthorityError
+	switch {
+	case errors.As(err, &name):
+		return errors.New(prefix + "its server sent a certificate for a name other than the one in the script's address")
+	case errors.As(err, &invalid) && invalid.Reason == x509.Expired:
+		return errors.New(prefix + "its server sent a certificate outside its validity period by this machine's clock")
+	case errors.As(err, &unknown):
+		return errors.New(prefix + "no root this machine trusts leads to the certificate its server sent - its " +
+			"authority is not trusted here, or the server left out a certificate in between, and certdoctor fetches " +
+			"neither a missing certificate nor a missing root from the network")
+	}
+	return errors.New(prefix + "its server sent a certificate this program does not accept")
+}
+
 // failedFetch keeps somebody else's error out of the report while keeping the
 // fact that it happened.
 //
@@ -215,6 +299,10 @@ func failedFetch(err error) error {
 	}
 	if errors.Is(err, context.Canceled) {
 		return errors.New("fetching the automatic configuration script stopped when the run did")
+	}
+	var verification *tls.CertificateVerificationError
+	if errors.As(err, &verification) {
+		return refusedCertificate(verification.Err)
 	}
 	var refusal *net.OpError
 	if errors.As(err, &refusal) {

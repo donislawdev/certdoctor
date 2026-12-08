@@ -247,9 +247,26 @@ var requiredFields = map[string][]fieldRule{
 	"net/http.Client": {{"Transport", "set"}},
 	// DialContext is where dial.Permission stands. Proxy left out is nil as
 	// well, but said out loud it is the line the mutation register aims at,
-	// and the TLS dialers would skip DialContext altogether.
+	// and the TLS dialers would skip DialContext altogether. Without
+	// TLSClientConfig an https request is checked with no RootCAs - the system
+	// pool, which on Windows fetched from the address a server's certificate
+	// names, measured by S40 (OBS259).
 	"net/http.Transport": {{"DialContext", "set"}, {"Proxy", "nil"}, {"Dial", "absent"},
-		{"DialTLS", "absent"}, {"DialTLSContext", "absent"}},
+		{"DialTLS", "absent"}, {"DialTLSContext", "absent"}, {"TLSClientConfig", "set"}},
+	// Without RootCAs a client config verifies with the system pool, for the
+	// same reason as above. The one file allowed to switch verification off
+	// (verificationAllowlist, ADR46) builds its configs without a pool, and
+	// tlsConfigExempt is what lets it.
+	"crypto/tls.Config": {{"RootCAs", "set"}},
+}
+
+// tlsConfigExempt says whether a file may write a tls.Config without RootCAs.
+//
+// ONLY WHERE VERIFICATION IS SWITCHED OFF ON PURPOSE - the L4 handshake, which
+// verifies nothing and so asks no pool and no network. The list is the
+// verification guard's own rather than a copy, so the two cannot drift apart.
+func tlsConfigExempt(rel, typ string) bool {
+	return typ == "crypto/tls.Config" && verificationAllowlist[rel]
 }
 
 // TestNothingShippedReachesOutByAWayNobodyNamed is the guard on the tree.
@@ -645,8 +662,9 @@ func requiredFieldViolations(sf sourceFile, paths map[string]string) []Violation
 	ast.Inspect(sf.file, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CompositeLit:
-			if rules, ok := requiredFields[spelled(x.Type, paths)]; ok {
-				violations = append(violations, literalFieldViolations(sf, x, spelled(x.Type, paths), rules)...)
+			typ := spelled(x.Type, paths)
+			if rules, ok := requiredFields[typ]; ok && !tlsConfigExempt(sf.rel, typ) {
+				violations = append(violations, literalFieldViolations(sf, x, typ, rules)...)
 			}
 		case *ast.ValueSpec:
 			if _, ok := requiredFields[spelled(x.Type, paths)]; ok && len(x.Values) == 0 {
