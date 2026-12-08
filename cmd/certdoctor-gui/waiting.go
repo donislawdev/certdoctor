@@ -27,7 +27,7 @@ import (
 // for it on its own goroutine stops drawing, cannot be cancelled, and is called
 // not responding by the system. The answer travels back through fyne.Do - the
 // toolkit's own way into its goroutine - rather than through anything the two
-// goroutines share, so nothing here needs a lock or a channel (fyne v2.8.3,
+// goroutines share, so nothing here needs a lock or a channel (fyne v2.8.4,
 // thread.go: "Developers should use this only from within goroutines they have
 // created"). The goroutine ends when the run does: port.Run returns when the
 // process has ended, and ctx is how the window ends it sooner.
@@ -43,7 +43,7 @@ func waitFor(ctx context.Context, port flow.Port, args []string, input []byte, d
 //
 // Beside the loop because the toolkit hands a page over by starting a program
 // and, on two platforms, waiting for it to end - rundll32 on Windows and open
-// on macOS, xdg-open on Linux only started (fyne v2.8.3, app/app_windows.go,
+// on macOS, xdg-open on Linux only started (fyne v2.8.4, app/app_windows.go,
 // app/app_desktop_darwin.go, app/app_xdg.go) - and a window waiting on its
 // own goroutine stops drawing for that long. None of the three touches the
 // toolkit's drawing, so the call is safe off its goroutine. The goroutine ends

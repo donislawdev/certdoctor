@@ -154,7 +154,7 @@ func (win *window) begin(run flow.Run) {
 	win.running = view
 	win.tick()
 	// Ticked by the toolkit from its own loop before each frame, so the clock
-	// needs no goroutine of ours (fyne v2.8.3, internal/driver/glfw/loop.go,
+	// needs no goroutine of ours (fyne v2.8.4, internal/driver/glfw/loop.go,
 	// TickAnimations) - and what it sets changes once a second.
 	win.clock = &fyne.Animation{Duration: time.Second, RepeatCount: fyne.AnimationRepeatForever, Tick: func(float32) { win.tick() }}
 	win.clock.Start()

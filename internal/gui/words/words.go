@@ -579,7 +579,7 @@ var reasons = map[string]string{ //nolint:gosec // G101: labels for the reasons 
 // Toolkit is the English of the words the graphics toolkit writes itself -
 // the menu of a box to type in, the dialog that chooses a folder, the names
 // of the days - keyed by the toolkit's own message identifiers, the ones in
-// lang/translations/base.en.json of fyne v2.8.3. The window gives them to
+// lang/translations/base.en.json of fyne v2.8.4. The window gives them to
 // the toolkit under every language it carries words in, so a window on a
 // Polish system says Copy rather than Kopiuj, as the rest of it does (D21,
 // OBS206). A copy, so no caller can change what the next one is given.

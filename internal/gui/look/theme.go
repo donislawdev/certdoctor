@@ -41,7 +41,7 @@ var toolkitRoles = map[fyne.ThemeColorName]Role{
 	theme.ColorNameInputBorder:     EdgeControl,
 	// The toolkit draws a box's edge in this colour while it holds the
 	// keyboard, and its caret - and the face of the main button of its own
-	// dialogs, with ForegroundOnPrimary for the words on it (fyne v2.8.3,
+	// dialogs, with ForegroundOnPrimary for the words on it (fyne v2.8.4,
 	// widget/button.go). So the two are a pair, and the words are OnFocus:
 	// OnAccent stood here, white on this light blue at 2.1, until the folder
 	// dialog was looked at on a screen.

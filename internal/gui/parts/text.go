@@ -76,7 +76,7 @@ const pathBreaks = `\/_-`
 //
 // HOW: one inline segment for each piece that ends at a separator. The toolkit
 // breaks a line only at a space, but a segment that does not fit in what is
-// left of a line starts the next one (fyne v2.8.3, widget/richtext.go,
+// left of a line starts the next one (fyne v2.8.4, widget/richtext.go,
 // wrapWordLines). A piece wider than a whole line is still broken inside, so
 // nothing runs past the edge.
 func Path(s Style, words string) fyne.CanvasObject {
@@ -184,15 +184,18 @@ func rich(s Style, words string, ink look.Role, wrap fyne.TextWrap, cut fyne.Tex
 // IT TAKES THE ROOM BACK BY LAYOUT, NOT BY A THEME OVERRIDE, and that is a
 // measured decision. Until 2026-11-12 every text sat in a ThemeOverride whose
 // theme set the inner padding to 0. The toolkit gives each override a scope of
-// its own, numbered anew on every Refresh (fyne v2.8.3, internal/cache/theme.go
+// its own, numbered anew on every Refresh (fyne v2.8.4, internal/cache/theme.go
 // OverrideTheme, container/theme.go). Fyne v2.8.2 keyed its cache of font faces
 // by that scope, so every text parsed its fonts again and kept them for the
 // life of the program: drawing the page of parts once allocated 2.7 GB, the
 // window grew with every report it showed, and the render tool ran out of
-// memory (2026-11-12). Fyne v2.8.3 keys the faces by the theme's font instead
-// (internal/painter/font.go, CachedFontFace), but still measures a text again
-// in every scope (canvas/text.go MinSize, internal/cache/text.go
-// GetFontMetrics). A RichText keeps the inner padding on all four sides, in its
+// memory (2026-11-12). Fyne v2.8.4 keys the faces by the scope as well
+// (internal/painter/font.go, CachedFontFace), and frees the faces of a scope
+// an override has left behind (container/theme.go rescope, ReleaseFontScope),
+// so they no longer stay for the life of the program - but every new scope
+// still parses the fonts again, and a text is still measured again in every
+// scope (canvas/text.go MinSize, internal/cache/text.go GetFontMetrics). A
+// RichText keeps the inner padding on all four sides, in its
 // minimum size and in its layout alike (widget/richtext.go), so laying it out
 // that much larger and that much up and to the left draws the same pixels with
 // one cache entry for the whole window.

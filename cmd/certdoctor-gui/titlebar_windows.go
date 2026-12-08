@@ -20,7 +20,7 @@ import (
 //
 // The toolkit sets the same attribute itself, from the system's mode for
 // apps: dark only when AppsUseLightTheme is 0, which a Windows 11 left as it
-// was installed is not - so a dark window under a white bar (fyne v2.8.3,
+// was installed is not - so a dark window under a white bar (fyne v2.8.4,
 // internal/driver/glfw/window_windows.go, setDarkMode and isDark). It does so
 // when it creates the window and again after every change of settings, so
 // this is asked once the window is shown and again after each change -

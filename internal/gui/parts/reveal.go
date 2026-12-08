@@ -15,7 +15,7 @@ import (
 // THE CONTENT IS GIVEN ITS SIZE HERE, NOT ON THE NEXT FRAME. Fyne lays a
 // scroll's content out when it next draws, so until then what the content
 // holds stands where it stood before o changed. A container lays out what it
-// holds when it is given a new size (fyne v2.8.3, container.go, Resize), so
+// holds when it is given a new size (fyne v2.8.4, container.go, Resize), so
 // the place of o read after this is its place now. The height of o is what o
 // asks for, for the same reason: its place is laid out on the next frame.
 //
