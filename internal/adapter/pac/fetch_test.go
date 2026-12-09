@@ -116,7 +116,7 @@ func TestFetchReturnsWhatTheServerSent(t *testing.T) {
 		fmt.Fprint(w, body)
 	})
 
-	got, err := Fetch(permit, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
+	got, err := Fetch(permit, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
 	if err != nil {
 		t.Fatalf("a script that was there could not be fetched: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestFetchAsksThePermissionRuleForTheAddressItDials(t *testing.T) {
 		asked = append(asked, a)
 		return nil
 	}
-	if _, err := Fetch(rule, 1<<20)(context.Background(), "http://"+address+"/proxy.pac"); err != nil {
+	if _, err := Fetch(rule, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac"); err != nil {
 		t.Fatalf("the fetch failed: %v", err)
 	}
 	if len(asked) != 1 || asked[0] != address {
@@ -148,7 +148,7 @@ func TestFetchAsksThePermissionRuleForTheAddressItDials(t *testing.T) {
 func TestFetchRefusesWhenTheRuleRefuses(t *testing.T) {
 	address := served(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "DIRECT") })
 
-	_, err := Fetch(refuse, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
+	_, err := Fetch(refuse, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
 	if err == nil {
 		t.Fatal("an address the rule refused was fetched anyway")
 	}
@@ -160,7 +160,7 @@ func TestFetchRefusesWhenTheRuleRefuses(t *testing.T) {
 func TestFetchWithNoRuleReachesNothing(t *testing.T) {
 	address := served(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "DIRECT") })
 
-	if _, err := Fetch(nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac"); err == nil {
+	if _, err := Fetch(nil, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac"); err == nil {
 		t.Fatal("a fetch with no permission rule went ahead")
 	}
 }
@@ -180,7 +180,7 @@ func TestFetchDoesNotFollowARedirect(t *testing.T) {
 		fmt.Fprint(w, "DIRECT")
 	})
 
-	_, err := Fetch(permit, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
+	_, err := Fetch(permit, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
 	if !errors.Is(err, ErrRedirectRefused) {
 		t.Fatalf("a redirect was answered with %v, want the redirect refusal", err)
 	}
@@ -196,7 +196,7 @@ func TestFetchDoesNotFollowARedirect(t *testing.T) {
 func TestFetchDoesNotQuoteTheAddressBack(t *testing.T) {
 	// A port nothing listens on. The dial fails, which is the path that carries
 	// somebody else's error.
-	_, err := Fetch(permit, 1<<20)(context.Background(), "http://127.0.0.1:1/secret-name.pac")
+	_, err := Fetch(permit, nil, 1<<20)(context.Background(), "http://127.0.0.1:1/secret-name.pac")
 	if err == nil {
 		t.Fatal("a connection to a closed port succeeded")
 	}
@@ -215,7 +215,7 @@ func TestFetchStopsReadingPastTheLimit(t *testing.T) {
 		fmt.Fprint(w, strings.Repeat("x", 100*max))
 	})
 
-	got, err := Fetch(permit, max)(context.Background(), "http://"+address+"/proxy.pac")
+	got, err := Fetch(permit, nil, max)(context.Background(), "http://"+address+"/proxy.pac")
 	if err != nil {
 		t.Fatalf("an oversized script failed rather than being cut short: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestFetchRefusesAnythingButTwoHundred(t *testing.T) {
 		http.Error(w, "no such thing", http.StatusNotFound)
 	})
 
-	_, err := Fetch(permit, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
+	_, err := Fetch(permit, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
 	if err == nil {
 		t.Fatal("a 404 was read as a script")
 	}
@@ -254,7 +254,7 @@ func TestFetchRefusesAnythingButTwoHundred(t *testing.T) {
 // 127.0.0.1. So no test that actually fetches can ever observe the fault, and
 // the only assertion that fails when the line changes is this one.
 func TestTheTransportNeverConsultsTheProxyVariables(t *testing.T) {
-	if scriptTransport(permit).Proxy != nil {
+	if scriptTransport(permit, nil).Proxy != nil {
 		t.Error("the transport carries a proxy function, so a fetch would follow the configuration it is describing")
 	}
 }
@@ -270,7 +270,7 @@ func TestFetchWorksWithTheProxyVariablesSet(t *testing.T) {
 		t.Setenv(name, "http://127.0.0.1:1")
 	}
 
-	got, err := Fetch(permit, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
+	got, err := Fetch(permit, nil, 1<<20)(context.Background(), "http://"+address+"/proxy.pac")
 	if err != nil {
 		t.Fatalf("the fetch went through the environment's proxy instead of straight to the server: %v", err)
 	}
@@ -290,7 +290,7 @@ func TestFetchStopsWhenTheRunDoes(t *testing.T) {
 	defer cancel()
 
 	started := time.Now()
-	if _, err := Fetch(permit, 1<<20)(ctx, "http://"+address+"/proxy.pac"); err == nil {
+	if _, err := Fetch(permit, nil, 1<<20)(ctx, "http://"+address+"/proxy.pac"); err == nil {
 		t.Fatal("a server that never answered was read as a script")
 	}
 	if elapsed := time.Since(started); elapsed > 5*time.Second {

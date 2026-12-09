@@ -18,6 +18,7 @@ const (
 	importsNet       = "package p\n\nimport \"net\"\n\n"
 	importsHTTP      = "package p\n\nimport \"net/http\"\n\n"
 	importsX509      = "package p\n\nimport \"crypto/x509\"\n\n"
+	importsTLS       = "package p\n\nimport \"crypto/tls\"\n\n"
 	importsSyscall   = "package p\n\nimport \"syscall\"\n\n"
 	importsWindows   = "package p\n\nimport \"golang.org/x/sys/windows\"\n\n"
 	importsAllowed   = "package main\n\nimport (\n\t\"net\"\n\n\t\"github.com/donislawdev/certdoctor/internal/core/allowed\"\n)\n\n"
@@ -70,8 +71,14 @@ var waysOutItMustRefuse = []wayOutCase{
 	{"verify options made with new", plantedFile, importsX509 + "var o = new(x509.VerifyOptions)\n", "with new"},
 	{"a client written without field names", plantedFile, importsHTTP + "var c = http.Client{nil, nil, nil, 0}\n", "without field names"},
 	{"a client without a transport", plantedFile, importsHTTP + "var c = &http.Client{}\n", "whose Transport is not given"},
-	{"a transport that follows the environment", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d} }\n", "whose Proxy is not said to be nil"},
-	{"a transport dialling TLS past DialContext", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d, Proxy: nil, DialTLSContext: d} }\n", "whose DialTLSContext is not left out"},
+	{"a transport that follows the environment", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d, TLSClientConfig: d} }\n", "whose Proxy is not said to be nil"},
+	{"a transport dialling TLS past DialContext", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d, Proxy: nil, DialTLSContext: d, TLSClientConfig: d} }\n", "whose DialTLSContext is not left out"},
+	{"a transport checking https with the system pool", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d, Proxy: nil} }\n", "whose TLSClientConfig is not given"},
+	{"a transport with a TLS config of nil", plantedFile, importsHTTP + "func f(d any) { _ = &http.Transport{DialContext: d, Proxy: nil, TLSClientConfig: nil} }\n", "whose TLSClientConfig is not given"},
+	{"a client config without roots", plantedFile, importsTLS + "var c = &tls.Config{ServerName: \"x\"}\n", "whose RootCAs is not given"},
+	{"a client config with roots of nil", plantedFile, importsTLS + "var c = &tls.Config{RootCAs: nil}\n", "whose RootCAs is not given"},
+	{"a client config declared empty", plantedFile, importsTLS + "func f() { var c tls.Config\n\t_ = c\n}\n", "with no literal"},
+	{"a client config without roots beside the handshake", "internal/adapter/handshake/planted.go", importsTLS + "var c = &tls.Config{InsecureSkipVerify: true}\n", "whose RootCAs is not given"},
 	{"the set widened with a literal", wideningFile, importsAllowed + "func f(t *allowed.Targets) { _ = t.Allow(\"api.github.com\", allowed.ReasonTarget) }\n", "widens the allowed set"},
 	{"the set widened with a constant", wideningFile, importsAllowed + "const updates = \"api.github.com\"\n\nfunc f(t *allowed.Targets) { _ = t.Allow(updates, allowed.ReasonTarget) }\n", "widens the allowed set"},
 	{"the set widened with a package variable", wideningFile, importsAllowed + "var updates = \"api.github.com\"\n\nfunc f(t *allowed.Targets) { _ = t.Allow(updates, allowed.ReasonTarget) }\n", "widens the allowed set"},
@@ -101,7 +108,10 @@ var waysOutItMustLeave = []wayOutCase{
 	{"a method called Listen on a type of ours", plantedFile, importsNet + "type t struct{}\n\nfunc (t) Listen() {}\n\nfunc f(x t) { x.Listen() }\n", ""},
 	{"ioctl by its name", plantedFile, importsSyscall + "func f(fd, req, p uintptr) { _, _, _ = syscall.Syscall(syscall.SYS_IOCTL, fd, req, p) }\n", ""},
 	{"verify options with roots", plantedFile, importsX509 + "func f(c *x509.Certificate, p *x509.CertPool) { _, _ = c.Verify(x509.VerifyOptions{Roots: p}) }\n", ""},
-	{"the transport of the script fetch", plantedFile, importsHTTP + "func f(d any) *http.Transport {\n\treturn &http.Transport{Proxy: nil, DialContext: d, DisableKeepAlives: true}\n}\n\nvar c = &http.Client{Transport: f(nil)}\n", ""},
+	{"the transport of the script fetch", plantedFile, "package p\n\nimport (\n\t\"crypto/tls\"\n\t\"net/http\"\n)\n\n" +
+		"func f(d any, roots any) *http.Transport {\n\treturn &http.Transport{Proxy: nil, DialContext: d, DisableKeepAlives: true,\n" +
+		"\t\tTLSClientConfig: &tls.Config{RootCAs: roots}}\n}\n\nvar c = &http.Client{Transport: f(nil, nil)}\n", ""},
+	{"the handshake's config, which verifies nothing on purpose", "internal/adapter/handshake/handshake.go", importsTLS + "var c = &tls.Config{InsecureSkipVerify: true, ServerName: \"x\"}\n", ""},
 	{"a chain built with the three flags", plantedFile, importsSyscall + "const noNetwork = 0x00000004 | 0x00000100 | 0x00002000\n\nfunc f() { _ = syscall.CertGetCertificateChain(0, nil, nil, 0, nil, noNetwork, 0, nil) }\n", ""},
 	{"the procedures a file is allowed", proxySettingFile, importsSyscall + "var p = syscall.NewLazyDLL(\"x\").NewProc(\"WinHttpGetIEProxyConfigForCurrentUser\")\n", ""},
 	{"the set widened the ways cli.go widens it", wideningFile, importsAllowed +

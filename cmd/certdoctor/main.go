@@ -231,7 +231,7 @@ func liveEnvironment() environment {
 			// only the process it runs in. The resolver and the clock below stay
 			// in this process: the child asks for them over the pipe.
 			return pac.Resolver(
-				pac.Fetch(permitted, pacSourceLimit),
+				pac.Fetch(permitted, scriptRoots(), pacSourceLimit),
 				pac.Isolated{Start: startPACSandbox, Program: toolVersion, Allowance: pacStartAllowance, Sandbox: pac.Sandbox{
 					Ports: corepac.Ports{
 						// THE SAME PAIR L1 IS BUILT FROM: dial.Guarded around
@@ -550,6 +550,16 @@ func liveTrustProbes(addressed bool) map[string]trust.Probe {
 		probes[report.RuntimeSystemStore] = platform
 	}
 	return probes
+}
+
+// scriptRoots is what a script's server is checked with over https - OBS259.
+//
+// THE SAME PORTS AND LIMIT AS THE PLATFORM STORE'S ROW, so the script's server
+// is judged by the store L5 shows, read the way that row reads it.
+func scriptRoots() pac.Roots {
+	source, resolvePath := file.Live()
+	return systemstore.Roots(file.Guarded(source, resolvePath, caBundleLimit, nil),
+		file.GuardedList(file.LiveFiles(), resolvePath, nil))
 }
 
 // homeDirectory is where this account's own files are, asked once and only

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -128,24 +129,57 @@ func storeFor(ctx context.Context, instance string, location uint32, engine sysc
 }
 
 // countAnchors counts the certificates in one location's logical Root store.
+func countAnchors(location uint32) (int, error) {
+	roots, err := rootsIn(location)
+	return len(roots), err
+}
+
+// platformRoots reads the current user's logical Root store into a pool - Roots
+// says why that store, and why a pool at all.
+//
+// A ROOT GO CANNOT READ IS LEFT OUT, the way Go's own loaders leave it out.
+// ADR128 met such a root on macOS. Leaving one out can only refuse a server it
+// signed, and the refusal says no root here leads to the server.
+func platformRoots(file.Source, file.List) func() (*x509.CertPool, error) {
+	return func() (*x509.CertPool, error) {
+		roots, err := rootsIn(storeCurrentUser)
+		if err != nil {
+			return nil, fmt.Errorf("the Root store could not be read: %w", err)
+		}
+		pool := x509.NewCertPool()
+		for _, der := range roots {
+			if certificate, err := x509.ParseCertificate(der); err == nil {
+				pool.AddCert(certificate)
+			}
+		}
+		return pool, nil
+	}
+}
+
+// rootsIn returns the certificates in one location's logical Root store, each
+// once.
 //
 // THE LOGICAL STORE, NOT THE SUM OF THE PHYSICAL ONES. Measured 2026-09-23: the
 // logical Root store holds 91 here because it CONTAINS AuthRoot and Enterprise,
 // so adding those up counts twice - and the logical store is the one a chain
 // is built against. A certificate seen twice is still counted once.
-func countAnchors(location uint32) (int, error) {
+//
+// THE BYTES ARE COPIED OUT, because the context they live in is freed by the
+// next call of the walk.
+func rootsIn(location uint32) ([][]byte, error) {
 	name, err := syscall.UTF16PtrFromString("Root")
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	store, err := syscall.CertOpenStore(storeProviderSystem, 0, 0,
 		location|storeOpenExisting|storeReadOnly, uintptr(unsafe.Pointer(name)))
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer func() { _ = syscall.CertCloseStore(store, 0) }()
 
 	seen := map[[sha256.Size]byte]bool{}
+	var roots [][]byte
 	var certificate *syscall.CertContext
 	for {
 		// A nil return frees the context handed in, so the loop leaks nothing
@@ -154,14 +188,18 @@ func countAnchors(location uint32) (int, error) {
 		if certificate == nil {
 			break
 		}
-		seen[sha256.Sum256(unsafe.Slice(certificate.EncodedCert, certificate.Length))] = true
+		der := bytes.Clone(unsafe.Slice(certificate.EncodedCert, certificate.Length))
+		if sum := sha256.Sum256(der); !seen[sum] {
+			seen[sum] = true
+			roots = append(roots, der)
+		}
 	}
 	if !endOfStore(err) {
-		// A walk that stopped for any other reason counted part of the store,
+		// A walk that stopped for any other reason read part of the store,
 		// and a part reported as the whole is the silence rule 1 forbids.
-		return 0, err
+		return nil, err
 	}
-	return len(seen), nil
+	return roots, nil
 }
 
 // endOfStore reports whether an enumeration stopped because the store ran out.

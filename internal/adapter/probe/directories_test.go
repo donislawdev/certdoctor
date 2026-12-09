@@ -293,6 +293,38 @@ func TestOnlyHashedNamesAreReadFromAHashedDirectory(t *testing.T) {
 	}
 }
 
+// A POOL GETS EVERY FILE GO WOULD READ - OBS259. Go reads every file in its
+// certificate directories whatever the name, so a pool of roots built from them
+// holds a certificate under any name, in the order the directories are given. A
+// directory that is not there and a dangling link add nothing.
+//
+// THE CANARY IS THE HASHED READER ON THE SAME DISK: it must leave the file under
+// an ordinary name out, or this test could not tell the two rules apart.
+func TestEveryFileIsReadFromADirectoryForAPool(t *testing.T) {
+	first, _ := anchorAndLeaf(t)
+	second, _ := anchorAndLeaf(t)
+	d := newDisk()
+	d.dirs[certsDir] = []string{certsDir + "/company-root.pem", certsDir + "/dangling.pem"}
+	d.dirs[pkiDir] = []string{pkiDir + "/0a1b2c3d.0"}
+	d.files[certsDir+"/company-root.pem"] = first
+	d.files[pkiDir+"/0a1b2c3d.0"] = second
+	dirs := CADirectories{Paths: []string{"/nowhere", certsDir, pkiDir}, EntryCeiling: 16, ByteCeiling: 1 << 20}
+
+	anchors, stopped, err := DirectoryAnchors(d.source, d.list, dirs)
+	if err != nil || stopped != "" {
+		t.Fatalf("stopped at %q: %v", stopped, err)
+	}
+	if want := bytes.Join([][]byte{nil, first, second}, []byte{'\n'}); !bytes.Equal(anchors, want) {
+		t.Errorf("read %q, want every file of both directories in order", anchors)
+	}
+
+	hashed, _, err := HashedAnchors(d.source, d.list, dirs)
+	if err != nil || bytes.Contains(hashed, first) || !bytes.Contains(hashed, second) {
+		t.Errorf("canary: the hashed reader read %q (%v) - it must leave the ordinary name out and keep the hashed one, "+
+			"or this test cannot tell the two rules apart", hashed, err)
+	}
+}
+
 // A DIRECTORY THAT CANNOT BE READ IN FULL IS NAMED, AND SO IS WHY - the row has to
 // say it did not see all of the store rather than judge the part it saw.
 func TestAHashedDirectoryThatStopsSaysWhereAndWhy(t *testing.T) {
