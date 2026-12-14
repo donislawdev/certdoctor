@@ -55,7 +55,8 @@ type window struct {
 	clock   *fyne.Animation
 	running *screens.RunningView
 
-	// The Save report dialog while it stands over the report.
+	// The save dialog while it stands over the report - Save report's, or the
+	// authority's certificate's.
 	saving *saveDialog
 
 	// place is the place of the window shown (screens.PlaceDiagnose or
@@ -83,7 +84,7 @@ func newWindow(w fyne.Window, icon fyne.Resource, version string, software bool,
 	return win
 }
 
-// closed is the window closing: the run and a copy being saved are ended, so
+// closed is the window closing: the run and a file being saved are ended, so
 // neither is left writing into a window that is gone.
 func (win *window) closed() {
 	win.quiet()
@@ -183,12 +184,23 @@ func (win *window) finish(id int, p flow.Process) {
 		win.showDiagnosis(onScreen{page, trouble.Links, trouble.Tabs})
 		return
 	}
-	page, act := screens.Report(win.icon, o.Report, o.Open, -1)
+	win.showReport()
+}
+
+// showReport shows the report of the last run - the one it made, or the one
+// that saved the authority's certificate after it - on the layer it opens on.
+func (win *window) showReport() {
+	o := win.flow.Outcome()
+	page, act := screens.Report(win.icon, o.Report, o.Open, -1,
+		screens.Authority{Offered: win.flow.Authority() != nil, Saved: o.Saved})
 	act.New.OnTapped = win.back
 	act.Again.OnTapped = win.again
 	// A copy is written by the command line, from the report it wrote, read
 	// back with --from (ADR121 (c)) - the window renders no page itself.
 	act.Save.OnTapped = func() { win.saveMenu(act.Save) }
+	if act.SaveAuthority != nil {
+		act.SaveAuthority.OnTapped = win.saveAuthority
+	}
 	win.showDiagnosis(onScreen{page, act.Links, act.Tabs})
 }
 

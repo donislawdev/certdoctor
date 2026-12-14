@@ -22,6 +22,9 @@ type Outcome struct {
 	// Open is the layer the report opens on, as an index into Report.Layers.
 	Open    int
 	Trouble *Trouble
+	// Saved is where the run that made the report saved the authority's
+	// certificate - the file its commands name - or nothing (ADR166).
+	Saved string
 }
 
 // maxPrintedLines is how much of what the command line printed the window

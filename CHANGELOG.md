@@ -20,6 +20,12 @@ This file records only what a person would notice by running the program. Intern
   safely, the report's own `--out` file, or a file a trust variable names is refused before the
   first connection, with exit code `3`. A file that cannot be written ends the run with exit code
   `6`.
+- In the window, a report whose fix commands still need `<certificate.pem>` has "Save the
+  authority's certificate..." above the list of trust stores, when a store on this machine already
+  trusts the chain. It asks for a folder and a name, runs the diagnosis again with the same
+  options, shows the time against the limit with Cancel, and then shows the new report, with the
+  saved file's path above the list of trust stores and in the commands. When nothing was saved, the
+  dialog says why and the report stays as it was.
 
 ### Changed
 

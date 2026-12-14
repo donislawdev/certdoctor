@@ -26,6 +26,10 @@ var SaveFormats = []Format{
 	{Value: "json", Ending: ".json", Name: words.SaveJSON, Note: words.SaveJSONNote},
 }
 
+// AuthorityEnding is how the name of a saved authority's certificate ends: a
+// PEM file, the one form every store's command takes (ADR166 point 2).
+const AuthorityEnding = ".pem"
+
 // SaveArgs is the command line that writes the report it reads on standard
 // input to path, as f: --from - reads it, --format writes it in f, and --out
 // puts it at path, replacing whatever is there - which the window asks about

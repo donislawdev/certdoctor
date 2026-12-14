@@ -3,6 +3,8 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -104,6 +106,67 @@ func TestAFixCarriesWhatTheCommandNeeds(t *testing.T) {
 	if s.Command != "keytool" || !s.NeedsAdmin || s.Elevation != "administrator" || s.Caveat != "in cmd.exe" ||
 		s.Anchors != 7 || len(s.ChosenBy) != 1 || r.Layers[0].Reason != "" {
 		t.Fatalf("read %+v", s)
+	}
+}
+
+// TestTheCertificateIsOfferedOnlyWhenACommandWaitsForItAndAStoreHasIt -
+// ADR166 point 4: Save the authority's certificate stands when a command
+// still needs the file and a store here trusts the chain, and not when either
+// is missing - nor for a command waiting for something else.
+func TestTheCertificateIsOfferedOnlyWhenACommandWaitsForItAndAStoreHasIt(t *testing.T) {
+	store := func(trusts, placeholder string) string {
+		fix := `null`
+		if placeholder != "" {
+			fix = `{"command":"certutil -addstore Root \"` + placeholder + `\"","placeholders":["` + placeholder + `"]}`
+		}
+		return `{"kind":"trust_store","trust_store":{"runtime":"x","trusts_presented_chain":` + trusts + `,"fix":` + fix + `}}`
+	}
+	for _, c := range []struct {
+		name   string
+		stores []string
+		want   bool
+	}{
+		{"a command waits and another store trusts", []string{store("false", certificatePlaceholder), store("true", "")}, true},
+		{"no store trusts", []string{store("false", certificatePlaceholder), store("null", "")}, false},
+		{"no command waits for the file", []string{store("false", "<alias>"), store("true", "")}, false},
+		{"no command at all", []string{store("false", ""), store("true", "")}, false},
+	} {
+		r, err := Decode([]byte(`{"layers":[{"id":"L5","findings":[` + strings.Join(c.stores, ",") + `]}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.AuthorityToSave(); got != c.want {
+			t.Errorf("%s: offered %v, want %v", c.name, got, c.want)
+		}
+	}
+	if s := read(t, "example-com.json").Layers[5].Stores; !slices.ContainsFunc(s, func(s Store) bool {
+		return slices.Equal(s.Placeholders, []string{certificatePlaceholder})
+	}) {
+		t.Error("the example's command that waits for the certificate was read without its placeholder")
+	}
+}
+
+// TestWhyNoCertificateWasSavedIsTheTrustLayersOwnNote - the reason is the
+// trust layer's note that opens with the mark, without the mark; a note of
+// another layer, of no layer, or of L5 about something else is not it.
+func TestWhyNoCertificateWasSavedIsTheTrustLayersOwnNote(t *testing.T) {
+	for _, c := range []struct {
+		name, notes, want string
+	}{
+		{"the trust layer's note", `[{"layer":"L5","detail":"` + unsavedPrefix + `no store here trusts the chain"}]`,
+			"no store here trusts the chain"},
+		{"another layer's", `[{"layer":"L4","detail":"` + unsavedPrefix + `x"}]`, ""},
+		{"no layer's", `[{"layer":null,"detail":"` + unsavedPrefix + `x"}]`, ""},
+		{"L5 about something else", `[{"layer":"L5","detail":"the matrix asks only some runtimes"}]`, ""},
+		{"no notes", `null`, ""},
+	} {
+		r, err := Decode([]byte(`{"notes":` + c.notes + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Unsaved != c.want {
+			t.Errorf("%s: read %q, want %q", c.name, r.Unsaved, c.want)
+		}
 	}
 }
 

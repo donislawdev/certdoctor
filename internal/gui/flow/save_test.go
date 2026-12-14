@@ -82,7 +82,7 @@ func TestAFolderAndANameBecomeAPathOrASentence(t *testing.T) {
 		{folder, "COM\xc2\xb9", "", device("COM\xc2\xb9.html")},
 		{folder, "aux .txt", "", device("aux .txt.html")},
 	} {
-		if got, said := target(c.folder, c.name, html); got != c.want || said != c.said {
+		if got, said := target(c.folder, c.name, html.Ending); got != c.want || said != c.said {
 			t.Errorf("%q in %q went to %q, saying %q - want %q, saying %q", c.name, c.folder, got, said, c.want, c.said)
 		}
 	}

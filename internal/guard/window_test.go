@@ -76,6 +76,29 @@ func TestTheWindowSetsApartTheVariablesTheReportSetsApart(t *testing.T) {
 	}
 }
 
+// THE WINDOW OFFERS THE AUTHORITY'S CERTIFICATE BY THE REPORT'S OWN MARKS
+// (ADR166 point 4), copied for the reason above: the stand-in a command
+// carries for the certificate until a file is named, the words that open the
+// trust layer's note when --save-ca wrote no file, and that layer's id. A
+// stand-in renamed in the report would leave the button off every report that
+// needs it, and a reworded note would leave a failed save said as saved.
+var authoritySides = [][2]struct{ file, name string }{
+	{{"internal/core/trust/fix.go", "certificatePlaceholder"}, {"internal/gui/model/model.go", "certificatePlaceholder"}},
+	{{"internal/core/trust/savedca.go", "UnsavedPrefix"}, {"internal/gui/model/model.go", "unsavedPrefix"}},
+	{{"internal/core/layer/layer.go", "TrustMatrix"}, {"internal/gui/model/model.go", "trustLayer"}},
+}
+
+// TestTheWindowOffersTheCertificateByTheReportsMarks compares each pair.
+func TestTheWindowOffersTheCertificateByTheReportsMarks(t *testing.T) {
+	for _, sides := range authoritySides {
+		values := bothSides(t, sides, "the authority's certificate")
+		if values[0] != values[1] {
+			t.Errorf("the report writes %q (%s %s) and the window looks for %q (%s %s)",
+				values[0], sides[0].file, sides[0].name, values[1], sides[1].file, sides[1].name)
+		}
+	}
+}
+
 // bothSides reads the two string constants a guard compares, failing when a
 // file or a constant is not there - a guard with nothing to read would be
 // green about nothing. what names the guard in that failure.

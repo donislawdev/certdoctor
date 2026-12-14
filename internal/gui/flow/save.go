@@ -42,28 +42,38 @@ const (
 // where it is going, and how far it has got. The window's dialog draws it and
 // asks nothing of its own (GUI rule 15).
 type Save struct {
+	destination
 	format request.Format
+}
+
+// destination is where a file a dialog saves is going and how far it has got
+// - a copy of the report, or the authority's certificate. The steps and the
+// rules for the folder and the name are one, whichever file it is.
+type destination struct {
+	ending string
 	step   SaveStep
 	path   string
 	said   string
 }
 
 // NewSave is a copy in format f, not yet asked for.
-func NewSave(f request.Format) *Save { return &Save{format: f} }
+func NewSave(f request.Format) *Save {
+	return &Save{destination: destination{ending: f.Ending}, format: f}
+}
 
 // Format is the format the copy is written in.
 func (s *Save) Format() request.Format { return s.format }
 
-// Step is how far the copy has got.
-func (s *Save) Step() SaveStep { return s.step }
+// Step is how far the file has got.
+func (d *destination) Step() SaveStep { return d.step }
 
-// Path is where the copy goes: the file in the way when the step is Taken,
+// Path is where the file goes: the file in the way when the step is Taken,
 // and the file written or being written after that.
-func (s *Save) Path() string { return s.path }
+func (d *destination) Path() string { return d.path }
 
-// Said is why the folder or the name cannot be used, or why the copy was not
+// Said is why the folder or the name cannot be used, or why the file was not
 // written - empty at every other step.
-func (s *Save) Said() string { return s.said }
+func (d *destination) Said() string { return d.said }
 
 // SaveReady says whether there is a folder and a name to press Save with.
 // Whether they can be saved under is the press's question, answered in a
@@ -73,41 +83,52 @@ func SaveReady(folder, name string) bool {
 }
 
 // Changed is the folder or the name typed again: what was said about the last
-// path no longer stands. While the copy is being written, and once it is,
+// path no longer stands. While the file is being written, and once it is,
 // nothing changes.
-func (s *Save) Changed() {
-	switch s.step {
+func (d *destination) Changed() {
+	switch d.step {
 	case SaveUnusable, SaveTaken, SaveFailed:
-		s.step, s.said = SaveAsking, ""
+		d.step, d.said = SaveAsking, ""
 	case SaveAsking, SaveWriting, SaveDone:
-		// asking already, or a copy under way or written - an edit leaves these
+		// asking already, or a file under way or written - an edit leaves these
 	}
 }
 
-// Press is Save - or Replace - pressed with the folder and the name as they
-// stand. present answers whether a file stands at a path already. It answers
-// the command line to run, or nil when nothing is to run: the folder or the
-// name cannot be used, a file of that name is there and nobody has said to
-// replace it yet, or the copy is already being written or written.
+// aim is Save - or Replace - pressed with the folder and the name as they
+// stand. present answers whether a file stands at a path already. It says
+// whether the file is to be written now - and is then at Writing, with Path
+// where it goes - or not: the folder or the name cannot be used, a file of
+// that name is there and nobody has said to replace it yet, or the file is
+// already being written or written.
 //
 // Replace is the same press a second time with the same path: what was in the
 // way was shown, and pressing again is the answer.
-func (s *Save) Press(folder, name string, present func(path string) bool) []string {
-	if s.step == SaveWriting || s.step == SaveDone {
-		return nil
+func (d *destination) aim(folder, name string, present func(path string) bool) bool {
+	if d.step == SaveWriting || d.step == SaveDone {
+		return false
 	}
-	path, problem := target(folder, name, s.format)
+	path, problem := target(folder, name, d.ending)
 	if problem != "" {
-		s.step, s.said = SaveUnusable, problem
-		return nil
+		d.step, d.said = SaveUnusable, problem
+		return false
 	}
-	agreed := s.step == SaveTaken && path == s.path
+	agreed := d.step == SaveTaken && path == d.path
 	if !agreed && present(path) {
-		s.step, s.path, s.said = SaveTaken, path, ""
+		d.step, d.path, d.said = SaveTaken, path, ""
+		return false
+	}
+	d.step, d.path, d.said = SaveWriting, path, ""
+	return true
+}
+
+// Press is Save - or Replace - pressed with the folder and the name as they
+// stand, and answers the command line that writes the copy, or nil when
+// nothing is to run (aim says when).
+func (s *Save) Press(folder, name string, present func(path string) bool) []string {
+	if !s.aim(folder, name, present) {
 		return nil
 	}
-	s.step, s.path, s.said = SaveWriting, path, ""
-	return request.SaveArgs(s.format, path)
+	return request.SaveArgs(s.format, s.path)
 }
 
 // Finish takes what came of writing the copy. An answer that comes at any
@@ -178,8 +199,9 @@ func asSentence(s string) string {
 	return s + "."
 }
 
-// target is the path a copy in format f goes to, from the folder and the name
-// as they were typed - or the sentence that says why they cannot be used.
+// target is the path a file whose name ends with ending goes to, from the
+// folder and the name as they were typed - or the sentence that says why they
+// cannot be used.
 //
 // The folder has to be a whole path: the command line runs in a folder of the
 // window's choosing, not the person's, so a path relative to it would land
@@ -188,13 +210,13 @@ func asSentence(s string) string {
 // machine: none of the characters Windows keeps for itself, no character
 // below a space, and not a name Windows keeps for a device - the rules of
 // https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file, read
-// 2026-11-10. The ending of the format is added when the name does not end
-// with it, so the file opens in the program its format belongs to.
+// 2026-11-10. The ending is added when the name does not end with it, so the
+// file opens in the program its format belongs to.
 //
 // What the system says of the rest - a folder that is not there, a name too
 // long, a disk that is full - the command line says in its own words when it
 // tries.
-func target(folder, name string, f request.Format) (string, string) {
+func target(folder, name, ending string) (string, string) {
 	folder, name = strings.TrimSpace(folder), strings.TrimSpace(name)
 	switch {
 	case folder == "":
@@ -206,8 +228,8 @@ func target(folder, name string, f request.Format) (string, string) {
 	case strings.ContainsFunc(name, forbidden):
 		return "", words.T(words.SaveForbidden)
 	}
-	if !strings.EqualFold(filepath.Ext(name), f.Ending) {
-		name += f.Ending
+	if !strings.EqualFold(filepath.Ext(name), ending) {
+		name += ending
 	}
 	if keptForADevice(name) {
 		return "", fmt.Sprintf(words.T(words.SaveDevice), name)

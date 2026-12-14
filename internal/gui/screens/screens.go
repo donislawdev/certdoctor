@@ -183,8 +183,11 @@ func (f *StartForm) control(o request.Option) fyne.CanvasObject {
 // to the form, save what this run made, run it again - and the layer shown.
 type ReportView struct {
 	New, Save, Again *parts.Button
-	Links            []Link
-	Tabs             *parts.Tabs
+	// SaveAuthority is Save the authority's certificate, above the trust
+	// matrix - nil when the report is not offered it (Authority).
+	SaveAuthority *parts.Button
+	Links         []Link
+	Tabs          *parts.Tabs
 
 	rail   *parts.Rail
 	shown  *fyne.Container
@@ -193,6 +196,18 @@ type ReportView struct {
 	// layer is chosen and kept, so a command opened in one layer is still
 	// open, and the page still where it was scrolled to, on coming back.
 	pages map[int]*parts.Scroll
+	// above is what stands above the list of trust stores about the
+	// authority's certificate, on the page of the first layer with stores -
+	// the one layer that has them - or nil for nothing.
+	above fyne.CanvasObject
+}
+
+// Authority is what the report screen says about the authority's certificate
+// above its trust matrix (ADR166 point 4): the offer, with its button, or
+// where a run saved it - or nothing when both are empty.
+type Authority struct {
+	Offered bool
+	Saved   string
 }
 
 // Chosen is the layer the screen shows.
@@ -202,25 +217,64 @@ func (v *ReportView) Chosen() int { return v.rail.Chosen() }
 func (v *ReportView) show(i int) {
 	page, ok := v.pages[i]
 	if !ok {
-		page = layerPage(v.report.Layers[i], -1)
+		page = v.page(i, -1)
 		v.pages[i] = page
 	}
 	v.shown.Objects = []fyne.CanvasObject{page}
 	v.shown.Refresh()
 }
 
+// page is layer i's page, with what stands above the list of trust stores when that
+// layer has it.
+func (v *ReportView) page(i, open int) *parts.Scroll {
+	var above fyne.CanvasObject
+	if i == trustAt(v.report.Layers) {
+		above = v.above
+	}
+	return layerPage(v.report.Layers[i], open, above)
+}
+
+// trustAt is the first layer with a trust matrix, or -1.
+func trustAt(layers []model.Layer) int {
+	for i, l := range layers {
+		if len(l.Stores) > 0 {
+			return i
+		}
+	}
+	return -1
+}
+
 // layerPage is a layer's page as the screen scrolls it. The room below the
 // last card and right of the cards is inside the scroll, so the page ends
 // clear of the window's edge and the scroll bar stands in that room rather
 // than over a card.
-func layerPage(l model.Layer, open int) *parts.Scroll {
-	return parts.VScroll(parts.Inset(0, 0, look.InsetPage, look.InsetPage, layerDetail(l, open)))
+func layerPage(l model.Layer, open int, above fyne.CanvasObject) *parts.Scroll {
+	return parts.VScroll(parts.Inset(0, 0, look.InsetPage, look.InsetPage, layerDetail(l, open, above)))
+}
+
+// AuthorityNote is what stands above the list of trust stores about the authority's
+// certificate: the file a run saved, with Copy, or the offer with its
+// sentence and its button - which it also answers - or nil for nothing.
+func AuthorityNote(a Authority) (fyne.CanvasObject, *parts.Button) {
+	switch {
+	case a.Saved != "":
+		return parts.Stack(look.GapRow,
+			parts.Message(theme.ConfirmIcon(), words.T(words.AuthoritySaved), words.T(words.AuthoritySavedWhat)),
+			parts.Command(a.Saved, false, "", "", nil)), nil
+	case a.Offered:
+		button := parts.NewButton(parts.Secondary, words.T(words.AuthorityButton), theme.DocumentSaveIcon(), nil)
+		return parts.Stack(look.GapRow,
+			parts.Message(theme.InfoIcon(), "", words.T(words.AuthorityOffer)),
+			parts.Row(0, button)), button
+	}
+	return nil, nil
 }
 
 // Report is the screen after a run: what was diagnosed and the actions on
 // it, the verdict, then the layers down the side in the report's order and
 // the chosen layer beside them. selected is the layer it opens on, and open
-// the store of that layer whose command it opens on, -1 for none.
+// the store of that layer whose command it opens on, -1 for none. authority
+// is what its trust matrix says about the authority's certificate.
 //
 // ONLY THE LAYERS SCROLL - OBS218 (b). The title with its actions and the
 // verdict stand still at the top, and below them the list of layers and the
@@ -228,15 +282,16 @@ func layerPage(l model.Layer, open int) *parts.Scroll {
 // takes the verdict, Save report and the list of layers off the screen as
 // soon as somebody reads down the trust matrix - seen on the window on
 // 2026-11-10.
-func Report(icon fyne.Resource, r model.Report, selected int, open int) (fyne.CanvasObject, *ReportView) {
+func Report(icon fyne.Resource, r model.Report, selected, open int, authority Authority) (fyne.CanvasObject, *ReportView) {
 	v := &ReportView{
 		New:    parts.NewButton(parts.Quiet, words.T(words.NewTarget), theme.NavigateBackIcon(), nil),
 		Save:   parts.NewButton(parts.Secondary, words.T(words.SaveReport), theme.DocumentSaveIcon(), nil),
 		Again:  parts.NewButton(parts.Primary, words.T(words.RunAgain), theme.ViewRefreshIcon(), nil),
 		rail:   parts.NewRail(words.T(words.LayersHead), r.Layers, selected),
 		report: r,
-		pages:  map[int]*parts.Scroll{selected: layerPage(r.Layers[selected], open)},
 	}
+	v.above, v.SaveAuthority = AuthorityNote(authority)
+	v.pages = map[int]*parts.Scroll{selected: v.page(selected, open)}
 	v.shown = parts.Layers(v.pages[selected])
 	v.rail.OnChosen = v.show
 	actions := parts.Row(look.GapButtons, v.New, v.Save, v.Again)
@@ -257,7 +312,9 @@ func Report(icon fyne.Resource, r model.Report, selected int, open int) (fyne.Ca
 	return container.NewBorder(bar, nil, nil, nil, container.NewBorder(top, nil, nil, nil, lower)), v
 }
 
-func layerDetail(l model.Layer, open int) fyne.CanvasObject {
+// layerDetail is a layer's cards, with above at the top of its trust matrix
+// when there is something to say there.
+func layerDetail(l model.Layer, open int, above fyne.CanvasObject) fyne.CanvasObject {
 	title := parts.Row(look.GapInline,
 		parts.Middle(parts.Text(parts.Heading, l.Name)),
 		parts.Middle(parts.Text(parts.BodyMuted, l.ID)),
@@ -285,7 +342,11 @@ func layerDetail(l model.Layer, open int) fyne.CanvasObject {
 		cards = append(cards, notSetCard(l.NotSet))
 	}
 	if len(l.Stores) > 0 {
-		cards = append(cards, parts.Card(words.T(words.MatrixCard), countOf(len(l.Stores)), parts.Matrix(l.Stores, open)))
+		matrix := []fyne.CanvasObject{parts.Matrix(l.Stores, open)}
+		if above != nil {
+			matrix = append([]fyne.CanvasObject{above, parts.Rule()}, matrix...)
+		}
+		cards = append(cards, parts.Card(words.T(words.MatrixCard), countOf(len(l.Stores)), matrix...))
 	}
 	if len(cards) == 1 {
 		cards = append(cards, parts.Empty(words.T(words.EmptyLayer)))
@@ -342,22 +403,12 @@ type RunningView struct {
 	Cancel *parts.Button
 	Links  []Link
 	Tabs   *parts.Tabs
-	time   *parts.Changing
-	track  *parts.Track
+	clock
 }
 
 // Show sets the time used: the words, the share of the limit gone, and whether
-// there is a limit to draw a share of - without one the track is not shown,
-// because a bar that never fills says something false.
-func (v *RunningView) Show(text string, share float32, bounded bool) {
-	v.time.Set(text)
-	v.track.SetShare(share)
-	if bounded {
-		v.track.Show()
-	} else {
-		v.track.Hide()
-	}
-}
+// there is a limit to draw a share of (clock.show).
+func (v *RunningView) Show(text string, share float32, bounded bool) { v.show(text, share, bounded) }
 
 // Words are the time used as the screen says it now.
 func (v *RunningView) Words() string { return v.time.Words() }
@@ -367,8 +418,7 @@ func (v *RunningView) Words() string { return v.time.Words() }
 func Running(icon fyne.Resource, version, target string) (fyne.CanvasObject, *RunningView) {
 	v := &RunningView{
 		Cancel: parts.NewButton(parts.Secondary, words.T(words.Cancel), theme.CancelIcon(), nil),
-		time:   parts.NewChanging(parts.BodyMuted, ""),
-		track:  parts.NewTrack(0),
+		clock:  newClock(),
 	}
 	card := parts.Card("", nil,
 		parts.Stack(look.GapTight,

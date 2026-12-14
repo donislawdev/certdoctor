@@ -85,7 +85,7 @@ func TestTheProxyLayersRowsSayWhereTheTargetGoes(t *testing.T) {
 // store says so rather than standing empty.
 func TestALayerWithNothingToListSaysSo(t *testing.T) {
 	newApp(t)
-	page := strings.Join(texts(layerDetail(model.Layer{ID: "L9", Name: "Nothing", Status: model.Pass}, -1)), "\n")
+	page := strings.Join(texts(layerDetail(model.Layer{ID: "L9", Name: "Nothing", Status: model.Pass}, -1, nil)), "\n")
 	if !strings.Contains(page, words.T(words.EmptyLayer)) {
 		t.Errorf("an empty layer reads %q", page)
 	}
@@ -173,7 +173,7 @@ func TestALayersPageShowsItsEvidence(t *testing.T) {
 	page := func(id string) string {
 		for _, l := range r.Layers {
 			if l.ID == id {
-				return strings.Join(texts(layerDetail(l, -1)), "\n")
+				return strings.Join(texts(layerDetail(l, -1, nil)), "\n")
 			}
 		}
 		t.Fatalf("no layer %s", id)
