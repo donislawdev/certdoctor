@@ -259,6 +259,9 @@ func discoveredCaveats(found Discovery) []string {
 		caveats = append(caveats, wpadDisabled)
 	case Unasked:
 		caveats = append(caveats, wpadUnread)
+	case Off:
+		// Nothing turns discovery off for the programs on WinHTTP, so there is
+		// nothing more to say about who uses the script.
 	}
 	return caveats
 }

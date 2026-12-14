@@ -153,6 +153,9 @@ func (d Discoverer) accept(line discoveryLine) (proxy.Discovery, bool) {
 			return proxy.Discovery{}, false
 		}
 		found.Detail = line.Detail
+	default:
+		// "none" is the only other word in outcomeWords, and the outcome is the
+		// whole of that answer.
 	}
 	return found, true
 }
