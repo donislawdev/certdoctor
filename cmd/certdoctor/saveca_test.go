@@ -183,7 +183,7 @@ func TestThePortTheTrustLayerSavesThroughWritesOnePEMCertificate(t *testing.T) {
 
 	refuse = errors.New("the disk is full")
 	failed := &authoritySave{path: "/srv/ca.pem", env: env}
-	if _, err := failed.port()(authority, "x", nil); err == nil || failed.err != refuse || failed.saved {
+	if _, err := failed.port()(authority, "x", nil); err == nil || !errors.Is(failed.err, refuse) || failed.saved {
 		t.Errorf("a failed write answered %v and left %+v", err, failed)
 	}
 	var none *authoritySave
