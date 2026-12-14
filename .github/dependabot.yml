@@ -35,6 +35,12 @@ version: 2
 #   4. A new semgrep release can move the packages it pins, and the entries in
 #      .github/osv-scanner.toml it fixes are removed then.
 #
+#   5. docker in /.github/hugo moves the Hugo that builds the website, tag and
+#      digest together. The site build refuses on any warning, deprecations
+#      included, so a Hugo release that changes what the site relies on goes
+#      red in "build and check the website". Read the release notes before
+#      changing the site to suit it.
+#
 # Grouped for actions and for the Python tools, ungrouped for Go. An action
 # bump is one decision about the build, and the Python tools move together. A
 # Go module bump is a licence question per module, and a group would hide
@@ -80,3 +86,12 @@ updates:
       python-tools:
         patterns:
           - "*"
+
+  # The Hugo that builds the website: the image on the FROM line of
+  # .github/hugo/Dockerfile, which .github/scripts/build_site.sh runs.
+  - package-ecosystem: docker
+    directory: "/.github/hugo"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

@@ -60,7 +60,9 @@ hugo --printI18nWarnings --panicOnWarning
 python ../.github/scripts/site_check.py public --config hugo.toml
 ```
 
-The version of Hugo is the one `.github/workflows/site.yml` pins with its digest. The build refuses,
+The version of Hugo is the image `.github/hugo/Dockerfile` names by tag and digest, which Dependabot
+keeps current. `bash .github/scripts/build_site.sh <directory>`, run from the root of the checkout
+with Docker, builds the site with exactly that Hugo, the way CI does. The build refuses,
 rather than writing a page with a hole in it, when a page links to a path with no page, a language
 file lacks a word, a translation of the program's words is missing, or the README no longer holds
 the archives or the check commands where the site reads them. `site_check.py` then reads every page
