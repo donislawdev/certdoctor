@@ -86,8 +86,8 @@ func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 	if !slices.Equal(run.input, exampleReport(t)) {
 		t.Errorf("the command line was handed %d bytes, want the %d the window drew", len(run.input), len(exampleReport(t)))
 	}
-	if deadline, ok := run.ctx.Deadline(); !ok || !deadline.Equal(win.now().Add(flow.Grace)) {
-		t.Errorf("writing the copy ends at %v (%v), want %v after Save", deadline, ok, flow.Grace)
+	if !endsIn(run.ctx, flow.Grace) {
+		t.Errorf("writing the copy does not end %v after Save", flow.Grace)
 	}
 	if !d.view.Name.Disabled() || !d.view.Cancel.Disabled() {
 		t.Error("the dialog can be used while the copy is written")

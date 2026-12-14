@@ -164,10 +164,7 @@ func (d *saveDialog) changed() {
 func (d *saveDialog) press() {
 	run, input, ok := d.saving.start(d.view.Folder.Text, d.view.Name.Text, d.win.present, d.win.now())
 	if ok {
-		ctx, stop := context.WithDeadline(context.Background(), run.Deadline)
-		if run.Deadline.IsZero() {
-			ctx, stop = context.WithCancel(context.Background())
-		}
+		ctx, stop := d.win.contextFor(run)
 		d.stop, d.current = stop, run.ID
 		if _, shown := d.saving.progress(d.win.now()); shown {
 			// Ticked by the toolkit from its own loop, as the running

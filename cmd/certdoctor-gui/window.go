@@ -138,6 +138,20 @@ func (win *window) diagnose() {
 	win.begin(win.flow.Begin(r, win.now()))
 }
 
+// contextFor is the context a run of the command line goes in: until the run's
+// deadline when it has one, and until it is stopped otherwise.
+//
+// The deadline is turned into the time left until it, counted on the
+// window's clock, rather than handed over as an instant: a context counts on
+// the system's clock, and the window's is its own - a test's stands still on
+// a day in the past, where an instant would end every run before it began.
+func (win *window) contextFor(run flow.Run) (context.Context, context.CancelFunc) {
+	if run.Deadline.IsZero() {
+		return context.WithCancel(context.Background())
+	}
+	return context.WithTimeout(context.Background(), run.Deadline.Sub(win.now()))
+}
+
 // again runs the last request again, as it was asked for.
 func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 
@@ -145,10 +159,7 @@ func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 // run ends at its deadline when it has one: the window's own, after the
 // limit and flow.Grace, for a program beside it that does not end.
 func (win *window) begin(run flow.Run) {
-	ctx, stop := context.WithCancel(context.Background())
-	if !run.Deadline.IsZero() {
-		ctx, stop = context.WithDeadline(context.Background(), run.Deadline)
-	}
+	ctx, stop := win.contextFor(run)
 	win.stop = stop
 	page, view := screens.Running(win.icon, win.version, win.flow.Request().Address)
 	view.Cancel.OnTapped = win.cancel

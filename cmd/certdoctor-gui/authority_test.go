@@ -27,11 +27,6 @@ import (
 // without the button.
 func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 	win, h := reported(t)
-	// The window's clock at the real time, so a run's deadline lies ahead of
-	// the context that holds it: only then is a run that ended ended by
-	// Cancel, or by the answer that came, and not by a clock in the past.
-	now := time.Now()
-	win.now = func() time.Time { return now }
 	folder := t.TempDir()
 	win.prefs.SetString(lastFolder, folder)
 	button := buttonIn(win.w.Content(), words.T(words.AuthorityButton))
@@ -51,8 +46,8 @@ func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 	if want := []string{"--json", "--save-ca=" + path, "--", "https://example.com"}; len(h.runs) != 2 || !slices.Equal(first.args, want) {
 		t.Fatalf("Save started %d run(s), the last asked %q, want %q", len(h.runs)-1, first.args, want)
 	}
-	if deadline, ok := first.ctx.Deadline(); !ok || !deadline.Equal(win.now().Add(60*time.Second+flow.Grace)) || first.input != nil {
-		t.Errorf("the run ends at %v (%v) and was handed %d byte(s)", deadline, ok, len(first.input))
+	if !endsIn(first.ctx, 60*time.Second+flow.Grace) || first.input != nil {
+		t.Errorf("the run does not end %v from now, or was handed %d byte(s)", 60*time.Second+flow.Grace, len(first.input))
 	}
 	if d.view.Cancel.Disabled() || !d.view.Save.Disabled() || d.clock == nil {
 		t.Fatal("while the diagnosis runs again, Cancel cannot be pressed, Save can, or no clock moves its time")
