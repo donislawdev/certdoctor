@@ -52,6 +52,15 @@ func testWindow(t *testing.T) (*window, *held, *time.Time) {
 	return win, h, &now
 }
 
+// endsIn says whether ctx ends after want and no sooner, measured now, with
+// the time a slow run of the tests takes between making it and asking. A
+// context ended already, or one with no end, is false.
+func endsIn(ctx context.Context, want time.Duration) bool {
+	deadline, ok := ctx.Deadline()
+	left := time.Until(deadline)
+	return ok && ctx.Err() == nil && left <= want && left > want-10*time.Second
+}
+
 // exampleReport is the example.com report of model's test data - 0.1.0,
 // schema 2.5, exit code 4, a verdict about L5.
 func exampleReport(t *testing.T) []byte {
@@ -102,8 +111,8 @@ func TestARunGoesFromTheFormToItsReportAndBack(t *testing.T) {
 	if want := []string{"--json", "--", "https://example.com"}; !slices.Equal(h.runs[0].args, want) {
 		t.Errorf("the run was asked %q, want %q", h.runs[0].args, want)
 	}
-	if deadline, ok := h.runs[0].ctx.Deadline(); !ok || !deadline.Equal(now.Add(60*time.Second+flow.Grace)) {
-		t.Errorf("a run with the default limit ends at %v (%v)", deadline, ok)
+	if !endsIn(h.runs[0].ctx, 60*time.Second+flow.Grace) {
+		t.Errorf("a run with the default limit does not end %v from now", 60*time.Second+flow.Grace)
 	}
 	win.form.Diagnose.OnTapped()
 	if len(h.runs) != 1 {

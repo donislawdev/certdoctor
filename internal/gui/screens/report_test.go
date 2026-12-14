@@ -2,6 +2,7 @@ package screens
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
+	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // TestChoosingALayerShowsItsPageAndKeepsWhatWasOpen opens a store's command
@@ -20,7 +22,7 @@ func TestChoosingALayerShowsItsPageAndKeepsWhatWasOpen(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, last, -1)
+	o, v := Report(icon(t), r, last, -1, Authority{})
 	w := test.NewTempWindow(t, o)
 	w.Resize(fyne.NewSize(look.WindowWidth, look.WindowHeight))
 	if v.Chosen() != last {
@@ -56,9 +58,48 @@ func TestAReportOpensOnTheStoreItIsAskedTo(t *testing.T) {
 			break
 		}
 	}
-	_, v := Report(icon(t), r, last, open)
+	_, v := Report(icon(t), r, last, open, Authority{})
 	if row := firstToOpen(v.pages[last]); row == nil || !row.Open() {
 		t.Errorf("the store at %d is not open", open)
+	}
+}
+
+// TestTheCertificateIsOfferedAtTheTopOfTheTrustMatrix - ADR166 point 4: the
+// offer and its button stand in the trust layer's matrix card and nowhere
+// else, the file a run saved stands there in its place with Copy, and a
+// report offered nothing has neither.
+func TestTheCertificateIsOfferedAtTheTopOfTheTrustMatrix(t *testing.T) {
+	newApp(t)
+	r := fixture(t, "untrusted-root.json")
+	at := trustAt(r.Layers)
+	if at < 0 {
+		t.Fatal("the fixture has no trust matrix")
+	}
+	offer, saved := words.T(words.AuthorityOffer), words.T(words.AuthoritySaved)
+	for _, c := range []struct {
+		name      string
+		a         Authority
+		want      string
+		button    bool
+		notWanted string
+	}{
+		{"offered", Authority{Offered: true}, offer, true, saved},
+		{"saved", Authority{Offered: true, Saved: `C:\ca.pem`}, saved, false, offer},
+		{"nothing", Authority{}, "", false, offer},
+	} {
+		_, v := Report(icon(t), r, 0, -1, c.a)
+		if (v.SaveAuthority != nil) != c.button {
+			t.Errorf("%s: the button is there %v", c.name, v.SaveAuthority != nil)
+		}
+		for i := range r.Layers {
+			got := texts(v.page(i, -1))
+			if c.want != "" && slices.Contains(got, c.want) != (i == at) {
+				t.Errorf("%s: layer %s says %q %v", c.name, r.Layers[i].ID, c.want, slices.Contains(got, c.want))
+			}
+			if slices.Contains(got, c.notWanted) {
+				t.Errorf("%s: layer %s says %q", c.name, r.Layers[i].ID, c.notWanted)
+			}
+		}
 	}
 }
 
@@ -71,7 +112,7 @@ func TestTheVerdictAndTheLayersStayWhileALayerScrolls(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, last, -1)
+	o, v := Report(icon(t), r, last, -1, Authority{})
 	w := test.NewTempWindow(t, o)
 	w.SetPadded(false)
 	w.Resize(fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight))
@@ -114,7 +155,7 @@ func TestEachLayerKeepsWhereItWasScrolledTo(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, 0, -1)
+	o, v := Report(icon(t), r, 0, -1, Authority{})
 	w := test.NewTempWindow(t, o)
 	w.Resize(fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight))
 

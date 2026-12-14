@@ -358,8 +358,47 @@ func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusabl
 		parts.Card(words.T(words.CatVerdict), nil, parts.Verdict(r)),
 		screenStates(),
 		saveDialogs(),
+		authority(),
 	)
 	return page(words.CatParts, body), focus
+}
+
+// authority is Save the authority's certificate (ADR166 point 4): what stands
+// above the list of trust stores, offered and once saved, and its dialog in the steps
+// that differ from a copy of the report - its own words when a file is in the
+// way, the run of the diagnosis again with Cancel, and the command line's
+// refusal of a file that is not one certificate.
+func authority() fyne.CanvasObject {
+	const (
+		folder = `C:\Users\jdoe\Documents\Certificates for the ticket`
+		name   = "certdoctor-example.com-authority.pem"
+	)
+	path := folder + `\` + name
+	offered, _ := screens.AuthorityNote(screens.Authority{Offered: true})
+	saved, _ := screens.AuthorityNote(screens.Authority{Saved: path})
+	steps := []struct {
+		name words.Key
+		show func(*screens.SaveView)
+	}{
+		{words.CatTaken, func(v *screens.SaveView) { v.Taken(name) }},
+		{words.CatRunning, func(v *screens.SaveView) {
+			v.Running(fmt.Sprintf(words.T(words.RunningElapsed), "12", "60"), 0.2, true)
+		}},
+		{words.CatFailed, func(v *screens.SaveView) {
+			v.Failed("--save-ca: " + path + " is already there and is not one PEM certificate, and --save-ca replaces only " +
+				"a file that is - a trust store named by mistake would lose every certificate in it. Name a new file for the certificate.")
+		}},
+	}
+	cells := []fyne.CanvasObject{
+		parts.Width(look.DialogWidth, labelled(words.CatOffered, offered)),
+		parts.Width(look.DialogWidth, labelled(words.CatSaved, saved)),
+	}
+	for _, s := range steps {
+		o, v := screens.SaveDialog(screens.AuthorityCertificate(), folder, name)
+		s.show(v)
+		cells = append(cells, labelled(s.name, o))
+	}
+	return parts.Card(words.T(words.CatAuthority), nil, parts.Stack(look.GapCard, cells...))
 }
 
 // saveDialogs is the dialog Save report opens, in every step a copy goes

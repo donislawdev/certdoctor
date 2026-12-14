@@ -130,6 +130,21 @@ func TestTheRequestBecomesTheCommandLineItSays(t *testing.T) {
 	}
 }
 
+// TestTheAuthorityIsAskedForInTheSameRunAgain - ADR166 point 4: every case of
+// Args with --save-ca and the path put just before the "--" the address
+// follows, so the run is the same diagnosis, and a path that looks like a
+// switch stays the value of its own.
+func TestTheAuthorityIsAskedForInTheSameRunAgain(t *testing.T) {
+	for _, path := range []string{`C:\Users\jdoe\My Certificates\certdoctor-example.com-authority.pem`, "-x.pem"} {
+		for _, c := range argsCases {
+			want := slices.Concat(c.want[:len(c.want)-2], []string{"--save-ca=" + path}, c.want[len(c.want)-2:])
+			if got := c.r.AuthorityArgs(path); !slices.Equal(got, want) {
+				t.Errorf("%s, %s:\n got %q\nwant %q", c.name, path, got, want)
+			}
+		}
+	}
+}
+
 // TestTheLimitIsTheTypedNumberOrTheDefault - the time shown against is the
 // number typed for the time limit, zero included, and the command line's
 // default for anything that is not a number of seconds.

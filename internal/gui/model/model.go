@@ -9,6 +9,8 @@ package model
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/core/status"
 )
@@ -44,6 +46,10 @@ type Report struct {
 	Version    string
 	Verdict    Verdict
 	Layers     []Layer
+	// Unsaved is why a run asked with --save-ca wrote no file, in the trust
+	// layer's own words without the mark they open with - empty when it was
+	// not asked, or when the file was written (ADR166).
+	Unsaved string
 }
 
 // Verdict is the sentence at the top and what it rests on.
@@ -110,6 +116,17 @@ const (
 	sourceDefault = "default"
 )
 
+// certificatePlaceholder, unsavedPrefix and trustLayer are how the report
+// marks what --save-ca is about (ADR166): the stand-in a command carries for
+// the authority's certificate until a file is named, the words that open the
+// trust layer's note when no file was written, and that layer's id. Copies,
+// for the reason above, held equal to the report's own by the same guard.
+const (
+	certificatePlaceholder = "<certificate.pem>"
+	unsavedPrefix          = "--save-ca wrote no file: "
+	trustLayer             = "L5"
+)
+
 // Trust is what one store says of the presented chain: yes, no, or not
 // assessed - three states, never two.
 type Trust int
@@ -132,6 +149,26 @@ type Store struct {
 	NeedsAdmin bool
 	Elevation  string
 	Caveat     string
+	// Placeholders are what Command still needs a person to fill in, in the
+	// report's own stand-ins - none for a command ready to paste.
+	Placeholders []string
+}
+
+// AuthorityToSave says whether the window offers to save the authority's
+// certificate (ADR166 point 4): a command waits for the file, and a store on
+// this machine trusts the chain, so there is a certificate the command line
+// can take from it. Not the command line's own choice of which store and
+// which certificate, which needs bytes the document does not carry - a run
+// that finds none says why in a note, and the window shows that.
+func (r Report) AuthorityToSave() bool {
+	waits, trusted := false, false
+	for _, l := range r.Layers {
+		for _, s := range l.Stores {
+			waits = waits || slices.Contains(s.Placeholders, certificatePlaceholder)
+			trusted = trusted || s.Trust == TrustYes
+		}
+	}
+	return waits && trusted
 }
 
 // wire is the part of the document the window reads, in the document's own
@@ -155,6 +192,14 @@ type wire struct {
 		Layer    *string `json:"layer"`
 	} `json:"verdict"`
 	Layers []wireLayer `json:"layers"`
+	Notes  []wireNote  `json:"notes"`
+}
+
+// wireNote is a note the run left on itself. The window reads one of them:
+// the trust layer's, when --save-ca wrote no file.
+type wireNote struct {
+	Layer  *string `json:"layer"`
+	Detail string  `json:"detail"`
 }
 
 // wireHead is the two fields a document is asked for before it is read: the
@@ -200,10 +245,11 @@ type wireStore struct {
 	Trusts   *bool    `json:"trusts_presented_chain"`
 	Selected []string `json:"selected_by"`
 	Fix      *struct {
-		Command   string  `json:"command"`
-		Elevated  bool    `json:"requires_elevation"`
-		Elevation *string `json:"elevation"`
-		Caveat    *string `json:"caveat"`
+		Command      string   `json:"command"`
+		Placeholders []string `json:"placeholders"`
+		Elevated     bool     `json:"requires_elevation"`
+		Elevation    *string  `json:"elevation"`
+		Caveat       *string  `json:"caveat"`
 	} `json:"fix"`
 }
 
@@ -246,7 +292,22 @@ func Decode(document []byte) (Report, error) {
 	for _, l := range w.Layers {
 		r.Layers = append(r.Layers, layerOf(l))
 	}
+	r.Unsaved = unsaved(w.Notes)
 	return r, nil
+}
+
+// unsaved is why --save-ca wrote no file, from the trust layer's note that
+// says so, or nothing when no note does.
+func unsaved(notes []wireNote) string {
+	for _, n := range notes {
+		if n.Layer == nil || *n.Layer != trustLayer {
+			continue
+		}
+		if why, ok := strings.CutPrefix(n.Detail, unsavedPrefix); ok {
+			return why
+		}
+	}
+	return ""
 }
 
 // layerOf reads one layer. A finding that carries a trust store is a row of
@@ -294,6 +355,7 @@ func storeOf(s wireStore) Store {
 	}
 	if s.Fix != nil {
 		store.Command = s.Fix.Command
+		store.Placeholders = s.Fix.Placeholders
 		store.NeedsAdmin = s.Fix.Elevated
 		if s.Fix.Elevation != nil {
 			store.Elevation = *s.Fix.Elevation

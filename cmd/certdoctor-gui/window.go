@@ -55,7 +55,8 @@ type window struct {
 	clock   *fyne.Animation
 	running *screens.RunningView
 
-	// The Save report dialog while it stands over the report.
+	// The save dialog while it stands over the report - Save report's, or the
+	// authority's certificate's.
 	saving *saveDialog
 
 	// place is the place of the window shown (screens.PlaceDiagnose or
@@ -83,7 +84,7 @@ func newWindow(w fyne.Window, icon fyne.Resource, version string, software bool,
 	return win
 }
 
-// closed is the window closing: the run and a copy being saved are ended, so
+// closed is the window closing: the run and a file being saved are ended, so
 // neither is left writing into a window that is gone.
 func (win *window) closed() {
 	win.quiet()
@@ -137,6 +138,20 @@ func (win *window) diagnose() {
 	win.begin(win.flow.Begin(r, win.now()))
 }
 
+// contextFor is the context a run of the command line goes in: until the run's
+// deadline when it has one, and until it is stopped otherwise.
+//
+// The deadline is turned into the time left until it, counted on the
+// window's clock, rather than handed over as an instant: a context counts on
+// the system's clock, and the window's is its own - a test's stands still on
+// a day in the past, where an instant would end every run before it began.
+func (win *window) contextFor(run flow.Run) (context.Context, context.CancelFunc) {
+	if run.Deadline.IsZero() {
+		return context.WithCancel(context.Background())
+	}
+	return context.WithTimeout(context.Background(), run.Deadline.Sub(win.now()))
+}
+
 // again runs the last request again, as it was asked for.
 func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 
@@ -144,10 +159,7 @@ func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 // run ends at its deadline when it has one: the window's own, after the
 // limit and flow.Grace, for a program beside it that does not end.
 func (win *window) begin(run flow.Run) {
-	ctx, stop := context.WithCancel(context.Background())
-	if !run.Deadline.IsZero() {
-		ctx, stop = context.WithDeadline(context.Background(), run.Deadline)
-	}
+	ctx, stop := win.contextFor(run)
 	win.stop = stop
 	page, view := screens.Running(win.icon, win.version, win.flow.Request().Address)
 	view.Cancel.OnTapped = win.cancel
@@ -183,12 +195,23 @@ func (win *window) finish(id int, p flow.Process) {
 		win.showDiagnosis(onScreen{page, trouble.Links, trouble.Tabs})
 		return
 	}
-	page, act := screens.Report(win.icon, o.Report, o.Open, -1)
+	win.showReport()
+}
+
+// showReport shows the report of the last run - the one it made, or the one
+// that saved the authority's certificate after it - on the layer it opens on.
+func (win *window) showReport() {
+	o := win.flow.Outcome()
+	page, act := screens.Report(win.icon, o.Report, o.Open, -1,
+		screens.Authority{Offered: win.flow.Authority() != nil, Saved: o.Saved})
 	act.New.OnTapped = win.back
 	act.Again.OnTapped = win.again
 	// A copy is written by the command line, from the report it wrote, read
 	// back with --from (ADR121 (c)) - the window renders no page itself.
 	act.Save.OnTapped = func() { win.saveMenu(act.Save) }
+	if act.SaveAuthority != nil {
+		act.SaveAuthority.OnTapped = win.saveAuthority
+	}
 	win.showDiagnosis(onScreen{page, act.Links, act.Tabs})
 }
 

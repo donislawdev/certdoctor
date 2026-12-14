@@ -138,10 +138,13 @@ type Progress struct {
 // The share moves in whole seconds too, so the screen asked every frame
 // changes once a second - drawn by the software renderer, a bar moved sixty
 // times a second is a core kept busy for nothing anybody can read.
-func (f *Flow) Progress(now time.Time) Progress {
-	whole := float64(int(max(f.Elapsed(now), 0)))
+func (f *Flow) Progress(now time.Time) Progress { return progressOf(f.Elapsed(now), f.Limit()) }
+
+// progressOf is a run elapsed seconds in, against limit seconds - zero for no
+// limit.
+func progressOf(elapsed, limit float64) Progress {
+	whole := float64(int(max(elapsed, 0)))
 	gone := strconv.Itoa(int(whole))
-	limit := f.Limit()
 	if limit == 0 {
 		return Progress{Text: fmt.Sprintf(words.T(words.RunningNoLimit), gone)}
 	}

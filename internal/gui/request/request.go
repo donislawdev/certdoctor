@@ -12,6 +12,7 @@ package request
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -76,11 +77,9 @@ var NotOffered = map[string]string{
 	"format": "the window reads the report itself, and Save report chooses the format of a copy",
 	"json":   "the window always asks for the document it reads",
 	"out":    "Save report chooses where a copy is written",
-	// ADR166 point 4 puts a button for this on a report with commands to fill
-	// in, which runs again with it. Until that button is built, the command
-	// line is the only way to ask for the file.
-	"save-ca": "it belongs to a report rather than to the form, and the report's button for it is not built yet",
-	"from":    "Save report hands the report the window drew to it, and the form starts a new run",
+	saveCASwitch: "it belongs to a report rather than to the form: the report's Save the authority's certificate " +
+		"runs the diagnosis again with it (ADR166 point 4)",
+	"from": "Save report hands the report the window drew to it, and the form starts a new run",
 	// The day these are built, TestTheGroupTheHelpCallsNotBuiltIsRefused in
 	// cmd/certdoctor goes red over the note in the help, and these three come
 	// here into Offered with it.
@@ -149,6 +148,19 @@ func (r Request) Args() []string {
 	}
 	return append(args, "--", strings.TrimSpace(r.Address))
 }
+
+// AuthorityArgs is the command line the request becomes when the report it
+// made is asked for the authority's certificate: the same run again, with
+// --save-ca and the path, before the "--" the address follows - ADR166 point
+// 4. The path goes with its switch after "=", as every value does here.
+func (r Request) AuthorityArgs(path string) []string {
+	args := r.Args()
+	last := len(args) - 2
+	return slices.Concat(args[:last], []string{"--" + saveCASwitch + "=" + path}, args[last:])
+}
+
+// saveCASwitch is the switch that saves the authority's certificate.
+const saveCASwitch = "save-ca"
 
 // Ready reports whether there is an address to diagnose. Whether it is one
 // the command line can read is the command line's question, answered in its

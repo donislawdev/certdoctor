@@ -2,6 +2,7 @@ package screens
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,10 +36,16 @@ func TestTheSaveDialogFitsTheSmallestWindow(t *testing.T) {
 		"writing":  func(v *SaveView) { v.Writing() },
 		"failed":   func(v *SaveView) { v.Failed(longPrinted + ".") },
 		"done":     func(v *SaveView) { v.Done(longFolder + `\` + longName) },
+		"running":  func(v *SaveView) { v.Running("59 s of the 60 s limit", 0.98, true) },
+	}
+	savings := map[string]Saving{"the certificate": AuthorityCertificate()}
+	for _, f := range request.SaveFormats {
+		savings[f.Value] = ReportCopy(f)
 	}
 	for name, step := range steps {
-		for _, f := range request.SaveFormats {
-			o, v := SaveDialog(f, longFolder, longName)
+		for what, saving := range savings {
+			f := request.Format{Value: what}
+			o, v := SaveDialog(saving, longFolder, longName)
 			step(v)
 			w := test.NewWindow(o)
 			w.SetPadded(false)
@@ -60,7 +67,7 @@ func TestTheSaveDialogFitsTheSmallestWindow(t *testing.T) {
 // the path once it is.
 func TestTheSaveDialogShowsTheStepItIsTold(t *testing.T) {
 	newApp(t)
-	o, v := SaveDialog(request.SaveFormats[0], longFolder, "report.html")
+	o, v := SaveDialog(ReportCopy(request.SaveFormats[0]), longFolder, "report.html")
 	test.NewTempWindow(t, o)
 	width := v.Save.MinSize().Width
 
@@ -97,6 +104,44 @@ func TestTheSaveDialogShowsTheStepItIsTold(t *testing.T) {
 	}
 }
 
+// TestTheCertificatesDialogShowsTheRunWithCancel - the dialog of the
+// authority's certificate (ADR166 point 4) says its own words, and while the
+// diagnosis runs again it shows the time against the limit, set in place, and
+// lets only Cancel be pressed - a diagnosis can take its whole limit.
+func TestTheCertificatesDialogShowsTheRunWithCancel(t *testing.T) {
+	newApp(t)
+	o, v := SaveDialog(AuthorityCertificate(), longFolder, "certdoctor-example.com-authority.pem")
+	test.NewTempWindow(t, o)
+	if v.ChooseTitle() != words.T(words.AuthorityChooseTitle) || !slices.Contains(texts(o), words.T(words.AuthorityTitle)) {
+		t.Errorf("the dialog of the certificate is titled as a copy of the report: %q", v.ChooseTitle())
+	}
+	v.Taken("ca.pem")
+	if !slices.Contains(texts(o), words.T(words.AuthorityTakenWhat)) {
+		t.Error("a file in the way is not said in the certificate's words")
+	}
+	v.Running("12 s of the 60 s limit", 0.2, true)
+	v.Running("13 s of the 60 s limit", 0.21, true)
+	if v.clock.time.Words() != "13 s of the 60 s limit" || !v.clock.track.Visible() || len(v.said.Objects) != 1 {
+		t.Errorf("the run shows %q with the track shown %v in %d object(s)", v.clock.time.Words(), v.clock.track.Visible(), len(v.said.Objects))
+	}
+	if v.Cancel.Disabled() {
+		t.Error("Cancel cannot be pressed while the diagnosis runs again")
+	}
+	for name, d := range map[string]fyne.Disableable{"Folder": v.Folder, "Name": v.Name, "Choose": v.Choose, "Save": v.Save} {
+		if !d.Disabled() {
+			t.Errorf("%s can be used while the diagnosis runs again", name)
+		}
+	}
+	v.Running("13 s", 0, false)
+	if v.clock.track.Visible() {
+		t.Error("a run with no limit shows a track that never fills")
+	}
+	v.Failed("No store here holds an anchor for this chain.")
+	if v.Cancel.Disabled() || v.Folder.Disabled() || !slices.Contains(texts(o), words.T(words.AuthorityFailed)) {
+		t.Error("a certificate not saved does not say so in its words, or leaves the form unusable")
+	}
+}
+
 // TestTheSaveMenuIsTheFormatsInTheirOrder - the menu and the dialog read one
 // list, so the third choice opens the dialog for the third format.
 func TestTheSaveMenuIsTheFormatsInTheirOrder(t *testing.T) {
@@ -109,7 +154,7 @@ func TestTheSaveMenuIsTheFormatsInTheirOrder(t *testing.T) {
 		if items[i].Name != words.T(f.Name) || items[i].Note != words.T(f.Note) {
 			t.Errorf("choice %d is %+v, want the words of %s", i, items[i], f.Value)
 		}
-		o, _ := SaveDialog(f, "", "")
+		o, _ := SaveDialog(ReportCopy(f), "", "")
 		title := fmt.Sprintf(words.T(words.SaveTitle), words.T(f.Name))
 		if !holdsText(o, title) {
 			t.Errorf("the dialog for %s does not say %q", f.Value, title)

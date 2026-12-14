@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -50,7 +49,7 @@ func TestSaveReportOpensItsMenuAndTheDialogForTheChoice(t *testing.T) {
 	}
 	row.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
 	win.w.Canvas().Focused().TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
-	if win.saving == nil || win.saving.save.Format() != request.SaveFormats[1] {
+	if win.saving == nil || win.saving.saving.(reportCopy).Format() != request.SaveFormats[1] {
 		t.Fatalf("Down and Return in the menu opened %+v, want the dialog for %s", win.saving, request.SaveFormats[1].Value)
 	}
 	if win.w.Canvas().Focused() != win.saving.view.Name {
@@ -87,17 +86,17 @@ func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 	if !slices.Equal(run.input, exampleReport(t)) {
 		t.Errorf("the command line was handed %d bytes, want the %d the window drew", len(run.input), len(exampleReport(t)))
 	}
-	if deadline, ok := run.ctx.Deadline(); !ok || time.Until(deadline) > flow.Grace {
-		t.Errorf("writing the copy ends at %v (%v), want within %v", deadline, ok, flow.Grace)
+	if !endsIn(run.ctx, flow.Grace) {
+		t.Errorf("writing the copy does not end %v after Save", flow.Grace)
 	}
 	if !d.view.Name.Disabled() || !d.view.Cancel.Disabled() {
 		t.Error("the dialog can be used while the copy is written")
 	}
 
 	run.done(flow.Process{Code: 0, Printed: []byte("certdoctor: report written\n")})
-	if d.save.Step() != flow.SaveDone || run.ctx.Err() == nil || win.prefs.String(lastFolder) != folder {
+	if d.saving.Step() != flow.SaveDone || run.ctx.Err() == nil || win.prefs.String(lastFolder) != folder {
 		t.Fatalf("a copy written left the dialog at %d, its run's context %v, the folder kept %q",
-			d.save.Step(), run.ctx.Err(), win.prefs.String(lastFolder))
+			d.saving.Step(), run.ctx.Err(), win.prefs.String(lastFolder))
 	}
 	if win.w.Canvas().Focused() != d.view.Close {
 		t.Error("the copy written does not give the keyboard to Close")
@@ -125,9 +124,9 @@ func TestAFileInTheWayIsReplacedOnlyWhenAskedTo(t *testing.T) {
 	d.view.Name.SetText("old")
 	d.view.Save.Tapped(nil)
 	path := filepath.Join(folder, "old.json")
-	if len(h.runs) != 1 || d.save.Step() != flow.SaveTaken || !slices.Equal(asked, []string{path}) {
+	if len(h.runs) != 1 || d.saving.Step() != flow.SaveTaken || !slices.Equal(asked, []string{path}) {
 		t.Fatalf("Save over a file in the way ran %d time(s), the dialog is at %d, asked about %q",
-			len(h.runs)-1, d.save.Step(), asked)
+			len(h.runs)-1, d.saving.Step(), asked)
 	}
 	if d.view.Save.Label != words.T(words.SaveReplace) {
 		t.Errorf("the dialog asks with %q, want %q", d.view.Save.Label, words.T(words.SaveReplace))
@@ -138,11 +137,11 @@ func TestAFileInTheWayIsReplacedOnlyWhenAskedTo(t *testing.T) {
 	}
 
 	h.runs[1].done(flow.Process{Code: 6, Printed: []byte("certdoctor: moving the finished report to " + path + ": Access is denied.\n")})
-	if d.save.Step() != flow.SaveFailed || d.view.Save.Disabled() || d.view.Name.Disabled() {
-		t.Fatalf("a refusal left the dialog at %d, Save disabled %v", d.save.Step(), d.view.Save.Disabled())
+	if d.saving.Step() != flow.SaveFailed || d.view.Save.Disabled() || d.view.Name.Disabled() {
+		t.Fatalf("a refusal left the dialog at %d, Save disabled %v", d.saving.Step(), d.view.Save.Disabled())
 	}
-	if d.save.Said() != "Moving the finished report to "+path+": Access is denied." {
-		t.Errorf("the refusal is said as %q", d.save.Said())
+	if d.saving.Said() != "Moving the finished report to "+path+": Access is denied." {
+		t.Errorf("the refusal is said as %q", d.saving.Said())
 	}
 	if win.prefs.String(lastFolder) != folder {
 		t.Error("a copy that was not written moved the folder kept")

@@ -149,6 +149,21 @@ const (
 	SaveDone        Key = "save.done"
 	SaveDoneWhat    Key = "save.done.what"
 
+	// Save the authority's certificate (ADR166 point 4): what the trust matrix
+	// says above its rows when a command waits for the file, what it says once
+	// a run saved it, and the dialog that names the file - the Save report
+	// dialog, with the words of a certificate.
+	AuthorityOffer       Key = "authority.offer"
+	AuthorityButton      Key = "authority.button"
+	AuthoritySaved       Key = "authority.saved"
+	AuthoritySavedWhat   Key = "authority.saved.what"
+	AuthorityTitle       Key = "authority.title"
+	AuthorityNote        Key = "authority.note"
+	AuthorityChooseTitle Key = "authority.choose.title"
+	AuthorityTakenWhat   Key = "authority.taken.what"
+	AuthorityRunning     Key = "authority.running"
+	AuthorityFailed      Key = "authority.failed"
+
 	CommandHead   Key = "command.head"
 	CommandNote   Key = "command.note"
 	NeedsAdmin    Key = "command.admin"
@@ -352,10 +367,10 @@ var english = map[Key]string{
 	SaveButton:      "Save",
 	SaveReplace:     "Replace",
 	SaveClose:       "Close",
-	SaveNoFolder:    "Choose a folder to save the report in.",
+	SaveNoFolder:    "Choose a folder to save the file in.",
 	SaveNotWhole:    "The folder has to be a whole path, the way Choose gives it.",
 	SaveNoName:      "Give the file a name.",
-	SaveForbidden:   "A name cannot hold < > : \" / \\ | ? * or an invisible character. Windows keeps them for itself, and a saved report is often opened on another machine.",
+	SaveForbidden:   "A name cannot hold < > : \" / \\ | ? * or an invisible character. Windows keeps them for itself, and a saved file is often opened on another machine.",
 	SaveDevice:      "%s is a name Windows keeps for a device, so no file can be called that.",
 	SaveTaken:       "%s is already in this folder",
 	SaveTakenWhat:   "Replace it with this report, or give the file another name.",
@@ -366,6 +381,17 @@ var english = map[Key]string{
 	SaveEnded:       "certdoctor ended without writing it.",
 	SaveDone:        "Saved",
 	SaveDoneWhat:    "The report is in this file, and Save report opens in its folder next time.",
+
+	AuthorityOffer:       "Some of the commands below need the certificate of the authority at the top of this chain. A store on this machine already trusts that authority, so Cert Doctor can save its certificate to a file and write the file into the commands.",
+	AuthorityButton:      "Save the authority's certificate...",
+	AuthoritySaved:       "The authority's certificate is saved",
+	AuthoritySavedWhat:   "The commands below use this file. It holds the certificate a store on this machine already trusted.",
+	AuthorityTitle:       "Save the authority's certificate",
+	AuthorityNote:        "Cert Doctor runs the diagnosis again and saves the certificate a store on this machine already trusts - never one the server sent. The report then shows the commands with this file in them.",
+	AuthorityChooseTitle: "The folder to save the certificate in",
+	AuthorityTakenWhat:   "Replace it with this certificate, or give the file another name. Cert Doctor replaces only a file that holds one certificate and nothing else.",
+	AuthorityRunning:     "Running the diagnosis again to find the certificate",
+	AuthorityFailed:      "The certificate was not saved",
 
 	CommandHead:   "Command to add the authority",
 	CommandNote:   "Read it before you run it. Cert Doctor never runs it for you.",
@@ -446,6 +472,11 @@ const (
 	CatWriting    Key = "cat.save.writing"
 	CatFailed     Key = "cat.save.failed"
 	CatSaved      Key = "cat.save.saved"
+	// Save the authority's certificate (ADR166 point 4): above the trust
+	// matrix, and its dialog in the steps a Save report dialog does not have.
+	CatAuthority Key = "cat.authority"
+	CatOffered   Key = "cat.authority.offered"
+	CatRunning   Key = "cat.authority.running"
 	// The title of the window when it shows the catalogue (--catalogue), and
 	// what goes to standard error when the report its parts are drawn from
 	// could not be read - with the reason.
@@ -519,6 +550,9 @@ var catalogue = map[Key]string{
 	CatWriting:    "saving",
 	CatFailed:     "not saved, in the command line's words",
 	CatSaved:      "saved",
+	CatAuthority:  "Save the authority's certificate",
+	CatOffered:    "offered above the list of trust stores",
+	CatRunning:    "running the diagnosis again, with Cancel",
 	CatWindow:     "Cert Doctor - every part of the window",
 	CatNoExample:  "The catalogue could not be shown: the example report its parts are drawn from did not read (%s).",
 	CatToolsPage:  "Tools - every part of a tool's page",
