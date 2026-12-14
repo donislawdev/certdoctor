@@ -54,9 +54,10 @@ rdflib==7.6.0 \
 semantic-version==2.10.0 \
     --hash=sha256:de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177
 # MIT
-uritools==7.0.1 \
-    --hash=sha256:68ef533cebb6b5b6a79cc94c9e8c06d7521e3fe60a11f6689ec51795f25b4617 \
-    --hash=sha256:abf09f899b925fad05407d7f39061318c6be62cce065db727a024daadf96eebf
+uritools==7.0.2 \
+    --hash=sha256:b02c66556a6189d095fe01b470ab4707aa0c93d4190ee566b5795a69695b8f41 \
+    --hash=sha256:ca863bd6e5182238cb300bd2760be2d3b14216b7dec6bdd212ab668e957b09f1
 # MIT
-xmltodict==1.0.4 \
-    --hash=sha256:a4a00d300b0e1c59fc2bfccb53d7b2e88c32f200df138a0dd2229f842497026a
+xmltodict==1.0.6 \
+    --hash=sha256:396182a5be302c02b50e7bc0f82bc08e12b82c351454318813cc4f1ce2a61c39 \
+    --hash=sha256:5f589176a225584a0f8332ccf58af15d6188339ab1b8700e49ec7b08ba34c29e
