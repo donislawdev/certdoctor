@@ -50,6 +50,13 @@ var execAllowlist = map[string]bool{
 	// decided in the file itself, so it is held to that one spawn by
 	// spawnsAllowed in spawns_test.go.
 	"cmd/certdoctor/pacsandbox.go": true,
+	// The command line's third place (D29, decided by the owner 2026-12-08):
+	// this program started again as the process that asks Windows where its
+	// network's automatic configuration script is, a call nothing can stop,
+	// ended by L2's deadline. A file of its own rather than a second use of the
+	// one above, so each entry still names one process, held to that one spawn
+	// by spawnsAllowed in spawns_test.go.
+	"cmd/certdoctor/discovery.go": true,
 }
 
 // execPackages are the imports able to start another program.

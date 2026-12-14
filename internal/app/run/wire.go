@@ -184,6 +184,10 @@ func Wire(w Wiring) Layers {
 	// is in the paragraph above it.
 	layers[layer.Proxy] = func(ctx context.Context) Answer {
 		reading := proxy.Read(ctx, w.Proxy)
+		// DISCOVERY BEFORE THE WIDENING, so a script Windows names joins the
+		// addresses authorised below on the footing of one the settings name -
+		// D29 answer 3.
+		reading = proxy.Discover(ctx, w.Proxy, reading)
 		// AUTHORISED BEFORE THE FETCH AND NOT AFTER IT, which is the whole
 		// reason Read exists apart from Ask. Until this slice, a script address
 		// read off THIS MACHINE was fetched without ever being added to the

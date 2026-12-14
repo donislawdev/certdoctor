@@ -52,7 +52,10 @@ type script struct {
 	// carried records that the address named a credential which was cut off
 	// before anything was fetched or reported.
 	carried bool
-	answer  ScriptAnswer
+	// discovery is what named this script when Windows' discovery did - its
+	// outcome is DiscoveryFound then, and the zero value otherwise.
+	discovery Discovery
+	answer    ScriptAnswer
 }
 
 // settled says whether this script produced an answer a verdict may rest on.
@@ -151,7 +154,13 @@ func (s script) reason() status.Reason {
 // THE COMMAND LINE COMES FIRST because the user asking about a specific script
 // is the strongest statement of intent in the run, and report order is the
 // order a reader meets things in.
-func scriptsNamed(in Input, lenses []Lens) []script {
+//
+// A SCRIPT DISCOVERY FOUND COMES BEFORE THE ONES THE SETTINGS NAME, because that
+// is the order the machine takes them in - measured by probe S39 (F6-F8):
+// WinHTTP given both takes the discovered one and falls back to the named one,
+// and Chromium's proxy.md documents the same. The headline of a settled layer and
+// the reason of an open one are both read off the first script in this order.
+func scriptsNamed(in Input, lenses []Lens, found Discovery) []script {
 	var scripts []script
 	position := map[string]int{}
 
@@ -163,19 +172,23 @@ func scriptsNamed(in Input, lenses []Lens) []script {
 	// reached, which makes it the shape OBS112 names: a guard that reads as
 	// caution and decides nothing, and which would then take a mutation entry
 	// with it by surviving every mutation aimed at it.
-	add := func(rawURL, namer string) {
+	add := func(rawURL, namer string) int {
 		clean, carried := withoutCredentials(rawURL)
 		if at, seen := position[clean]; seen {
 			scripts[at].namedBy = append(scripts[at].namedBy, namer)
 			scripts[at].carried = scripts[at].carried || carried
-			return
+			return at
 		}
 		position[clean] = len(scripts)
 		scripts = append(scripts, script{url: clean, namedBy: []string{namer}, carried: carried})
+		return len(scripts) - 1
 	}
 
 	if in.ScriptURL != "" {
 		add(in.ScriptURL, NamedOnCommandLine)
+	}
+	if found.Outcome == DiscoveryFound {
+		scripts[add(found.URL, found.Source)].discovery = found
 	}
 	for _, lens := range lenses {
 		// A stack that could not be read names nothing, including no script -
@@ -409,6 +422,9 @@ func caveatsOfScript(s script, body report.PACScript) []string {
 		caveats = append(caveats,
 			"none of the entries this script returned is one a client can follow - a keyword certdoctor knows, "+
 				"with the address it needs - so it names nothing to act on")
+	}
+	if s.discovery.Outcome == DiscoveryFound {
+		caveats = append(caveats, discoveredCaveats(s.discovery)...)
 	}
 	return caveats
 }

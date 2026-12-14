@@ -114,6 +114,10 @@ type environment struct {
 	// answer. That call belongs inside L2's share of the budget, so the port is
 	// asked during the walk rather than before it.
 	systemProxy func(ctx context.Context) []proxy.Lens
+	// discover asks Windows where its network's automatic configuration script
+	// is - D29. It is nil on every other platform and in every test world that
+	// does not set it, and nil means L2 says discovery was not performed.
+	discover func(ctx context.Context) proxy.Discovery
 	// evaluateScript builds L2's way of resolving one automatic configuration
 	// script: fetching it, and running it inside the sandbox.
 	//
@@ -1167,6 +1171,7 @@ func proxyInput(o *options, env environment, parsed *url.URL, targets *allowed.T
 	return proxy.Input{
 		Evaluate:  evaluate,
 		Challenge: challenge,
+		Discover:  env.discover,
 		ScriptURL: o.pacURL,
 		Lenses: func(ctx context.Context) []proxy.Lens {
 			lenses := []proxy.Lens{proxy.EnvironmentLens(env.lookupEnv, machine.ProxyVariables())}

@@ -93,6 +93,17 @@ type Input struct {
 	// direction - a forgotten wire cannot make a proxy look as though it let
 	// this run through.
 	Challenge ChallengeAsk
+	// Discover asks Windows where this network's automatic configuration script
+	// is - D29.
+	//
+	// IT IS A PORT FOR THE REASON Evaluate IS ONE, and one more: the asking
+	// cannot be interrupted, so the adapter runs it in a process of its own that
+	// this layer's deadline can end. It is called INSIDE this layer's budget.
+	//
+	// A nil one is legal and is the answer on every platform but Windows: a place
+	// with discovery on then says this run did not perform it, which is what was
+	// said before anything here could.
+	Discover func(context.Context) Discovery
 }
 
 // Result is what L2 established.
@@ -141,9 +152,10 @@ type Reading struct {
 	// already cut off where it was read.
 	Scripts []string
 
-	lenses  []Lens
-	scripts []script
-	failure string
+	lenses    []Lens
+	scripts   []script
+	discovery Discovery
+	failure   string
 }
 
 // Read asks every place this machine keeps proxy configuration what it holds,
@@ -160,7 +172,7 @@ func Read(ctx context.Context, in Input) Reading {
 	if len(lenses) == 0 {
 		return Reading{failure: noPlaces}
 	}
-	scripts := scriptsNamed(in, lenses)
+	scripts := scriptsNamed(in, lenses, Discovery{})
 	return Reading{Scripts: addresses(scripts), lenses: lenses, scripts: scripts}
 }
 
@@ -187,11 +199,11 @@ func whyNothingWasRead(reading Reading) string {
 // the bench checks exactly that from outside.
 //
 // IT TAKES A Reading RATHER THAN DOING THE READING, AND THAT IS THE SEAM THIS
-// SLICE ADDED. Between Read and here, the orchestrator authorises the script
-// addresses this machine named; between here and Challenge, it authorises the
-// proxies this answer arrived at. WPAD discovery still does not happen, it
-// arrives with its own slice, and this layer says out loud where that leaves its
-// answer short.
+// SLICE ADDED. Between Read and here, Discover asks Windows for the script its
+// discovery finds and the orchestrator authorises every script address; between
+// here and Challenge, it authorises the proxies this answer arrived at. Where
+// discovery was not performed or did not finish, this layer says out loud where
+// that leaves its answer short.
 func Ask(ctx context.Context, in Input, reading Reading) Result {
 	if len(reading.lenses) == 0 {
 		return Result{Status: status.Unknown, Reason: status.ReasonProbeError, Detail: whyNothingWasRead(reading)}
@@ -207,7 +219,7 @@ func Ask(ctx context.Context, in Input, reading Reading) Result {
 	// show, exactly as L1 shows the name as it was written.
 	findings := make([]report.Finding, 0, len(lenses)+1)
 	for _, lens := range lenses {
-		findings = append(findings, findingFor(lens, in.Target))
+		findings = append(findings, findingFor(lens, in.Target, reading.discovery))
 	}
 	if class, compared := Compare(lenses); compared {
 		findings = append(findings, divergenceFinding(class, lenses))
@@ -221,7 +233,7 @@ func Ask(ctx context.Context, in Input, reading Reading) Result {
 	for _, one := range scripts {
 		findings = append(findings, scriptFinding(one, in.Target))
 	}
-	result := gradeOf(lenses, scripts, findings, in.Target)
+	result := gradeOf(lenses, scripts, reading.discovery, findings, in.Target)
 	result.Endpoints = endpointsOf(lenses, scripts, in.Target)
 	return result
 }
@@ -234,7 +246,7 @@ func Ask(ctx context.Context, in Input, reading Reading) Result {
 // second grading in the envelope would be a second answer to one question, and
 // the two would drift - which is the whole reason the glossary allows one name
 // per concept.
-func findingFor(lens Lens, target Target) report.Finding {
+func findingFor(lens Lens, target Target, found Discovery) report.Finding {
 	body := report.ProxyStack{
 		Stack:  lens.Stack.String(),
 		Read:   lens.Read,
@@ -258,7 +270,7 @@ func findingFor(lens Lens, target Target) report.Finding {
 	body.BypassRules = bypassRulesOf(lens, target)
 	body.PACURL = lens.PACURL
 	body.AutoDetect = autoDetectOf(lens.AutoDetect)
-	body.Caveats = caveatsOf(lens)
+	body.Caveats = caveatsOf(lens, found)
 
 	return report.Finding{
 		Kind:       report.FindingProxyStack,
@@ -349,9 +361,9 @@ func autoDetectOf(state Tristate) report.Tristate {
 
 // caveatsOf is what this row does not settle, said in this program's words.
 //
-// BOTH SENTENCES BELOW ARE MEASURED OBSERVATIONS RATHER THAN CAUTION. Printing
-// them costs a line; leaving them out costs somebody a morning.
-func caveatsOf(lens Lens) []string {
+// EVERY SENTENCE BELOW IS A MEASURED OBSERVATION RATHER THAN CAUTION. Printing
+// one costs a line, and leaving it out costs somebody a morning.
+func caveatsOf(lens Lens, found Discovery) []string {
 	var caveats []string
 	if lens.PACURL != "" {
 		// OBS111, measured 2026-09-05 by probe S14: writing AutoConfigURL into
@@ -363,12 +375,7 @@ func caveatsOf(lens Lens) []string {
 			"this place names an automatic configuration script, and naming one is not proof that anything uses it")
 	}
 	if lens.AutoDetect == On {
-		// OBS108, measured the same day: fAutoDetect comes back set on a machine
-		// where the registry value does not exist at all, because Windows has
-		// WPAD on by default.
-		caveats = append(caveats,
-			"this place has automatic proxy discovery on, and certdoctor does not perform that discovery, "+
-				"so a proxy found that way would not appear here")
+		caveats = append(caveats, discoveryCaveats(found)...)
 	}
 	if invalidatedByPath(lens) {
 		// OBS109, read at the vendor 2026-09-05: Microsoft says the Internet
@@ -489,8 +496,8 @@ func divergenceFinding(class Divergence, lenses []Lens) report.Finding {
 // everything that could still name a proxy - a script it did not fetch, a
 // discovery it did not run - and where the answer is no, no arrangement of the
 // first question makes the layer's own question answered.
-func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target Target) Result {
-	var named, discovery bool
+func gradeOf(lenses []Lens, scripts []script, found Discovery, findings []report.Finding, target Target) Result {
+	var named bool
 	var readable int
 	for _, lens := range lenses {
 		if !lens.Read {
@@ -498,15 +505,13 @@ func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target 
 		}
 		readable++
 		named = named || lens.NamesAProxy()
-		discovery = discovery || lens.AutoDetect == On
 	}
 
-	// A SCRIPT THIS RUN READ NO LONGER COUNTS AGAINST THE ANSWER, AND THAT IS
-	// THE BEHAVIOUR THIS SLICE CHANGES. Until it existed, an address pointing
-	// at a script was permanently unresolved, because nothing could fetch one -
-	// so a machine naming a script could never be told anything better than
-	// "and this run did not look". Discovery is still counted, because nothing
-	// here performs it yet.
+	// A SCRIPT THIS RUN READ NO LONGER COUNTS AGAINST THE ANSWER, and since D29
+	// neither does discovery Windows answered. Until then a machine with
+	// discovery on - every ordinary Windows machine, OBS108 - could never be told
+	// anything better than "and this run did not look". What still counts is a
+	// script not settled and a discovery not performed or not finished.
 	var answered, open int
 	for _, one := range scripts {
 		if one.settled() {
@@ -515,7 +520,9 @@ func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target 
 		}
 		open++
 	}
-	incomplete := open > 0 || discovery
+	searched := discoveryOn(lenses)
+	searching := searched && !found.settled()
+	incomplete := open > 0 || searching
 
 	switch {
 	case readable == 0:
@@ -525,7 +532,7 @@ func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target 
 				"so which proxy applies here was not established", len(lenses)),
 		}
 	case !named && answered == 0 && !incomplete:
-		return nothingNamed(readable, len(lenses), findings)
+		return nothingNamed(readable, len(lenses), searched, findings)
 	case !named && answered == 0:
 		// THE REASON COMES OFF THE SCRIPT WHEN A SCRIPT IS WHAT BLOCKED THE
 		// ANSWER, and that is what the ninth and the first reasons are for. A
@@ -534,14 +541,14 @@ func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target 
 		// one stopped by a ceiling of ours is limit_exceeded, never a timeout
 		// unless a clock is what ran out.
 		return Result{
-			Status: status.Unknown, Reason: openReason(scripts), Findings: findings,
-			Detail: "no place names a proxy directly, and " + unresolved(scripts, discovery) +
+			Status: status.Unknown, Reason: openReason(scripts, found), Findings: findings,
+			Detail: "no place names a proxy directly, and " + unresolved(scripts, searching, found) +
 				" - so a proxy may still apply to this URL and this run did not establish which",
 		}
 	case incomplete:
 		return Result{
 			Status: status.Warn, Findings: findings,
-			Detail: whatIsKnown(answered, scripts, target) + ", and " + unresolved(scripts, discovery) +
+			Detail: whatIsKnown(answered, scripts, target) + ", and " + unresolved(scripts, searching, found) +
 				" - so what is listed below may not be the whole answer",
 		}
 	}
@@ -556,11 +563,7 @@ func gradeOf(lenses []Lens, scripts []script, findings []report.Finding, target 
 // the places in chose which of two configurations the report described.
 func settledAnswer(lenses []Lens, scripts []script, findings []report.Finding, target Target, readable int) Result {
 	if scriptsDisagree(scripts) {
-		return Result{
-			Status: status.Warn, Findings: findings,
-			Detail: "this machine points at more than one automatic configuration script, and they do not send " +
-				describe(target) + " the same way - so two programs on it will do different things with the same URL",
-		}
+		return Result{Status: status.Warn, Findings: findings, Detail: disagreement(scripts, target)}
 	}
 	class, compared := Compare(lenses)
 	if compared && (class == DivergeOneSided || class == DivergeConflicting) {
@@ -587,18 +590,41 @@ func settledAnswer(lenses []Lens, scripts []script, findings []report.Finding, t
 func scriptsDisagree(scripts []script) bool {
 	seen := ""
 	for _, one := range scripts {
-		chosen, _ := firstUsable(one.answer.Result.Directives)
-		way := schemeOfDirective(chosen.Kind)
-		if way == "" {
-			way = chosen.Kind
-		}
-		entry := way + " " + lower(chosen.Endpoint)
+		entry := entryOf(one)
 		if seen != "" && entry != seen {
 			return true
 		}
 		seen = entry
 	}
 	return false
+}
+
+// entryOf is the entry a settled script chose, in the form two of them are
+// compared in.
+func entryOf(one script) string {
+	chosen, _ := firstUsable(one.answer.Result.Directives)
+	way := schemeOfDirective(chosen.Kind)
+	if way == "" {
+		way = chosen.Kind
+	}
+	return way + " " + lower(chosen.Endpoint)
+}
+
+// disagreement is the sentence for scripts that send the target different ways.
+//
+// IT NAMES THE WINNER WHEN THE MEASUREMENT SAYS WHO WINS - D29, the owner's
+// answer of 2026-12-09. Two scripts disagreeing stay a WARN even then: the one
+// an administrator set in the settings is quietly replaced by one handed out by
+// the network's DHCP or DNS, and a reader has to be told that it happens.
+func disagreement(scripts []script, target Target) string {
+	if discoveryWins(scripts) {
+		return "this machine points at a script automatic proxy discovery found and another named in its " +
+			"settings, and they do not send " + describe(target) + " the same way - programs on WinHTTP, Edge " +
+			"and Chrome use the discovered one, and the named one only when discovery finds nothing or its " +
+			"script cannot be fetched"
+	}
+	return "this machine points at more than one automatic configuration script, and they do not send " +
+		describe(target) + " the same way - so two programs on it will do different things with the same URL"
 }
 
 // nothingNamed is the answer for a machine whose places name no proxy, no
@@ -614,19 +640,30 @@ func scriptsDisagree(scripts []script) bool {
 // PROXY. "A proxy applies" needs one place that says so, and the rows name which
 // one. "No proxy applies" is a claim about all of them, and a place that refused
 // to be read is one this run cannot speak for - inviolable rule 15.
-func nothingNamed(readable, total int, findings []report.Finding) Result {
+//
+// A MACHINE WHOSE DISCOVERY WAS ASKED AND FOUND NOTHING PASSES TOO - D29 answer
+// 4, decided by the owner. Before it, the ordinary Windows machine could never
+// pass this layer, because discovery is on there by default (OBS108) and nothing
+// here performed it. The sentence says what Windows found and when, and the
+// place's row carries the two caveats that price the pass.
+func nothingNamed(readable, total int, searched bool, findings []report.Finding) Result {
+	held := "names a proxy, an automatic configuration script or automatic discovery"
+	if searched {
+		held = "names a proxy or an automatic configuration script, and Windows found no script by automatic " +
+			"proxy discovery when this run asked"
+	}
 	if readable < total {
 		return Result{
 			Status: status.Unknown, Reason: status.ReasonUndetermined, Findings: findings,
-			Detail: fmt.Sprintf("no place this machine could read names a proxy, an automatic configuration "+
-				"script or automatic discovery, but %d of its %d places refused to be read - so a proxy may "+
-				"still apply to this URL and this run did not establish which", total-readable, total),
+			Detail: fmt.Sprintf("no place this machine could read %s, but %d of its %d places refused to be read "+
+				"- so a proxy may still apply to this URL and this run did not establish which", held,
+				total-readable, total),
 		}
 	}
 	return Result{
 		Status: status.Pass, Findings: findings,
-		Detail: "no place this machine keeps proxy settings in names a proxy, an automatic configuration " +
-			"script or automatic discovery, so a program that follows these settings reaches this URL directly",
+		Detail: "no place this machine keeps proxy settings in " + held +
+			", so a program that follows these settings reaches this URL directly",
 	}
 }
 
@@ -636,16 +673,16 @@ func nothingNamed(readable, total int, findings []report.Finding) Result {
 // second script failing differently is a row of its own to read. The order is
 // report order, and the command line comes first there, so a script the user
 // asked about decides the word over one the machine merely mentions.
-func openReason(scripts []script) status.Reason {
+func openReason(scripts []script, found Discovery) status.Reason {
 	for _, one := range scripts {
 		if !one.settled() {
 			return one.reason()
 		}
 	}
 	// Nothing open among the scripts means discovery is what is missing, and
-	// nothing has performed it - the question was never put rather than
-	// answered badly.
-	return status.ReasonUndetermined
+	// its own word says how - never put, failed, out of time, or our process
+	// broken.
+	return found.reason()
 }
 
 // whatIsKnown is the first half of a WARN sentence: what this run DID settle.
@@ -672,20 +709,20 @@ func whatIsKnown(answered int, scripts []script, target Target) string {
 // IT NAMES THE THING AND NOT THE COUNT. "one place is incomplete" sends a reader
 // nowhere; "points at a script this run did not fetch" tells them what to look
 // at next and what a later version of this tool will do for them.
-func unresolved(scripts []script, discovery bool) string {
+func unresolved(scripts []script, searching bool, found Discovery) string {
 	var open bool
 	for _, one := range scripts {
 		open = open || !one.settled()
 	}
 	switch {
-	case open && discovery:
-		return "this machine both points at an automatic configuration script this run did not settle and has " +
-			"automatic proxy discovery on, which this run did not perform"
+	case open && searching:
+		return "this machine both points at an automatic configuration script this run did not settle and " +
+			discoveryClause(found)
 	case open:
 		return "this machine points at an automatic configuration script this run did not settle, " +
 			"and the row below says why"
 	default:
-		return "this machine has automatic proxy discovery on, which this run did not perform"
+		return "this machine " + discoveryClause(found)
 	}
 }
 

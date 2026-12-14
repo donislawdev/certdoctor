@@ -61,6 +61,10 @@ func main() {
 	if isPACSandbox(os.Args) {
 		os.Exit(servePACSandbox())
 	}
+	// So is the process that asks Windows where its network's script is - D29.
+	if isDiscovery(os.Args) {
+		os.Exit(serveDiscovery(proxyconf.Detect))
+	}
 	os.Exit(mainCode().Int())
 }
 
@@ -121,6 +125,22 @@ func guarded(ctx context.Context, args []string, env environment) (code exitcode
 	return execute(ctx, args, env)
 }
 
+// liveSystemProxy reads the places this platform keeps proxy configuration in.
+// The command port is probe.Run, which is the ONE place in this program allowed
+// to start somebody else's process - so scutil goes through the same four
+// narrowing rules as keytool and curl.
+//
+// IT IS FILLED IN HERE AND NOT INSIDE proxyconf, which declares a port of
+// primitives instead of importing probe: an adapter reaching sideways to
+// another adapter would cost an entry on the layer guard's exception list for a
+// type that fits on one line.
+func liveSystemProxy(ctx context.Context) []proxy.Lens {
+	return proxyconf.Read(ctx, func(ctx context.Context, executable string, args ...string) (string, int, bool, error) {
+		out, err := probe.Run(ctx, executable, args...)
+		return out.Stdout, out.ExitCode, out.Truncated, err
+	})
+}
+
 // liveEnvironment is the real outside world. Every field here is a seam a test
 // fills with something inert.
 func liveEnvironment() environment {
@@ -172,22 +192,11 @@ func liveEnvironment() environment {
 			source, resolvePath := file.Live()
 			return dns.Enumerate(file.Guarded(source, resolvePath, resolverConfigLimit, nil))
 		},
-		// The places this platform keeps proxy configuration in. The command port
-		// is probe.Run, which is the ONE place in this program allowed to start
-		// somebody else's process - so scutil goes through the same four
-		// narrowing rules as keytool and curl, and execAllowlist stays at one
-		// entry.
-		//
-		// IT IS FILLED IN HERE AND NOT INSIDE proxyconf, which declares a port of
-		// primitives instead of importing probe: an adapter reaching sideways to
-		// another adapter would cost an entry on the layer guard's exception
-		// list for a type that fits on one line.
-		systemProxy: func(ctx context.Context) []proxy.Lens {
-			return proxyconf.Read(ctx, func(ctx context.Context, executable string, args ...string) (string, int, bool, error) {
-				out, err := probe.Run(ctx, executable, args...)
-				return out.Stdout, out.ExitCode, out.Truncated, err
-			})
-		},
+		// The places this platform keeps proxy configuration in - liveSystemProxy.
+		systemProxy: liveSystemProxy,
+		// Windows asked where its network's automatic configuration script is,
+		// in a process of its own - nil on every other platform (D29).
+		discover: liveDiscovery(),
 		// The L5 probes, built by a function of their own - liveTrustProbes.
 		trustProbes: liveTrustProbes,
 		// L2's automatic configuration script: fetched over the network and then

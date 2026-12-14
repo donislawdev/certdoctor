@@ -327,8 +327,9 @@ func TestAnAutomaticConfigurationScriptStopsTheLayerShortOfAnAnswer(t *testing.T
 
 // TestDiscoveryBeingOnStopsTheLayerShortOfAnAnswer is the stock Windows machine
 // - measured, fAutoDetect comes back set where the registry value does not exist
-// at all - and it is the reason this layer answers UNKNOWN there rather than
-// "no proxy".
+// at all - in a run that cannot ask Windows what discovery finds, macOS or a run
+// wired without the port. There the layer answers UNKNOWN rather than "no
+// proxy". Where Windows is asked, discovery_test.go has the answers (D29).
 func TestDiscoveryBeingOnStopsTheLayerShortOfAnAnswer(t *testing.T) {
 	lens := silentLens(StackWinINET)
 	lens.AutoDetect = On

@@ -65,7 +65,17 @@ module github.com/donislawdev/certdoctor
 // one of them reachable: GO-2026-6859 in net/http, through the PAC download and
 // the proxy challenge. The window is built with cgo and the linker, which the
 // other fixes are to.
-go 1.27.4
+//
+// MOVED 1.27.4 -> 1.27.5 ON 2026-12-14, by the maintainer's decision. go1.27.5,
+// released 2026-12-08, carries security fixes to encoding/json, mime and
+// net/http, read at https://go.dev/doc/devel/release on 2026-12-14. This
+// program decodes JSON somebody else wrote - a saved report given to --from, a
+// tool's --request document - and fetches PAC files over net/http. The same
+// release fixes an amd64 miscompile (golang/go#82838) and changes the key
+// shares a TLS client sends first to X25519MLKEM768 and P-384 (golang/go#83647),
+// so a server offering only X25519 costs L4 one more round trip and nothing
+// else.
+go 1.27.5
 
 require (
 	fyne.io/fyne/v2 v2.8.4
