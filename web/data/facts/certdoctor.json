@@ -80,6 +80,12 @@
           "aliases": [],
           "arg": "",
           "summary": "mask host names, paths and user names. Credentials are masked with or without it"
+        },
+        {
+          "name": "save-ca",
+          "aliases": [],
+          "arg": "<path>",
+          "summary": "when a trust store on this machine already accepts the server's certificate, save the authority it trusts to this file and put the path into the commands that fix the other stores"
         }
       ]
     },

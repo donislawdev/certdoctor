@@ -46,6 +46,16 @@ Wiersz mówi, kiedy jego polecenie wymaga uprawnień administratora albo roota, 
 
 Cert Doctor wypisuje te polecenia. Nigdy ich nie uruchamia. Każde ma miejsca do podstawienia, wymienione w linii `replace first:` wiersza.
 
+## Zapis korzenia dla poleceń
+
+Gdy jeden magazyn na tej maszynie ufa łańcuchowi, a inny nie, `--save-ca <plik>` zapisuje korzeń, który trzyma ufający magazyn, do pliku o podanej nazwie:
+
+```
+certdoctor https://api.example.com/ --save-ca company-root.pem
+```
+
+Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`, a keytool nazwę złożoną z nazwy urzędu i jego odcisku zamiast `<alias>`, na przykład `corp-root-ca-3f2a1b9c`. Cert Doctor zapisuje wyłącznie certyfikat, któremu magazyn na tej maszynie już ufa, nigdy ten, który przysłał serwer, więc przenosi zaufanie, które maszyna już daje, zamiast tworzyć nowe. Gdy żaden magazyn nie ufa łańcuchowi, nic nie jest zapisywane, a przebieg mówi dlaczego. Istniejący plik jest zastępowany tylko wtedy, gdy sam jest jednym certyfikatem, na przykład plikiem zapisanym przez wcześniejszy przebieg.
+
 ## Gdy wiersz wskazuje inny
 
 Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu.

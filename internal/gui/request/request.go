@@ -76,7 +76,11 @@ var NotOffered = map[string]string{
 	"format": "the window reads the report itself, and Save report chooses the format of a copy",
 	"json":   "the window always asks for the document it reads",
 	"out":    "Save report chooses where a copy is written",
-	"from":   "Save report hands the report the window drew to it, and the form starts a new run",
+	// ADR166 point 4 puts a button for this on a report with commands to fill
+	// in, which runs again with it. Until that button is built, the command
+	// line is the only way to ask for the file.
+	"save-ca": "it belongs to a report rather than to the form, and the report's button for it is not built yet",
+	"from":    "Save report hands the report the window drew to it, and the form starts a new run",
 	// The day these are built, TestTheGroupTheHelpCallsNotBuiltIsRefused in
 	// cmd/certdoctor goes red over the note in the help, and these three come
 	// here into Offered with it.

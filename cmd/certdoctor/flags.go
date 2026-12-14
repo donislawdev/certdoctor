@@ -39,6 +39,11 @@ type options struct {
 	out       string
 	redact    bool
 
+	// saveCA names the file --save-ca saves the authority's certificate to -
+	// ADR166. Empty is not given: whether it was given and left empty is in
+	// given, as with --pac-url.
+	saveCA string
+
 	pacURL string
 	// pacURLSet says --pac-url was written out on the command line, which the
 	// flag package cannot tell from its default. An address that arrived empty
@@ -185,6 +190,7 @@ var binds = map[string]func(fs *flag.FlagSet, o *options){
 	"json":    func(fs *flag.FlagSet, o *options) { fs.BoolVar(&o.jsonAlias, "json", false, "") },
 	"out":     func(fs *flag.FlagSet, o *options) { fs.StringVar(&o.out, "out", "-", "") },
 	"redact":  func(fs *flag.FlagSet, o *options) { fs.BoolVar(&o.redact, "redact", false, "") },
+	"save-ca": func(fs *flag.FlagSet, o *options) { fs.StringVar(&o.saveCA, "save-ca", "", "") },
 	"pac-url": func(fs *flag.FlagSet, o *options) { fs.StringVar(&o.pacURL, "pac-url", "", "") },
 	"from":    func(fs *flag.FlagSet, o *options) { fs.StringVar(&o.from, "from", "", "") },
 	"in":      func(fs *flag.FlagSet, o *options) { fs.StringVar(&o.in, "in", "", "") },
@@ -378,7 +384,8 @@ func (o *options) check() *fault {
 			"no URL was given. %s needs to know what to diagnose, for example: %s https://example.com",
 			toolName, toolName)
 	}
-	for _, rule := range []func() *fault{o.checkFormat, o.checkContainers, o.checkChannels, o.checkBudgets, o.checkOut, o.checkPACScript} {
+	for _, rule := range []func() *fault{o.checkFormat, o.checkContainers, o.checkChannels, o.checkBudgets, o.checkOut,
+		o.checkPACScript, o.checkSaveCA} {
 		if fault := rule(); fault != nil {
 			return fault
 		}
@@ -535,6 +542,27 @@ func (o *options) checkPACScript() *fault {
 func (o *options) checkOut() *fault {
 	if o.out == "" {
 		return configFault("--out was given no path. Use a file name, or a single dash for standard output")
+	}
+	return nil
+}
+
+// checkSaveCA refuses the two values of --save-ca that name no file. What
+// stands at a path that does name one is asked in saveca.go, before the first
+// connection, because answering it means looking at the disk.
+//
+// GIVEN AND EMPTY IS NOT THE SAME AS NOT GIVEN - the answer --out and
+// --pac-url give to the same shape, most often a shell variable that did not
+// expand. And a dash is refused rather than read as standard output, where the
+// certificate would be mixed into the report.
+func (o *options) checkSaveCA() *fault {
+	switch {
+	case !o.given["save-ca"]:
+		return nil
+	case o.saveCA == "":
+		return configFault("--save-ca was given no path. Name the file the authority's certificate should be saved to")
+	case o.saveCA == "-":
+		return configFault("--save-ca needs a file, and a dash would send the certificate to standard output, " +
+			"mixed with the report. Name a file")
 	}
 	return nil
 }

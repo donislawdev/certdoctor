@@ -121,7 +121,7 @@ promises:
   text: "Narzędzie, które uruchamiasz tam, gdzie połączenia padają, widzi wewnętrzne nazwy, ścieżki i serwery proxy. Oto obietnice, których dotrzymuje."
   items:
     - title: Niczego nie zmienia
-      text: "Nigdy nie zapisuje do magazynu zaufania ani do pliku konfiguracyjnego. Jedyny plik, jaki zapisuje, to raport, pod ścieżką, którą podasz."
+      text: "Nigdy nie zapisuje do magazynu zaufania ani do pliku konfiguracyjnego. Zapisuje tylko to, o co poprosisz, pod ścieżką, którą podasz: raport, a z `--save-ca` certyfikat urzędu, któremu ta maszyna już ufa."
     - title: Nie uruchamia napraw
       text: "Wypisuje każde polecenie do przeczytania i uruchomienia przez ciebie. Sam nie uruchamia żadnego i mówi, kiedy polecenie wymaga uprawnień administratora."
     - title: Łączy się tylko tam, gdzie wskażesz

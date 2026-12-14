@@ -30,6 +30,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/core/redact"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 	"github.com/donislawdev/certdoctor/internal/core/status"
+	"github.com/donislawdev/certdoctor/internal/core/trust"
 )
 
 // Answer is what one layer hands back.
@@ -53,6 +54,10 @@ type Answer struct {
 	// this layer did not look. A slice of length zero means it looked and there
 	// was nothing.
 	Findings []report.Finding
+	// Notes are what the layer was asked to do and did not, RAW like the
+	// findings, and without a layer: the identifier is attached here, for the
+	// reason resultOf gives.
+	Notes []report.Note
 }
 
 // Layer walks one diagnostic layer.
@@ -147,11 +152,9 @@ func Execute(ctx context.Context, o Options) (report.Report, error) {
 			notes = append(notes, budgetSkipNote(id))
 			continue
 		}
-		result, broken := o.walkOne(ctx, id, walk, remaining)
+		result, admitted := o.walkOne(ctx, id, walk, remaining)
 		results = append(results, result)
-		if broken != nil {
-			notes = append(notes, *broken)
-		}
+		notes = append(notes, admitted...)
 		// A LAYER THAT RAN AND GAVE UP HALFWAY SAYS SO IN THE NOTES, not only in
 		// its own row - ADR58, inviolable rule 1.
 		//
@@ -635,7 +638,7 @@ func maskTrustStore(r *redact.Redaction, finding *report.Finding) {
 	// same object.
 	if store.Fix != nil {
 		fix := *store.Fix
-		fix.Command = maskBetween(r, fix.Command, fix.Placeholders)
+		fix.Command = maskBetween(r, maskAlias(r, fix.Command, fix.AliasFrom), fix.Placeholders)
 		store.Fix = &fix
 	}
 	// TrustFailure is not masked and neither is anything else in a Fix. The
@@ -643,6 +646,24 @@ func maskTrustStore(r *redact.Redaction, finding *report.Finding) {
 	// sentence and the caveat name no path, no host and no account - they are
 	// about what a store IS, not about where it lives.
 	finding.TrustStore = &store
+}
+
+// maskAlias builds the keystore alias in a command again from the masked common
+// name of the authority it names - ADR166.
+//
+// THE ALIAS IS THE COMMON NAME IN LOWER CASE AND WITHOUT ITS DOTS, and that is
+// what slips past masking the command as it stands. A self-signed server named
+// intranet.corp, which --redact hides in the issuer, would come through as
+// intranet-corp-3f2a1b9c: the pattern masking a host looks for the dots. So the
+// alias is made again from the common name the issuer is masked to, and swapped
+// in before the rest of the command is masked.
+func maskAlias(r *redact.Redaction, command string, from *report.Anchor) string {
+	if from == nil {
+		return command
+	}
+	plain := trust.AliasOf(from.CommonName, from.FingerprintSHA256)
+	masked := trust.AliasOf(r.Text(from.CommonName), from.FingerprintSHA256)
+	return strings.ReplaceAll(command, plain, masked)
 }
 
 // maskBetween masks a command everywhere except its placeholders.
@@ -738,7 +759,7 @@ func (o Options) remaining(started time.Time) time.Duration {
 // The tighter one matters: a layer allowed ten seconds inside a run with two
 // seconds left would spend the run's remaining time and then report a timeout
 // of its own, which reads as a slow machine rather than as a budget we set.
-func (o Options) walkOne(ctx context.Context, id layer.ID, walk Layer, remaining time.Duration) (report.LayerResult, *report.Note) {
+func (o Options) walkOne(ctx context.Context, id layer.ID, walk Layer, remaining time.Duration) (report.LayerResult, []report.Note) {
 	limit := effectiveLimit(o.LayerBudget, remaining)
 	if limit <= 0 {
 		return resultOf(id, walk(ctx))
@@ -785,16 +806,24 @@ func effectiveLimit(layerBudget, remaining time.Duration) time.Duration {
 // degrades, and it degrades ALONE. It also meant the validator's own branch for
 // a status outside the vocabulary could never run in production, because the
 // panic always arrived first.
-func resultOf(id layer.ID, answer Answer) (report.LayerResult, *report.Note) {
+//
+// THE LAYER'S OWN NOTES GET ITS IDENTIFIER HERE, for the reason the result does,
+// and an answer that broke the contract loses them with everything else it said.
+func resultOf(id layer.ID, answer Answer) (report.LayerResult, []report.Note) {
 	broken := contractBreach(answer)
 	if broken == "" {
+		admitted := make([]report.Note, 0, len(answer.Notes))
+		for _, note := range answer.Notes {
+			note.Layer = id
+			admitted = append(admitted, note)
+		}
 		return report.LayerResult{
 			ID:       id,
 			Status:   answer.Status,
 			Reason:   answer.Reason,
 			Detail:   answer.Detail,
 			Findings: copyFindings(answer.Findings),
-		}, nil
+		}, admitted
 	}
 
 	return report.LayerResult{
@@ -802,12 +831,12 @@ func resultOf(id layer.ID, answer Answer) (report.LayerResult, *report.Note) {
 		Status: status.Unknown,
 		Reason: status.ReasonProbeError,
 		Detail: "the layer broke its own contract, so nothing it reported was used",
-	}, &report.Note{
+	}, []report.Note{{
 		Kind:   report.NoteDegraded,
 		Layer:  id,
 		Reason: status.ReasonProbeError,
 		Detail: fmt.Sprintf("layer %s %s - it was recorded as unknown rather than ending the run", id, broken),
-	}
+	}}
 }
 
 // contractBreach names what is wrong with an answer, or returns empty for one
@@ -836,6 +865,20 @@ func contractBreach(answer Answer) string {
 	for i, finding := range answer.Findings {
 		if breach := finding.Breach(); breach != "" {
 			return fmt.Sprintf("returned a finding at position %d that %s", i, breach)
+		}
+	}
+	// A NOTE IS CHECKED HERE FOR THE SAME REASON, and the layer attaching itself
+	// is a breach too: which layer it is, is said here and nowhere else.
+	for i, note := range answer.Notes {
+		switch {
+		case !note.Kind.Valid():
+			return fmt.Sprintf("returned a note at position %d with the kind %q, which is outside the closed list", i, note.Kind)
+		case note.Detail == "":
+			return fmt.Sprintf("returned a note at position %d that says something is missing and not what", i)
+		case note.Reason != "" && !note.Reason.Valid():
+			return fmt.Sprintf("returned a note at position %d with the reason %q, which is outside the closed list", i, note.Reason)
+		case note.Layer != "":
+			return fmt.Sprintf("returned a note at position %d that names a layer itself", i)
 		}
 	}
 	return ""

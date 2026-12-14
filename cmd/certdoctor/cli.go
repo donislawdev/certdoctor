@@ -16,6 +16,7 @@ import (
 	certdoctor "github.com/donislawdev/certdoctor"
 	"github.com/donislawdev/certdoctor/internal/adapter/dns"
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
+	"github.com/donislawdev/certdoctor/internal/adapter/output"
 	"github.com/donislawdev/certdoctor/internal/adapter/pac"
 	"github.com/donislawdev/certdoctor/internal/adapter/render"
 	"github.com/donislawdev/certdoctor/internal/adapter/tcp"
@@ -68,9 +69,17 @@ type environment struct {
 	// or fail depending on whose machine it ran on, and the one variable that
 	// would change its mind is exactly the sort this layer reports.
 	lookupEnv func(name string) (string, bool)
-	// writeFile puts a finished report at a path the user named. It is the only
-	// way this package writes to the file system.
+	// writeFile puts a finished report at a path the user named. With
+	// saveCertificate below, it is the only way this package writes to the file
+	// system.
 	writeFile func(path string, data []byte) error
+	// checkCertificate and saveCertificate are --save-ca (ADR166): the first
+	// asks, before the first connection, whether a path may hold the saved
+	// certificate, and the second writes it there, asking again first. Both go
+	// through the one file allowed to write. A world that leaves them nil
+	// refuses --save-ca before the run rather than diagnosing without saving.
+	checkCertificate func(path string, keep []output.Kept) error
+	saveCertificate  func(path string, data []byte, keep []output.Kept) error
 	// openFile opens a file a person named - the saved report --from names, a
 	// tool's input - through the guarded file port, with the limit of what the
 	// file is meant to be (ADR141 point 9). Reading a file a person named is
@@ -234,6 +243,10 @@ func diagnose(ctx context.Context, o *options, env environment) exitcode.Code {
 	if targetFault != nil {
 		return complain(env, targetFault)
 	}
+	saving, saveFault := prepareSave(o, env)
+	if saveFault != nil {
+		return complain(env, saveFault)
+	}
 
 	// THE ORDER OF THE NEXT FOUR LINES IS THE WHOLE OF THE L1 WIRING AND IT IS
 	// NOT FREE. The resolvers have to be known before the masking is built, so a
@@ -258,7 +271,7 @@ func diagnose(ctx context.Context, o *options, env environment) exitcode.Code {
 			Proxy:       proxyInput(o, env, parsed, targets, found),
 			Reach:       reachInput(o, env, parsed, targets),
 			Handshake:   handshakeInput(o, env, parsed, targets),
-			Trust:       trustInput(o, env, parsed),
+			Trust:       trustInput(o, env, parsed, saving.port()),
 			Authorise:   authoriser(parsed, targets),
 			// THE TWO PROXY WIDENINGS ARE SEPARATE CLOSURES BECAUSE THEY ARE
 			// SEPARATE DERIVATIONS - inviolable rule 16 lists a PAC address and
@@ -268,15 +281,22 @@ func diagnose(ctx context.Context, o *options, env environment) exitcode.Code {
 			AuthoriseProxies: proxyAuthoriser(targets),
 		})
 	if walkFault != nil {
+		saving.tellBeside(env)
 		return complain(env, walkFault)
 	}
 
 	document, renderFault := renderReport(o, env, finished)
 	if renderFault != nil {
+		saving.tellBeside(env)
 		return complain(env, renderFault)
 	}
-	if deliverFault := deliver(o, env, document); deliverFault != nil {
+	deliverFault := deliver(o, env, document)
+	unsaved := saving.tell(env, &finished)
+	if deliverFault != nil {
 		return complain(env, deliverFault)
+	}
+	if unsaved != nil {
+		return complain(env, unsaved)
 	}
 	return finished.Verdict.ExitCode
 }
@@ -1137,12 +1157,6 @@ func deliver(o *options, env environment, document []byte) *fault {
 	return nil
 }
 
-// trustInput builds what L5 was given, minus the presented chain, which Wire
-// supplies once L4 has run.
-//
-// A MISSING PORT PRODUCES AN EMPTY MAP RATHER THAN A PANIC, and L5 reports that
-// as "nothing was asked" - our own omission named as ours, never as a machine
-// with no runtimes on it.
 // proxyInput is everything L2 was given.
 //
 // THE TWO KINDS OF STACK ARE COMPOSED HERE AND NOT INSIDE EITHER OF THEM, which
@@ -1192,13 +1206,23 @@ func proxyInput(o *options, env environment, parsed *url.URL, targets *allowed.T
 	}
 }
 
-func trustInput(o *options, env environment, parsed *url.URL) trust.Input {
+// trustInput builds what L5 was given, minus the presented chain, which Wire
+// supplies once L4 has run.
+//
+// A MISSING PORT PRODUCES AN EMPTY MAP RATHER THAN A PANIC, and L5 reports that
+// as "nothing was asked" - our own omission named as ours, never as a machine
+// with no runtimes on it.
+//
+// THE SAVING PORT IS HANDED OVER EVEN WITHOUT PROBES, so a run given --save-ca
+// in such a build says why it saved nothing instead of saying nothing.
+func trustInput(o *options, env environment, parsed *url.URL, save trust.SaveAuthority) trust.Input {
 	if env.trustProbes == nil {
-		return trust.Input{}
+		return trust.Input{SaveAuthority: save}
 	}
 	return trust.Input{
-		Plaintext: plaintext(parsed),
-		Probes:    env.trustProbes(addressed(parsed)),
+		Plaintext:     plaintext(parsed),
+		Probes:        env.trustProbes(addressed(parsed)),
+		SaveAuthority: save,
 		// What a remediation command needs to know about where it will be run.
 		// Both values come from this environment rather than being read inside
 		// the layer, so an assessment stays reproducible from its input.

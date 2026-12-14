@@ -334,7 +334,9 @@ func answerFromHandshake(result handshake.Result) Answer {
 }
 
 func answerFromTrust(result trust.Result) Answer {
-	return answerOf(result.Status, result.Reason, result.Detail, result.Findings)
+	answer := answerOf(result.Status, result.Reason, result.Detail, result.Findings)
+	answer.Notes = result.Notes
+	return answer
 }
 
 // answerOf is the crossing itself: four fields, carried across unchanged.

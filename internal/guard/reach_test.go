@@ -186,9 +186,9 @@ var parseOnlyPackages = map[string]string{
 // somebody decided, not a thing the code says on its own, so both are named
 // here with the decision beside them.
 var fileReadAllowlist = map[string]bool{
-	// The report destination, and the path came FROM THE USER on the command
-	// line - which is the one origin inviolable rule 16 never had a problem
-	// with. This file is also the single entry on the write allowlist, so the
+	// The report destination and the --save-ca destination (ADR166), and both
+	// paths came FROM THE USER on the command line - which is the one origin
+	// inviolable rule 16 never had a problem with. This file is also the single entry on the write allowlist, so the
 	// one place allowed to create a file is the one place allowed to ask about
 	// it first.
 	"internal/adapter/output/atomic.go": true,

@@ -45,6 +45,16 @@ A row says when its command needs administrator or root rights, and why. It also
 
 Cert Doctor prints these commands. It never runs them. Each one has placeholders you replace first, named on the row's `replace first:` line.
 
+## Saving the root for the commands
+
+When one store on this machine trusts the chain and another does not, `--save-ca <file>` saves the root the trusting store holds to the file you name:
+
+```
+certdoctor https://api.example.com/ --save-ca company-root.pem
+```
+
+The commands then carry the file's full path instead of `<certificate.pem>`, and keytool a name made from the authority and its fingerprint instead of `<alias>`, such as `corp-root-ca-3f2a1b9c`. Cert Doctor saves only a certificate a store on this machine already trusts, never one the server sent, so it copies trust the machine already gives rather than creating new trust. When no store trusts the chain, nothing is saved and the run says why. An existing file is replaced only when it is itself one certificate, such as the file an earlier run saved.
+
 ## When a row points at another
 
 A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row.

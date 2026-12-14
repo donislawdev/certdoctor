@@ -121,7 +121,7 @@ promises:
   text: "A tool you run where connections fail is a tool that sees internal names, paths and proxies. These are the promises it keeps."
   items:
     - title: Changes nothing
-      text: "It never writes to a trust store or a configuration file. The only file it writes is the report, at the path you name."
+      text: "It never writes to a trust store or a configuration file. It writes only what you ask for, at a path you name: the report, and with `--save-ca` the certificate of an authority this machine already trusts."
     - title: Runs no fix
       text: "It prints every command for you to read and run. It never runs one, and says when one needs administrator rights."
     - title: Connects only where you point it

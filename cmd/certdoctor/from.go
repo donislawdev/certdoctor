@@ -59,6 +59,13 @@ func (o *options) checkFrom() *fault {
 		return configFault("--redact masks a report while a run makes it, and the one --from names was made "+
 			"already. For a masked copy, run %s against the URL again with --redact", toolName)
 	}
+	// --save-ca in words of its own too, because the file it writes is a
+	// certificate a store on this machine accepted during a run - ADR166 - and a
+	// saved report carries none.
+	if o.given["save-ca"] {
+		return configFault("--save-ca saves a certificate a store on this machine accepted while a run was asking, "+
+			"and a saved report carries none. Run %s against the URL again with --save-ca", toolName)
+	}
 	for _, s := range switches.All {
 		if o.given[s.Name] && !alongsideFrom[s.Name] {
 			return configFault("--%s shapes a run, and --from runs nothing - it writes a report saved earlier. "+

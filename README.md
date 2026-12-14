@@ -61,9 +61,10 @@ staring at `PKIX path building failed` finds out it exists.
   certificate chain from each one, with fingerprints and validity dates.
 - **Write a report for the ticket** - terminal, Markdown, one self-contained HTML page, or JSON with a
   schema for CI. `--redact` masks host names, paths and user names. Credentials are masked always.
-- **Change nothing and call nobody** - the only file it writes is the report, at the path you name,
-  and the window keeps one setting of its own. It connects only where you pointed it: no telemetry,
-  no update check.
+- **Change nothing and call nobody** - it writes only what you ask for, at a path you name: the
+  report, and with `--save-ca` the certificate of an authority this machine already trusts. The
+  window keeps one setting of its own. It connects only where you pointed it: no telemetry, no
+  update check.
 - **Ship the command line as one static binary** - nothing to install next to it, and it runs as it
   is inside Alpine and Ubuntu images.
 - **Show the same report in a window** - `certdoctor-gui`, for Windows, Linux and macOS: type the
@@ -150,6 +151,14 @@ lines would be pasted as two, so a line that runs past the edge is one meant to 
 **Do not run those for badssl.com.** That root is untrusted on purpose, and trusting it would make
 every store on your machine accept a certificate nobody vouches for. The commands are there for the
 day the refused root is your own company's.
+
+**On that day, `--save-ca <file>` fills in `<certificate.pem>` for you.** When one store on this
+machine trusts the chain and others do not - a company root in the Windows store that Java, git or
+Python lack is the usual case - Cert Doctor saves the root that store trusts to the file you name.
+The commands then
+carry its full path, and keytool a name built from the authority and its fingerprint, such as
+`corp-root-ca-3f2a1b9c`. It never saves a certificate the server sent, only one this machine
+already trusts, and it replaces an existing file only when that file is itself one certificate.
 
 ---
 
@@ -305,6 +314,9 @@ certdoctor --from report.json --format html --out report.html
 
 # Ask about a PAC script your machine does not name, which is the only way to ask on Linux
 certdoctor https://api.example.com/ --pac-url http://wpad.example.com/proxy.pac
+
+# Save the root one store here trusts, so the commands for the other stores can use it
+certdoctor https://api.example.com/ --save-ca company-root.pem
 ```
 
 The report opens with **one sentence naming the cause** in the words of the layer that decided it.
@@ -612,8 +624,9 @@ leak.
 
 ### Does it change anything on my machine?
 
-No. It reads, connects where you pointed it, and writes one report if you ask for one with `--out`.
-The commands it prints are for you to run, after reading them.
+No. It reads, connects where you pointed it, and writes only the files you ask for: a report with
+`--out`, and with `--save-ca` the certificate of an authority a store on this machine already
+trusts. The commands it prints are for you to run, after reading them.
 
 The window keeps one thing for itself: the folder you last saved a report to, in a file called
 `preferences.json` in your user folder - `AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows,

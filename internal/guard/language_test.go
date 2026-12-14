@@ -75,6 +75,8 @@ var proseFiles = []string{
 	".github/osv-scanner.toml",
 	".github/requirements-semgrep.in",
 	".github/scripts/osv_scanner_image.sh",
+	".github/hugo/Dockerfile",
+	".github/scripts/build_site.sh",
 	".github/scripts/semgrep_gate.py",
 	".github/scripts/build_release.sh",
 	".github/scripts/make_app_bundle.sh",

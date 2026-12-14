@@ -7,13 +7,10 @@ import (
 	// that list. It is here so a connection row can refuse a host name where an
 	// address belongs.
 	"net/netip"
-	// strings is here for two questions, and both are about a sentence saying
-	// something the fields underneath it do not support. First: whether a
-	// placeholder a fix declares can actually be FOUND in the command it belongs
-	// to - a list of things to replace that names something not present is a
-	// list nobody can act on. Second: whether a signing authority accuses
-	// somebody of intercepting their traffic while naming no product - the one
-	// mistake inviolable rule 21 calls harm rather than a defect.
+	// strings is here to ask whether a signing authority accuses somebody of
+	// intercepting their traffic while naming no product - the one mistake
+	// inviolable rule 21 calls harm rather than a defect. The other question it
+	// answers, about a fix's placeholders, is asked in remediation.go.
 	"strings"
 	// unicode and unicode/utf8 answer one question: where a word ends. Asked of
 	// the byte instead of the rune, that question named a product inside somebody
@@ -940,6 +937,19 @@ type TrustStore struct {
 	// PlatformListCloses is not. The sentence a withheld command leaves on the
 	// row carries the fact to every surface.
 	FileEnd FileEnd
+	// Anchor is the certificate this store's path through the presented chain
+	// ends at - ADR166, decided by the owner 2026-12-14. --save-ca writes it out
+	// so that the commands of the stores that refused can name a file that
+	// exists.
+	//
+	// IT IS READ THROUGH TrustedAnchor AND NOWHERE ELSE. The adapter that built
+	// the path sets it when the path was built, and a runtime that refuses
+	// afterwards - curl's own rules, OpenSSL's strict ones - leaves it standing,
+	// so the field alone does not say the store trusts the chain.
+	//
+	// IT IS AN INPUT TO THE COMMAND AND NOT PART OF THE JSON, as FileEnd is not.
+	// The path in a command carries the fact to every surface.
+	Anchor *Anchor
 	// Fix is the command that would make THIS store accept THIS chain, and is
 	// nil whenever there is nothing honest to say.
 	//
@@ -1019,62 +1029,6 @@ func (f TrustFailure) Meaning() string { return trustFailureMeanings[f] }
 
 // String makes TrustFailure printable without a conversion at every call site.
 func (f TrustFailure) String() string { return string(f) }
-
-// Fix is a command this program produces and a PERSON RUNS.
-//
-// IT IS THE ONLY THING HERE THAT LEAVES THE REPORT AND ACTS. Everything else
-// this program emits is a description that is wrong at worst; a command is wrong
-// AND executed. That difference is why the fields below are shaped to make the
-// uncomfortable half impossible to omit: what has to be filled in by hand, and
-// what rights it needs, are fields rather than sentences somebody might trim.
-type Fix struct {
-	// Command is the literal command line, carrying REAL paths from this machine
-	// - docs/20 rule 6. A template with a specimen path in it is worth nothing,
-	// because the whole value of the last column is that it names the file that
-	// is actually there.
-	Command string
-	// Placeholders names every part of Command the person must replace, spelled
-	// exactly as it appears there. It is NEVER nil, and an empty slice says the
-	// command is ready to paste.
-	//
-	// IT IS A FIELD RATHER THAN PROSE because a consumer must be able to tell a
-	// ready command from a draft without reading English. At least one entry is
-	// normal: the certificate to import is not on the wire - a middlebox root
-	// never is - and inviolable rule 14 forbids this program writing it out.
-	Placeholders []string
-	// RequiresElevation says the command needs administrator or root rights, and
-	// Elevation says why in one sentence. docs/20 rule 5 wants that said BEFORE
-	// the command is run, because finding out from a permission error is finding
-	// out too late. Elevation is set exactly when RequiresElevation is true.
-	RequiresElevation bool
-	Elevation         string
-	// Caveat is a limit worth knowing that does not stop the command working,
-	// and is empty when there is none. It is where docs/08 section 4 lands: an
-	// option that behaves differently in somebody's arrangement has to say so.
-	Caveat string
-}
-
-func (f *Fix) breach() string {
-	switch {
-	case f.Command == "":
-		return "carries a remediation with no command in it"
-	case f.Placeholders == nil:
-		return "carries a remediation with no placeholder list, and an empty one is the answer for a command that is ready to paste"
-	case f.RequiresElevation && f.Elevation == "":
-		return "says its remediation needs elevated rights and does not say why"
-	case !f.RequiresElevation && f.Elevation != "":
-		return "says its remediation needs no elevated rights and explains why it does"
-	}
-	for _, placeholder := range f.Placeholders {
-		if placeholder == "" {
-			return "names an empty placeholder, which no reader could find in the command"
-		}
-		if !strings.Contains(f.Command, placeholder) {
-			return fmt.Sprintf("names the placeholder %q, which does not appear in the command it belongs to", placeholder)
-		}
-	}
-	return ""
-}
 
 // StoreForm says what sort of thing the store is.
 //

@@ -377,6 +377,9 @@ other = "dokąd zapisać raport. Pojedynczy myślnik oznacza standardowe wyjści
 [switch_redact]
 other = "zamaskuj nazwy hostów, ścieżki i nazwy użytkowników. Poświadczenia są maskowane z tą flagą i bez niej"
 
+[switch_save-ca]
+other = "gdy magazyn zaufania na tej maszynie już akceptuje certyfikat serwera, zapisz do tego pliku urząd, któremu ufa, i wstaw tę ścieżkę do poleceń naprawiających pozostałe magazyny"
+
 [switch_quiet]
 other = "ogranicz dziennik na standardowym wyjściu błędów do usterek"
 

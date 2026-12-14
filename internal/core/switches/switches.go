@@ -135,6 +135,12 @@ var All = []Switch{
 		Summary: "mask host names, paths and user names. Credentials are masked with or without it",
 	},
 	{
+		// ADR166, decided by the owner 2026-12-14.
+		Name: "save-ca", Arg: "<path>", Group: "output",
+		Summary: "when a trust store on this machine already accepts the server's certificate, save the authority " +
+			"it trusts to this file and put the path into the commands that fix the other stores",
+	},
+	{
 		Name: "pac-url", Arg: "<url>", Group: "input",
 		Summary: "also read this proxy auto-configuration script and say where it sends the target",
 	},

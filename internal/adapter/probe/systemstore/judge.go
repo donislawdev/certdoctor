@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -94,6 +95,7 @@ func judge(store *report.TrustStore, b built, list programList, now time.Time) {
 	case b.status == 0:
 		trusts := true
 		store.TrustsPresentedChain = &trusts
+		store.Anchor = anchorOf(b)
 	case b.status&notTimeValid != 0:
 		refuse(store, timeFailure(b, now))
 	case b.status&refusals != 0:
@@ -106,6 +108,21 @@ func judge(store *report.TrustStore, b built, list programList, now time.Time) {
 	default:
 		untrustedSentRoot(store, b, list, now)
 	}
+}
+
+// anchorOf is the certificate Windows ended the chain at, for --save-ca to
+// write out - ADR166. Windows ends a chain it accepts at a root in the store, so
+// that is the last element, and a last element Go cannot read leaves nothing to
+// save rather than a guess.
+func anchorOf(b built) *report.Anchor {
+	if len(b.elements) == 0 {
+		return nil
+	}
+	end, err := x509.ParseCertificate(b.elements[len(b.elements)-1].der)
+	if err != nil {
+		return nil
+	}
+	return probe.AnchorOf([][]*x509.Certificate{{end}})
 }
 
 // refuse records a refusal and which way it went.

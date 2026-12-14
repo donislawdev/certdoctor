@@ -276,6 +276,7 @@ func Undetermined(store *report.TrustStore, why string) {
 	store.RefusalDetail = ""
 	store.TrustAnchorCount = 0
 	store.UnreadableCount = 0
+	store.Anchor = nil
 	store.NotAssessed = why
 }
 

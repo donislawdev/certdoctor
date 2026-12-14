@@ -48,12 +48,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Checked at https://github.com/gohugoio/hugo/releases on 2026-11-12: the
-  # newest release.
-  HUGO_VERSION: "0.169.0"
-  # The SHA-256 of hugo_0.169.0_linux-amd64.tar.gz, from the release's
-  # hugo_0.169.0_checksums.txt. A new version is a new digest, set by hand.
-  HUGO_SHA256: "2d2f0bfe357d8cb4cec02f6bb28a3bff34978c8dda44b618029c5eb9d66765a7"
   # Whether this run puts the site up. Written once here and read by the step
   # that hands the pages over and by the job that publishes them.
   PUBLISH: ${{ github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
@@ -85,20 +79,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: install Hugo, held to its digest
-        run: |
-          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/hugo.tar.gz" \
-            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_${HUGO_VERSION}_linux-amd64.tar.gz"
-          echo "${HUGO_SHA256}  $RUNNER_TEMP/hugo.tar.gz" | sha256sum --check --strict
-          mkdir -p "$RUNNER_TEMP/hugo"
-          tar -xzf "$RUNNER_TEMP/hugo.tar.gz" -C "$RUNNER_TEMP/hugo" hugo
-          "$RUNNER_TEMP/hugo/hugo" version
-
-      - name: build
-        working-directory: web
-        run: |
-          "$RUNNER_TEMP/hugo/hugo" --printI18nWarnings --panicOnWarning \
-            --destination "$RUNNER_TEMP/public"
+      # Hugo comes from the image .github/hugo/Dockerfile names by tag and
+      # digest, where Dependabot can move it.
+      - name: build, with the Hugo .github/hugo/Dockerfile names
+        run: bash .github/scripts/build_site.sh "$RUNNER_TEMP/public"
 
       - name: check every page
         run: python3 .github/scripts/site_check.py "$RUNNER_TEMP/public" --config web/hugo.toml
