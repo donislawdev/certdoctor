@@ -54,7 +54,7 @@ function                       74
 functions-near-ceiling          9
 test-function                 143
 test-functions-near-ceiling     4
-file                          921
+file                          894
 files-near-ceiling              2
 test-file                    1308
 test-files-near-ceiling         4

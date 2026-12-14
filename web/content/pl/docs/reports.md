@@ -25,7 +25,7 @@ Każdy format niesie te same ustalenia. Raport w jednym formacie nie pomija nicz
 certdoctor https://api.example.com/ --format html --out report.html
 ```
 
-To jedyny plik, jaki Cert Doctor kiedykolwiek zapisuje. Jeśli nie da się go zapisać - brak miejsca, brak uprawnień - przebieg kończy się kodem wyjścia `6` i mówi dlaczego.
+Poza certyfikatem, który na twoją prośbę zapisuje `--save-ca` ([macierz zaufania](/docs/trust-matrix/)), to jedyny plik, jaki Cert Doctor kiedykolwiek zapisuje. Jeśli nie da się go zapisać - brak miejsca, brak uprawnień - przebieg kończy się kodem wyjścia `6` i mówi dlaczego.
 
 ## Maskowanie wewnętrznych nazw
 

@@ -13,9 +13,10 @@ import (
 // writeAllowlist names the files allowed to write to the filesystem.
 //
 // It holds exactly one entry and is meant to keep holding exactly one.
-// certdoctor diagnoses and does not repair, so the only file it ever creates is
-// a report at a path a person named on the command line, and this is the file
-// that creates it.
+// certdoctor diagnoses and does not repair, so the only files it ever creates
+// are the ones a person named a path for on the command line - the report, and
+// with --save-ca the certificate of an authority a store here already trusts
+// (ADR166) - and this is the file that creates both.
 //
 // The entry was added deliberately, together with the code it covers, and the
 // narrowness is what the promise rests on. A second entry is not a formality:
@@ -197,7 +198,7 @@ func checkWrites(tr tree) []Violation {
 
 			if !sf.isTest {
 				violations = append(violations, Violation{sf.rel, line, fmt.Sprintf(
-					"%q writes to disk - certdoctor diagnoses and never repairs, so the only file it creates is a report at a path the user named",
+					"%q writes to disk - certdoctor diagnoses and never repairs, so the only files it creates are the ones the user named a path for",
 					"os."+name)})
 				return true
 			}

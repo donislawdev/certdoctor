@@ -59,11 +59,7 @@ func verify(store *report.TrustStore, anchorsPEM []byte, chain [][]byte, now tim
 	store.TrustAnchorCount = anchors
 
 	if anchors == 0 {
-		store.NotAssessed = "the store holds no certificate this program could read"
-		if selfSignedOnly {
-			store.NotAssessed = "the store holds no self-signed certificate this program could read, and only one of " +
-				"those ends a chain for this runtime"
-		}
+		store.NotAssessed = noAnchorRead(selfSignedOnly)
 		return nil, nil, skipped
 	}
 	if len(chain) == 0 {
@@ -108,10 +104,24 @@ func verify(store *report.TrustStore, anchorsPEM []byte, chain [][]byte, now tim
 	store.TrustsPresentedChain = &trusts
 	store.TrustFailure = failure
 	store.UnreadableCount = skipped.count
+	// What --save-ca would write - ADR166. A runtime refusing after this, by
+	// rules of its own, leaves it standing, and report.TrustStore.TrustedAnchor
+	// is what reads it.
+	store.Anchor = AnchorOf(built)
 	if skipped.overturns(store, chain, stored) {
 		return nil, nil, skipped
 	}
 	return built, stored, skipped
+}
+
+// noAnchorRead is why a store with nothing to end a chain at was not judged -
+// for a runtime taking only self-signed anchors, the sentence says so.
+func noAnchorRead(selfSignedOnly bool) string {
+	if selfSignedOnly {
+		return "the store holds no self-signed certificate this program could read, and only one of " +
+			"those ends a chain for this runtime"
+	}
+	return "the store holds no certificate this program could read"
 }
 
 // unread is what anchorsIn could not read - how many certificates the Go

@@ -1,4 +1,5 @@
-// Package output puts a finished report at the path the user named.
+// Package output puts a finished report at the path the user named - and, with
+// --save-ca, one certificate at a second path the user named (ADR166).
 //
 // This is the only package in certdoctor allowed to create a file, and the
 // allowlist in the write guard names exactly one file inside it. That narrowness
@@ -6,17 +7,23 @@
 // diagnoses and never repairs, and a promise like that survives as long as there
 // is exactly one place where writing is possible at all.
 //
-// Nothing here decides WHERE to write. The path arrives from the command line,
+// Nothing here decides WHERE to write. Both paths arrive from the command line,
 // having been named explicitly by a person. There is no default path, no
 // fallback directory and no temporary file anywhere except beside the
 // destination.
 package output
 
 import (
+	"bytes"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 )
 
 // reportPermissions is what a finished report is created with.
@@ -27,6 +34,44 @@ import (
 // deliberately. On Windows this has little effect, and that is not a reason to
 // drop it on the platforms where it does.
 const reportPermissions = 0o600
+
+// certificatePermissions is what a saved certificate is created with.
+//
+// READABLE BY EVERY ACCOUNT, unlike a report. A certificate of an authority is
+// public by design - nothing in it needs hiding - and the commands that name it
+// may run as another account: root on a home directory mounted over the network
+// that maps root to nobody, or a service account. A file only its owner can read
+// would turn a correct command there into "permission denied" and protect
+// nothing.
+const certificatePermissions = 0o644
+
+// destination is what differs between the two kinds of file this package
+// writes: the noun in its messages, what to do instead of naming a directory or
+// a device, the temporary name, and the mode.
+type destination struct {
+	what         string
+	forDirectory string
+	forDevice    string
+	temporary    string
+	mode         os.FileMode
+}
+
+var (
+	reportDestination = destination{
+		what:         "report",
+		forDirectory: "Give a path including a file name, or use - to send the report to standard output",
+		forDevice:    "Use - to send the report to standard output, or give a path to a file",
+		temporary:    ".certdoctor-report-*",
+		mode:         reportPermissions,
+	}
+	certificateDestination = destination{
+		what:         "certificate",
+		forDirectory: "Give a path including a file name",
+		forDevice:    "Give a path to a file",
+		temporary:    ".certdoctor-certificate-*",
+		mode:         certificatePermissions,
+	}
+)
 
 // WriteFile puts data at path, atomically.
 //
@@ -44,7 +89,7 @@ const reportPermissions = 0o600
 // A failure at any point removes the temporary file and returns. The
 // destination is left exactly as it was.
 func WriteFile(path string, data []byte) error {
-	if err := refuseDevice(path); err != nil {
+	if err := refuseDevice(path, reportDestination); err != nil {
 		return err
 	}
 	return writeAndRename(path, data)
@@ -77,19 +122,24 @@ func WriteFile(path string, data []byte) error {
 // its own class of defect - and the review, which raised it, recommends the note
 // over the fix for that reason.
 func writeAndRename(path string, data []byte) error {
+	return writeAndRenameAs(path, data, reportDestination)
+}
+
+// writeAndRenameAs is writeAndRename for either kind of file.
+func writeAndRenameAs(path string, data []byte, kind destination) error {
 	directory := filepath.Dir(path)
 
-	temporary, err := os.CreateTemp(directory, ".certdoctor-report-*")
+	temporary, err := os.CreateTemp(directory, kind.temporary)
 	if err != nil {
 		return fmt.Errorf("creating a temporary file beside %s: %w", path, err)
 	}
 	name := temporary.Name()
 
-	if err := finish(temporary, data); err != nil {
+	if err := finishAs(temporary, data, kind.mode); err != nil {
 		return errors.Join(fmt.Errorf("writing %s: %w", path, err), removeTemporary(name))
 	}
 	if err := os.Rename(name, path); err != nil {
-		return errors.Join(fmt.Errorf("moving the finished report to %s: %w", path, err), removeTemporary(name))
+		return errors.Join(fmt.Errorf("moving the finished %s to %s: %w", kind.what, path, err), removeTemporary(name))
 	}
 	return nil
 }
@@ -114,7 +164,7 @@ func writeAndRename(path string, data []byte) error {
 // character devices, and so does /dev/null. A path that does not exist yet is
 // the ordinary case and is left alone - the check is only about what is already
 // there.
-func refuseDevice(path string) error {
+func refuseDevice(path string, kind destination) error {
 	existing, err := os.Stat(path)
 	if err != nil {
 		// A PATH THAT DOES NOT EXIST YET IS THE ORDINARY CASE. This check is only
@@ -134,17 +184,15 @@ func refuseDevice(path string) error {
 	// completion, and it deserves a sentence rather than a diagnosis of the
 	// wrong thing.
 	if existing.IsDir() {
-		return fmt.Errorf(
-			"%s is a directory rather than a file, so there is no name to write the report under. "+
-				"Give a path including a file name, or use - to send the report to standard output",
-			path)
+		return fmt.Errorf("%s is a directory rather than a file, so there is no name to write the %s under. %s",
+			path, kind.what, kind.forDirectory)
 	}
 	if existing.Mode()&os.ModeDevice == 0 {
 		return nil
 	}
 	return fmt.Errorf(
-		"%s is a device rather than a file, and a report is written under a temporary name and renamed into place, which cannot be done to a device. Use - to send the report to standard output, or give a path to a file",
-		path)
+		"%s is a device rather than a file, and a %s is written under a temporary name and renamed into place, which cannot be done to a device. %s",
+		path, kind.what, kind.forDevice)
 }
 
 // removeTemporary takes the half written file away, and says so when it cannot.
@@ -168,7 +216,12 @@ func removeTemporary(name string) error {
 // do, which turns a crash into a file that exists, has the right name and is
 // empty - the one outcome atomicity was supposed to rule out.
 func finish(file *os.File, data []byte) error {
-	if err := file.Chmod(reportPermissions); err != nil {
+	return finishAs(file, data, reportPermissions)
+}
+
+// finishAs is finish with the mode of the kind of file being written.
+func finishAs(file *os.File, data []byte, mode os.FileMode) error {
+	if err := file.Chmod(mode); err != nil {
 		_ = file.Close()
 		return err
 	}
@@ -181,4 +234,123 @@ func finish(file *os.File, data []byte) error {
 		return err
 	}
 	return file.Close()
+}
+
+// maxCertificateFile is how much of a file already at the --save-ca path is
+// read to decide whether it is one certificate. A judgement, not a
+// measurement: a certificate with a long list of names is tens of kilobytes,
+// and a file past this is not one.
+const maxCertificateFile = 1 << 20
+
+// Kept is a file --save-ca must not replace, and the words that say whose it
+// is.
+type Kept struct {
+	Path string
+	// By finishes the sentence "<path> is also ...", as in "the file
+	// NODE_EXTRA_CA_CERTS names".
+	By string
+	// AsWritten says the path is not on this machine, so it is compared as
+	// written and never looked at - asking about a UNC path is a connection to
+	// a host nobody named.
+	AsWritten bool
+}
+
+// CertificateDestination refuses a path --save-ca must not write to. It is
+// asked before the first connection of a run, and again just before the
+// write - ADR166, decision 3 of the owner.
+//
+// THE ONLY FILE IT REPLACES IS ONE THAT IS ITSELF ONE PEM CERTIFICATE, such as
+// the file an earlier run saved. A trust store named by mistake holds every
+// certificate somebody trusts, and one certificate written over it would take
+// them all away. A file in keep - a store this run read, the report --out
+// names, a file an L0 variable names - is refused even when it holds one
+// certificate, because something else on this machine reads it.
+func CertificateDestination(path string, keep []Kept) error {
+	if err := refuseDevice(path, certificateDestination); err != nil {
+		return err
+	}
+	for _, k := range keep {
+		if samePath(path, k) {
+			return fmt.Errorf("%s is also %s, and --save-ca does not write over a file something else reads. "+
+				"Name a new file for the certificate", path, k.By)
+		}
+	}
+	return holdsOneCertificate(path)
+}
+
+// WriteCertificate puts one PEM certificate at path, atomically, after asking
+// CertificateDestination again: the file may have changed while the run was
+// asking the stores.
+func WriteCertificate(path string, data []byte, keep []Kept) error {
+	if err := CertificateDestination(path, keep); err != nil {
+		return err
+	}
+	return writeAndRenameAs(path, data, certificateDestination)
+}
+
+// holdsOneCertificate answers nil for a path with nothing at it, and for a file
+// that is one PEM certificate and nothing else.
+func holdsOneCertificate(path string) error {
+	file, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s is already there and could not be read to check what it holds: %w", path, err)
+	}
+	defer func() { _ = file.Close() }()
+	content, err := io.ReadAll(io.LimitReader(file, maxCertificateFile+1))
+	if err != nil {
+		return fmt.Errorf("%s is already there and could not be read to check what it holds: %w", path, err)
+	}
+	if len(content) <= maxCertificateFile && isOneCertificate(content) {
+		return nil
+	}
+	return fmt.Errorf("%s is already there and is not one PEM certificate, and --save-ca replaces only a file that "+
+		"is - a trust store named by mistake would lose every certificate in it. Name a new file for the certificate",
+		path)
+}
+
+// isOneCertificate reports whether content is one PEM block of type
+// CERTIFICATE with nothing but white space around it. pem.Decode skips
+// whatever comes before a block, so the start is checked on its own.
+func isOneCertificate(content []byte) bool {
+	trimmed := bytes.TrimSpace(content)
+	if !bytes.HasPrefix(trimmed, []byte("-----BEGIN CERTIFICATE-----")) {
+		return false
+	}
+	block, rest := pem.Decode(trimmed)
+	return block != nil && block.Type == "CERTIFICATE" && len(block.Headers) == 0 &&
+		len(bytes.TrimSpace(rest)) == 0
+}
+
+// samePath reports whether path and a kept file are one file: the same text
+// once cleaned, or - for two files on this machine that both exist - the same
+// file as the system sees it, through a link or another spelling.
+func samePath(path string, k Kept) bool {
+	if k.Path == "" {
+		return false
+	}
+	if sameText(path, k.Path) {
+		return true
+	}
+	if k.AsWritten {
+		return false
+	}
+	this, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	other, err := os.Stat(k.Path)
+	return err == nil && os.SameFile(this, other)
+}
+
+// sameText compares two paths as written, ignoring case where this system's
+// own file systems do by default.
+func sameText(a, b string) bool {
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
 }

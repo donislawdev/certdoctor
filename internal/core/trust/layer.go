@@ -89,6 +89,9 @@ type Input struct {
 	// this" - about stores nobody had failed to read. Zero means no cap of its
 	// own, and the layer's own deadline still applies.
 	PerProbe time.Duration
+	// SaveAuthority is --save-ca, and nil when the switch was not given -
+	// ADR166.
+	SaveAuthority SaveAuthority
 }
 
 // Result is what this layer establishes.
@@ -97,6 +100,10 @@ type Result struct {
 	Reason   status.Reason
 	Detail   string
 	Findings []report.Finding
+	// Notes say what this layer was asked to do and did not - today only
+	// --save-ca writing no file, which belongs in no row: it is about the run,
+	// and the sentence of this layer is what the verdict quotes.
+	Notes []report.Note
 }
 
 // Sentences for the cases where the layer establishes nothing.
@@ -136,19 +143,22 @@ const (
 // nothing itself.
 func Ask(ctx context.Context, in Input) Result {
 	if broken := in.breach(); broken != "" {
-		return Result{Status: status.Unknown, Reason: status.ReasonProbeError, Detail: broken}
+		return Result{Status: status.Unknown, Reason: status.ReasonProbeError, Detail: broken,
+			Notes: in.unsaved(unsavedBroken)}
 	}
 	if in.Plaintext {
 		// No probe is asked. There is no chain, and a store asked about nothing
 		// has nothing to say - ADR100.
-		return Result{Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: plaintextTarget}
+		return Result{Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: plaintextTarget,
+			Notes: in.unsaved(unsavedPlaintext)}
 	}
 
 	chain := in.PresentedChain()
 	if len(chain) == 0 {
 		// L4 established nothing, so there is nothing here to judge. This is not
 		// a failure of any store and must not be reported as one.
-		return Result{Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: nothing}
+		return Result{Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: nothing,
+			Notes: in.unsaved(unsavedNoChain)}
 	}
 	// Asked ONCE rather than per store: it is a fact about what the server sent,
 	// so a value that could differ between two rows of one report would mean the
@@ -163,7 +173,7 @@ func Ask(ctx context.Context, in Input) Result {
 		// outside every probe, so its reach is unknown, and the rows beside it
 		// came from the same walk.
 		return Result{Status: status.Unknown, Reason: status.ReasonProbeError,
-			Detail: "this layer could not finish: " + fell.Error()}
+			Detail: "this layer could not finish: " + fell.Error(), Notes: in.unsaved(unsavedBroken)}
 	}
 	// A ROW THAT DEFERS GETS ITS ANSWER BEFORE ANYTHING IS COUNTED - ADR108 part
 	// 4. Counting first would report curl on Schannel as unassessed on every run
@@ -185,10 +195,12 @@ func Ask(ctx context.Context, in Input) Result {
 	// the last probe has been asked.
 	closed := counted.trusting > 0
 
-	findings := in.findingsFrom(rows, whole, closed)
+	findings, notes := in.findingsFrom(rows, whole, closed)
 
 	judged := verdict(findings, counted.asked, counted.trusting, counted.unassessed, counted.timedOut)
-	return judgedOnOneOf(judged, counted, in.OtherChains())
+	judged = judgedOnOneOf(judged, counted, in.OtherChains())
+	judged.Notes = notes
+	return judged
 }
 
 // judgedOnOneOf says which chain the matrix judged when other addresses
@@ -328,8 +340,12 @@ func (in Input) askFamily(ctx context.Context, asked family, chain [][]byte) ans
 
 // findingsFrom turns the collected rows into what the report carries, once the
 // two facts no single row knows - whether the chain was whole, and whether any
-// store on this machine closed it - have been worked out.
-func (in Input) findingsFrom(rows []row, whole, closed bool) []report.Finding {
+// store on this machine closed it - have been worked out. The notes say what
+// --save-ca did not do.
+func (in Input) findingsFrom(rows []row, whole, closed bool) ([]report.Finding, []report.Note) {
+	// THE FILE IS WRITTEN BEFORE ANY COMMAND, so a command names it only once
+	// it exists - ADR166.
+	machine, notes := in.saveAuthority(rows)
 	findings := make([]report.Finding, 0, len(rows)+1)
 	// THE SUMMARY LINE COMES FIRST because it is what a reader needs before the
 	// rows mean anything: who signed this, and how much of this machine has
@@ -344,7 +360,7 @@ func (in Input) findingsFrom(rows []row, whole, closed bool) []report.Finding {
 			// refused. A probe filling this in itself would be a probe producing
 			// a verdict, which ADR7 keeps out of the adapters.
 			var withheld string
-			r.store.Fix, withheld = fixFor(r.store, whole, closed, in.Machine)
+			r.store.Fix, withheld = fixFor(r.store, whole, closed, machine)
 			// A REFUSED COMMAND SAYS SO ON THE ROW, AND AN ORDINARY nil DOES NOT.
 			// "No command" is the usual answer and needs no sentence - ADR51 -
 			// but "there is a command for this and we will not write it" is a
@@ -358,7 +374,7 @@ func (in Input) findingsFrom(rows []row, whole, closed bool) []report.Finding {
 		}
 		findings = append(findings, r.finding())
 	}
-	return findings
+	return findings, notes
 }
 
 // errNoTimeLeft is what a probe that never ran carries into its row.

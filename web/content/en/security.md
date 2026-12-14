@@ -7,7 +7,7 @@ lead: "A tool you run where connections fail sees internal names, paths and prox
 
 ## It changes nothing
 
-Cert Doctor never writes to a trust store, never edits a configuration file and never runs the commands it prints. The only file it writes is the report, at the path you give with `--out`. A diagnostic tool that quietly modified trust stores would be a tool nobody should grant administrator rights to.
+Cert Doctor never writes to a trust store, never edits a configuration file and never runs the commands it prints. It writes only what you ask for: the report, at the path you give with `--out`, and with `--save-ca` the certificate of an authority a store on this machine already trusts, never one the server sent. A diagnostic tool that quietly modified trust stores would be a tool nobody should grant administrator rights to.
 
 The window keeps one setting of its own, the folder you last saved a report to. [The window](/docs/window/) says where.
 

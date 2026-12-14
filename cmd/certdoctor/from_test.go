@@ -123,6 +123,7 @@ func TestFromIsRefusedWithTheReasonAndWritesNothing(t *testing.T) {
 		{"a URL as well", []string{"https://example.com", "--from", savedPath}, nil, exitcode.Config, "new run"},
 		{"a URL after it", []string{"--from", savedPath, "https://example.com"}, nil, exitcode.Config, "new run"},
 		{"redact", []string{"--from", savedPath, "--redact"}, nil, exitcode.Config, "run certdoctor against the URL again with --redact"},
+		{"save-ca", []string{"--from", savedPath, "--save-ca", "ca.pem"}, nil, exitcode.Config, "a saved report carries none"},
 		{"a limit", []string{"--from", savedPath, "--timeout", "5"}, nil, exitcode.Config, "--timeout shapes a run"},
 		{"a PAC script", []string{"--from", savedPath, "--pac-url", "http://x/p.pac"}, nil, exitcode.Config, "--pac-url shapes a run"},
 		{"two formats", []string{"--from", savedPath, "--json", "--format", "md"}, nil, exitcode.Config, "two different formats"},

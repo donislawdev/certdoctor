@@ -15,7 +15,7 @@ import (
 // a build wired without probes would look exactly like a machine with no
 // runtimes on it, which is a claim about somebody else made out of our own gap.
 func TestNoTrustPortMeansNoProbesRatherThanNoRuntimes(t *testing.T) {
-	got := trustInput(&options{}, environment{}, &url.URL{Scheme: "https"})
+	got := trustInput(&options{}, environment{}, &url.URL{Scheme: "https"}, nil)
 	if got.Probes != nil {
 		t.Errorf("a missing port produced %d probe(s), want none", len(got.Probes))
 	}
@@ -29,7 +29,7 @@ func TestTheTrustPortIsPassedThrough(t *testing.T) {
 			}
 		},
 	}
-	got := trustInput(&options{}, env, &url.URL{Scheme: "https"})
+	got := trustInput(&options{}, env, &url.URL{Scheme: "https"}, nil)
 	if len(got.Probes) != 1 {
 		t.Fatalf("%d probe(s) reached L5, want 1", len(got.Probes))
 	}
@@ -60,7 +60,7 @@ func TestWhetherTheTargetIsAnAddressReachesTheProbes(t *testing.T) {
 			handed = &addressed
 			return map[string]trust.Probe{}
 		}}
-		trustInput(&options{}, env, parsed)
+		trustInput(&options{}, env, parsed, nil)
 		if handed == nil || *handed != want {
 			t.Errorf("%s: the probes were handed %v, want %v", raw, handed, want)
 		}
@@ -80,11 +80,11 @@ func TestTheFileNodeReadsReachesTheCommandGenerator(t *testing.T) {
 			return "", false
 		},
 	}
-	if got := trustInput(&options{}, env, &url.URL{Scheme: "https"}); got.Machine.NodeExtraCACerts != "/etc/ssl/extra.pem" {
+	if got := trustInput(&options{}, env, &url.URL{Scheme: "https"}, nil); got.Machine.NodeExtraCACerts != "/etc/ssl/extra.pem" {
 		t.Errorf("the generator was handed %q", got.Machine.NodeExtraCACerts)
 	}
 	env.lookupEnv = nil
-	if got := trustInput(&options{}, env, &url.URL{Scheme: "https"}); got.Machine.NodeExtraCACerts != "" {
+	if got := trustInput(&options{}, env, &url.URL{Scheme: "https"}, nil); got.Machine.NodeExtraCACerts != "" {
 		t.Errorf("with no seam the generator was handed %q", got.Machine.NodeExtraCACerts)
 	}
 }

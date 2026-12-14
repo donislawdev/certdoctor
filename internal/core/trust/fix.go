@@ -58,21 +58,61 @@ type Machine struct {
 	// for a node row adds to the file it names rather than naming another -
 	// nodeFix. Empty is unset.
 	NodeExtraCACerts string
+	// Certificate is the absolute path --save-ca wrote the authority's
+	// certificate to, and empty when nothing was written - ADR166. Only a write
+	// that succeeded sets it, so a command never names a file that is not there.
+	// The layer sets it, never the entry point: the file exists only after
+	// the stores have been asked.
+	Certificate string
+	// Authority is the certificate written there, nil exactly when Certificate
+	// is empty. A keytool command names it in the keystore by AliasOf.
+	Authority *report.Anchor
 }
 
-// The two things this program cannot know, spelled the same way in every
-// command so that a reader meets one vocabulary rather than three.
+// The two things this program cannot know without --save-ca, spelled the same
+// way in every command so that a reader meets one vocabulary rather than three.
 const (
 	// certificatePlaceholder is the CA to import. IT IS NOT ON THE WIRE and
 	// never will be: a middlebox does not send its own root, measured on the
-	// bench 2026-08-18. Inviolable rule 14 forbids this program writing it out
-	// anywhere, so it stays a named gap rather than an invented path.
+	// bench 2026-08-18. It is filled only from a store on this machine that
+	// already trusts the chain (ADR166), so without that it stays a named gap
+	// rather than an invented path.
 	certificatePlaceholder = "<certificate.pem>"
 	// aliasPlaceholder is the name the certificate takes inside a Java keystore.
-	// Every entry needs one and no name we chose would mean anything to the
-	// person whose store it is.
+	// Every entry needs one, and a name made up without the certificate would
+	// mean nothing to the person whose store it is.
 	aliasPlaceholder = "<alias>"
 )
+
+// certificate is what a command names as the certificate to import.
+func (m Machine) certificate() string {
+	if m.Certificate != "" {
+		return m.Certificate
+	}
+	return certificatePlaceholder
+}
+
+// alias is what a keytool command names the certificate in the keystore.
+func (m Machine) alias() string {
+	if m.Authority != nil {
+		return AliasOf(m.Authority.CommonName, m.Authority.FingerprintSHA256)
+	}
+	return aliasPlaceholder
+}
+
+// placeholders lists what is still left for a person to fill in a command
+// built for m - the alias only where the command has one. Never nil: an empty
+// list says the command is ready to paste.
+func (m Machine) placeholders(withAlias bool) []string {
+	left := []string{}
+	if withAlias && m.Authority == nil {
+		left = append(left, aliasPlaceholder)
+	}
+	if m.Certificate == "" {
+		left = append(left, certificatePlaceholder)
+	}
+	return left
+}
 
 // fixFor returns the command that would make this store accept this chain, or
 // nil when there is nothing honest to say.
@@ -134,13 +174,13 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 	case report.RuntimePip:
 		return pipFix(store, m, elevated, why)
 	case "curl", "git":
-		command, withheld := appendPEM(store.StorePath, store.FileEnd, m.OS)
+		command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 		if withheld != "" {
 			return nil, withheld
 		}
 		return &report.Fix{
 			Command:           command,
-			Placeholders:      []string{certificatePlaceholder},
+			Placeholders:      m.placeholders(false),
 			RequiresElevation: elevated,
 			Elevation:         why,
 			Caveat: "whatever maintains this bundle - a package manager, or reinstalling the runtime - rewrites the file " +
@@ -159,11 +199,11 @@ func javaFix(store report.TrustStore, m Machine, elevated bool, why string) (*re
 	// person substitutes their own path into <certificate.pem>, and a space in it
 	// is ordinary - ADR59. The angle brackets are a redirection in both shells
 	// this command can land in, so they need the quotes even before anybody has
-	// substituted anything.
+	// substituted anything. A path --save-ca wrote is quoted the same way.
 	keytool, keytoolOK := quoteFor(m.OS, keytoolBeside(store))
 	storePath, pathOK := quoteFor(m.OS, store.StorePath)
-	alias, aliasOK := quoteFor(m.OS, aliasPlaceholder)
-	certificate, certificateOK := quoteFor(m.OS, certificatePlaceholder)
+	alias, aliasOK := quoteFor(m.OS, m.alias())
+	certificate, certificateOK := quoteFor(m.OS, m.certificate())
 	if !keytoolOK || !pathOK || !aliasOK || !certificateOK {
 		return nil, unwritablePath
 	}
@@ -174,12 +214,13 @@ func javaFix(store report.TrustStore, m Machine, elevated bool, why string) (*re
 	return &report.Fix{
 		Command: fmt.Sprintf(`%s -importcert -trustcacerts -keystore %s -storepass changeit -alias %s -file %s`,
 			keytool, storePath, alias, certificate),
-		Placeholders:      []string{aliasPlaceholder, certificatePlaceholder},
+		Placeholders:      m.placeholders(true),
 		RequiresElevation: elevated,
 		Elevation:         why,
 		// The password is the default one this store was just READ with, so it
 		// is measured rather than assumed - and it is not a secret.
-		Caveat: caveat,
+		Caveat:    caveat,
+		AliasFrom: m.Authority,
 	}, ""
 }
 
@@ -240,7 +281,7 @@ func platformStoreFix(store report.TrustStore, m Machine) (*report.Fix, string) 
 	if store.StoreForm != report.StoreSystem || m.OS != "windows" {
 		return nil, ""
 	}
-	certificate, ok := quoteFor(m.OS, certificatePlaceholder)
+	certificate, ok := quoteFor(m.OS, m.certificate())
 	if !ok {
 		return nil, unwritablePath
 	}
@@ -248,14 +289,14 @@ func platformStoreFix(store report.TrustStore, m Machine) (*report.Fix, string) 
 	case report.InstanceLocalMachine:
 		return &report.Fix{
 			Command:           "certutil -addstore Root " + certificate,
-			Placeholders:      []string{certificatePlaceholder},
+			Placeholders:      m.placeholders(false),
 			RequiresElevation: true,
 			Elevation:         "the LocalMachine store is read by every account and every service on this machine, so changing it needs administrator rights",
 			Caveat: "programs that carry a store of their own - git and java among them - do not read this one, " +
 				"so their rows need their own commands",
 		}, ""
 	case report.InstanceCurrentUser:
-		return thisAccountsRootFix(certificate, "Windows asks for confirmation in a dialog before it adds a root to "+
+		return thisAccountsRootFix(certificate, m, "Windows asks for confirmation in a dialog before it adds a root to "+
 			"this account's store, and services running as other accounts do not read it - the LocalMachine command "+
 			"reaches them too"), ""
 	}
@@ -266,10 +307,10 @@ func platformStoreFix(store report.TrustStore, m Machine) (*report.Fix, string) 
 // given it - the platform's own row for this account, and python reading the
 // Windows stores - so the command is written once, and each row says its own
 // caveat.
-func thisAccountsRootFix(certificate, caveat string) *report.Fix {
+func thisAccountsRootFix(certificate string, m Machine, caveat string) *report.Fix {
 	return &report.Fix{
 		Command:      "certutil -user -addstore Root " + certificate,
-		Placeholders: []string{certificatePlaceholder},
+		Placeholders: m.placeholders(false),
 		// THIS ACCOUNT'S OWN STORE, so no administrator is needed - and Windows
 		// asks the person to confirm instead, which every caveat says before it
 		// surprises anybody.
@@ -298,19 +339,21 @@ func thisAccountsRootFix(certificate, caveat string) *report.Fix {
 func pythonFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 	switch {
 	case store.StoreForm == report.StoreSystem && m.OS == "windows":
-		// The placeholder is our own constant and holds nothing quoting refuses.
-		certificate, _ := quoteFor(m.OS, certificatePlaceholder)
-		return thisAccountsRootFix(certificate, "Windows asks for confirmation in a dialog before it adds a root to "+
+		certificate, ok := quoteFor(m.OS, m.certificate())
+		if !ok {
+			return nil, unwritablePath
+		}
+		return thisAccountsRootFix(certificate, m, "Windows asks for confirmation in a dialog before it adds a root to "+
 			"this account's store, and a Python program reads the stores again each time it makes a TLS context"), ""
 	case store.StoreForm == report.StoreFile && store.StorePath != "":
-		command, withheld := appendPEM(store.StorePath, store.FileEnd, m.OS)
+		command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 		if withheld != "" {
 			return nil, withheld
 		}
 		elevated, why := elevationFor(store.StorePath, m)
 		return &report.Fix{
 			Command:           command,
-			Placeholders:      []string{certificatePlaceholder},
+			Placeholders:      m.placeholders(false),
 			RequiresElevation: elevated,
 			Elevation:         why,
 			Caveat:            sharedFileCaveat,
@@ -347,13 +390,13 @@ func pipFix(store report.TrustStore, m Machine, elevated bool, why string) (*rep
 	if store.Variant != report.PipTruststore && !namesItsFile(store) {
 		return nil, certifiAlone
 	}
-	command, withheld := appendPEM(store.StorePath, store.FileEnd, m.OS)
+	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 	if withheld != "" {
 		return nil, withheld
 	}
 	return &report.Fix{
 		Command:           command,
-		Placeholders:      []string{certificatePlaceholder},
+		Placeholders:      m.placeholders(false),
 		RequiresElevation: elevated,
 		Elevation:         why,
 		Caveat:            sharedFileCaveat,
@@ -397,14 +440,14 @@ func distributionBundleFix(store report.TrustStore, m Machine) (*report.Fix, str
 	if store.StorePath == "" {
 		return nil, ""
 	}
-	command, withheld := appendPEM(store.StorePath, store.FileEnd, m.OS)
+	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 	if withheld != "" {
 		return nil, withheld
 	}
 	elevated, why := elevationFor(store.StorePath, m)
 	return &report.Fix{
 		Command:           command,
-		Placeholders:      []string{certificatePlaceholder},
+		Placeholders:      m.placeholders(false),
 		RequiresElevation: elevated,
 		Elevation:         why,
 		Caveat: "update-ca-certificates and update-ca-trust rebuild this file from the distribution's own directory " +
@@ -449,21 +492,27 @@ func nodeFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 	if m.NodeExtraCACerts != "" {
 		return nodeExtraFileFix(store, m)
 	}
-	// The placeholder is our own constant and holds nothing quoting refuses, so
-	// there is no refusal to handle - a branch here could never run.
-	certificate, _ := quoteFor(m.OS, certificatePlaceholder)
-	const fullPath = "put the certificate file's full path in place of " + certificatePlaceholder
+	certificate, ok := quoteFor(m.OS, m.certificate())
+	if !ok {
+		return nil, unwritablePath
+	}
+	// THE FILE IS READ AGAIN EACH TIME node STARTS, so a path somebody fills in
+	// has to be a whole one, and a file this program wrote has to stay put.
+	fullPath := "put the certificate file's full path in place of " + certificatePlaceholder
+	if m.Certificate != "" {
+		fullPath = "node reads this file each time it starts, so it has to stay where it is"
+	}
 	if m.OS == "windows" {
 		return &report.Fix{
 			Command:      "setx NODE_EXTRA_CA_CERTS " + certificate,
-			Placeholders: []string{certificatePlaceholder},
+			Placeholders: m.placeholders(false),
 			Caveat: fullPath + " - setx keeps it for this account and only windows opened afterwards read it, " +
 				"so a node already running, and this window, keep the old value",
 		}, ""
 	}
 	return &report.Fix{
 		Command:      "export NODE_EXTRA_CA_CERTS=" + certificate,
-		Placeholders: []string{certificatePlaceholder},
+		Placeholders: m.placeholders(false),
 		Caveat: fullPath + " - export reaches this shell and what it starts from now on, so the line belongs in " +
 			"the shell's profile to stay, and a node already running keeps the old value",
 	}, ""
@@ -515,14 +564,14 @@ func nodeExtraFileFix(store report.TrustStore, m Machine) (*report.Fix, string) 
 		return nil, fmt.Sprintf("no command is offered for it: NODE_EXTRA_CA_CERTS names %s, a relative path that "+
 			"each node looks up from wherever it starts", m.NodeExtraCACerts)
 	}
-	command, withheld := appendPEM(m.NodeExtraCACerts, store.FileEnd, m.OS)
+	command, withheld := appendPEM(m.NodeExtraCACerts, store.FileEnd, m)
 	if withheld != "" {
 		return nil, withheld
 	}
 	elevated, why := elevationFor(m.NodeExtraCACerts, m)
 	return &report.Fix{
 		Command:           command,
-		Placeholders:      []string{certificatePlaceholder},
+		Placeholders:      m.placeholders(false),
 		RequiresElevation: elevated,
 		Elevation:         why,
 		Caveat:            "node reads this file when it starts, so a node already running does not see the certificate",
@@ -558,9 +607,13 @@ func absoluteOn(platform, path string) bool {
 // every command for a rare file, and needs the five shells of probe S18
 // measured again. The second answer is the sentence a withheld command leaves
 // on the row, and is empty when there is a command.
-func appendPEM(storePath string, end report.FileEnd, platform string) (string, string) {
+//
+// A FILE --save-ca WROTE ENDS WITH A LINE BREAK, as every PEM block encoding/pem
+// writes does, so the store it is appended to still ends with one afterwards.
+func appendPEM(storePath string, end report.FileEnd, m Machine) (string, string) {
+	platform := m.OS
 	path, pathOK := quoteFor(platform, storePath)
-	certificate, certificateOK := quoteFor(platform, certificatePlaceholder)
+	certificate, certificateOK := quoteFor(platform, m.certificate())
 	switch {
 	case !pathOK || !certificateOK:
 		return "", unwritablePath

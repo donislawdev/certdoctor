@@ -8,6 +8,19 @@ This file records only what a person would notice by running the program. Intern
 
 ## [Unreleased]
 
+### Added
+
+- `--save-ca <file>` saves the certificate of an authority that a trust store on this machine
+  already trusts, for example a company root in the Windows store, to the file you name. The fix
+  commands for the stores that refuse the chain then carry that file's full path instead of
+  `<certificate.pem>`, and keytool a name made from the authority and its fingerprint, such as
+  `corp-root-ca-3f2a1b9c`, instead of `<alias>`. Cert Doctor never saves a certificate the server
+  sent. When no store trusts the chain, nothing is saved and the run says why. An existing file is
+  replaced only when it is itself one certificate, and a path the fix commands could not carry
+  safely, the report's own `--out` file, or a file a trust variable names is refused before the
+  first connection, with exit code `3`. A file that cannot be written ends the run with exit code
+  `6`.
+
 ### Changed
 
 - The top line counts the layers that had nothing to check apart from those that could not be

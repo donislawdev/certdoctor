@@ -141,6 +141,17 @@ func liveSystemProxy(ctx context.Context) []proxy.Lens {
 	})
 }
 
+// livePlatform is the system this binary was built for.
+func livePlatform() report.Platform {
+	return report.Platform{
+		OS:   runtime.GOOS,
+		Arch: runtime.GOARCH,
+		// Nothing detects a container yet. Left undetermined rather than
+		// answered, with a note in the report saying which.
+		Container: report.NotDetermined,
+	}
+}
+
 // liveEnvironment is the real outside world. Every field here is a seam a test
 // fills with something inert.
 func liveEnvironment() environment {
@@ -161,22 +172,19 @@ func liveEnvironment() environment {
 			source, resolvePath := file.Live()
 			return file.Guarded(source, resolvePath, limit, nil)
 		},
-		stdin: liveStandardInput,
-		keys:  liveKeys,
-		home:  homeDirectory(),
-		platform: report.Platform{
-			OS:   runtime.GOOS,
-			Arch: runtime.GOARCH,
-			// Nothing detects a container yet. Left undetermined rather than
-			// answered, with a note in the report saying which.
-			Container: report.NotDetermined,
-		},
+		stdin:    liveStandardInput,
+		keys:     liveKeys,
+		home:     homeDirectory(),
+		platform: livePlatform(),
 		// Read from the process token on Windows and from the effective user id
 		// elsewhere, by identifier and never by the name of a group. A question
 		// that fails comes back unknown, and the report says so.
 		privilege: privilege.Level(),
 		lookupEnv: os.LookupEnv,
 		writeFile: output.WriteFile,
+		// --save-ca, through the same file as the report - ADR166.
+		checkCertificate: output.CertificateDestination,
+		saveCertificate:  output.WriteCertificate,
 
 		// The resolvers this machine uses, read through the guarded file port on
 		// the systems where that means a file. The limit is 1 MB and it arrives

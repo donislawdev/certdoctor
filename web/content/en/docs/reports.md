@@ -24,7 +24,7 @@ Every format carries the same findings. A report written in one says nothing ano
 certdoctor https://api.example.com/ --format html --out report.html
 ```
 
-This is the only file Cert Doctor ever writes. If it cannot be written - no space, no permission - the run ends with exit code `6` and says why.
+Apart from the certificate `--save-ca` saves when you ask for it ([Trust matrix](/docs/trust-matrix/)), this is the only file Cert Doctor ever writes. If it cannot be written - no space, no permission - the run ends with exit code `6` and says why.
 
 ## Masking internal names
 
