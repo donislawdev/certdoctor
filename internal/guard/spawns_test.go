@@ -54,6 +54,10 @@ var spawnsAllowed = map[string][]approvedSpawn{
 		{call: "os/exec.CommandContext", from: "os.Executable",
 			why: "this program started again by the path os.Executable answers, as the process a PAC file runs in (ADR150) - see startPACSandbox there"},
 	},
+	"cmd/certdoctor/discovery.go": {
+		{call: "os/exec.CommandContext", from: "os.Executable",
+			why: "this program started again by the path os.Executable answers, as the process that asks Windows where its network's automatic configuration script is (D29) - see startDiscovery there"},
+	},
 }
 
 // spawnCalls are the calls able to start another program. The ones outside

@@ -19,8 +19,8 @@ import (
 const dieVariable = "CERTDOCTOR_TEST_PAC_SANDBOX_DIES"
 
 // TestMain lets this package's tests start the real process: startPACSandbox
-// starts os.Executable, which under go test is this test binary, so the binary
-// has to be able to be the sandbox too.
+// and startDiscovery start os.Executable, which under go test is this test
+// binary, so the binary has to be able to be either process too.
 func TestMain(m *testing.M) {
 	if isPACSandbox(os.Args) {
 		if os.Getenv(dieVariable) != "" {
@@ -28,6 +28,9 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 		os.Exit(servePACSandbox())
+	}
+	if isDiscovery(os.Args) {
+		os.Exit(serveTestDiscovery())
 	}
 	os.Exit(m.Run())
 }

@@ -175,6 +175,24 @@ func wide(p *uint16) (string, bool) {
 	return "", false
 }
 
+// askForString calls a procedure that stores, through its last argument, a
+// string WinHTTP allocated - and hands that string back once it is read.
+//
+// IT LIVES HERE AND NOT BESIDE ITS ONE CALLER because the pointer has to be made
+// inside the call, where the runtime keeps what it points at in place, and this
+// is the one file of the package allowed unsafe: its entry on unsafeAllowlist
+// is exactly this - strings WinHTTP allocated and this program frees.
+func askForString(procedure *syscall.LazyProc, argument uintptr) answer {
+	var out *uint16
+	result, _, callErr := procedure.Call(argument, uintptr(unsafe.Pointer(&out)))
+	defer globalFree(out)
+	if result == 0 {
+		return answer{failed: true, code: uintptr(errnoOf(callErr))}
+	}
+	url, whole := wide(out)
+	return answer{url: url, unreadable: !whole}
+}
+
 // globalFree hands one string back. A NULL is not passed on: the vendor asks for
 // the non-NULL ones and nothing else.
 func globalFree(p *uint16) {

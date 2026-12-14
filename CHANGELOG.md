@@ -98,9 +98,21 @@ This file records only what a person would notice by running the program. Intern
   warning in the TLS layer, because it may still refuse the request itself - some servers, nginx
   among them, answer it with an HTTP error. When nothing failed, the top line says so after
   "Everything assessed passed, but". A warning does not change the exit code.
-- The JSON report's schema version is 2.6. A TLS row that did not complete now carries the
-  version, cipher suite and certificates when `client_certificate_requested` is true, because the
-  server refused only after it had sent them.
+- On Windows with automatic proxy detection switched on, Cert Doctor now asks Windows where the
+  network's proxy auto-configuration (PAC) script is - first in the DHCP lease, then by asking DNS
+  for wpad, as programs on WinHTTP find it - and fetches and runs that script like one named in
+  the settings. Until now the proxy layer said it had not performed the discovery, so on an
+  ordinary Windows machine it came out undetermined and a healthy target ended with exit code 5.
+  When Windows finds no script, the layer passes, and notes that Edge and Chrome search DNS their
+  own way and that programs asking the WinHTTP service get the answer it remembers for the network.
+- When the script found that way and one named in the settings send the target different ways,
+  the proxy layer warns and says which one wins: programs on WinHTTP, Edge and Chrome use the found
+  one, and the named one only when discovery finds nothing or its script cannot be fetched. When
+  DisableWpad is set on the machine, the script's row says programs on WinHTTP do not use it.
+- The JSON report's schema version is 2.7. A PAC script found by automatic discovery has
+  `wpad_dhcp` or `wpad_dns` among the places in `named_by`. A TLS row that did not complete now
+  carries the version, cipher suite and certificates when `client_certificate_requested` is true,
+  because the server refused only after it had sent them.
 - A proxy auto-configuration (PAC) script at an https:// address is now checked against the roots
   this machine trusts, read by Cert Doctor itself, rather than by the system's own check. On
   Windows that check could download a missing certificate from an address written into the

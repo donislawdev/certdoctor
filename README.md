@@ -53,7 +53,8 @@ staring at `PKIX path building failed` finds out it exists.
 - **Read your proxy settings the way your programs do** - the environment variables, the Windows
   Internet Settings that Edge, Chrome and .NET follow, and the WinHTTP settings that services follow,
   side by side. It runs your PAC script in a sandbox to see where your URL really goes, and asks the
-  proxy whether it wants credentials.
+  proxy whether it wants credentials. On Windows with automatic proxy detection on, it asks Windows
+  where the network's PAC script is and runs that one too.
 - **Look at DNS twice** - every configured resolver asked directly, and the system resolver, with the
   difference classified: split horizon, a leak past a VPN, a name that resolves nowhere.
 - **Try every address** - a TCP connection to each address the name resolves to, and the full
@@ -257,7 +258,7 @@ installer asks for administrator rights, and on macOS `spctl -a -vv certdoctor.a
 
 ### Build it from source
 
-**With Go installed** (1.27.4 or newer), from a clone:
+**With Go installed** (1.27.5 or newer), from a clone:
 
 ```
 git clone https://github.com/donislawdev/certdoctor
@@ -560,9 +561,11 @@ A tool that quietly fails to look at something is worse than one that says what 
 - **On macOS the system keychain is not read yet**, so the platform store has no row there.
 - **Container diagnosis is not built.** `--in`, `--image` and `--compare` are accepted and refused
   with a reason. Until they work, copy the binary into the container and run it there.
-- **Proxy auto-discovery (WPAD) is not performed.** On a machine where it is switched on, the proxy
-  layer says it could not establish which proxy applies, rather than claiming there is none - so a
-  healthy target there ends with exit code 5, not 0.
+- **Proxy auto-discovery (WPAD) is performed on Windows only.** There Cert Doctor asks Windows where
+  the network's PAC script is, as programs on WinHTTP find it, and says that Edge and Chrome search
+  DNS their own way. On macOS, where auto-discovery can be switched on per network service, the
+  proxy layer says it could not establish which proxy applies, rather than claiming there is none -
+  so a healthy target there ends with exit code 5, not 0.
 - **It names an inspection product only when the certificate says so in a way the vendor
   publishes** - today mitmproxy and Cisco Umbrella. Anything else is reported as an authority local to
   this machine, held by some of its stores, with the issuer and the fingerprint. From one connection,

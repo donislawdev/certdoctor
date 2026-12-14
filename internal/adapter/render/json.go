@@ -273,7 +273,26 @@ import (
 // with this value or memory_ceiling on the row. A consumer that refused an
 // outcome it does not know refuses this one, which is the reason it is a
 // version and not a quiet addition.
-const SchemaVersion = "2.6"
+//
+// 2.6 LETS A tls_handshake ROW THAT DID NOT COMPLETE CARRY WHAT THE SERVER SENT
+// - ADR161, decided by the owner. A MINOR by rule 2: nothing removed, nothing
+// renamed. A server that refused this program for want of a client certificate
+// sent its own certificates first, and client_certificate_requested is what
+// says a row with completed false is that row and is filled in.
+//
+// 2.7 ADDS TWO VALUES TO pac_script.named_by, wpad_dhcp AND wpad_dns - D29,
+// decided by the owner. A MINOR by rule 2: nothing removed, nothing renamed, no
+// meaning changed. On Windows this program now asks where the network's
+// automatic configuration script is, the way WinHTTP finds it, and a script
+// found that way is fetched like any other - its row says it was found through
+// the DHCP lease or by asking DNS for wpad.
+//
+// WHAT CHANGES FOR A CONSUMER THAT ALREADY SHIPPED. A Windows machine with
+// automatic discovery on used to leave L2 UNKNOWN with the words "did not
+// perform". It now passes when Windows found no script, and when it found one
+// there is a script row more, with one of these values among its namers. A
+// consumer that refused a namer it does not know refuses these.
+const SchemaVersion = "2.7"
 
 // JSON renders the machine readable report.
 //

@@ -209,11 +209,12 @@ var procedureAddresses = map[string]int{
 //
 // libraries_test.go holds WHERE a library is loaded from. A library is not one
 // operation, though: winhttp.dll is loaded to read this machine's proxy
-// settings, and the same file holds WinHttpGetProxyForUrl and
-// WinHttpDetectAutoProxyConfigUrl, which fetch a script and search the network
-// for one (WPAD, outside this program - D16). iphlpapi.dll is loaded to read
-// the resolvers, and holds IcmpSendEcho and SendARP, which send packets. So the
-// procedures are named one by one, and a name nobody wrote here is refused.
+// settings, and the same file holds WinHttpGetProxyForUrl, which fetches a
+// script and runs it, and WinHttpDetectAutoProxyConfigUrl, which searches the
+// network for one - allowed since D29 in one file and nowhere else.
+// iphlpapi.dll is loaded to read the resolvers, and holds IcmpSendEcho and
+// SendARP, which send packets. So the procedures are named one by one, and a
+// name nobody wrote here is refused.
 var proceduresAllowed = map[string]map[string]string{
 	"internal/adapter/dns/nameservers_windows.go": {
 		"GetSystemDirectoryW": "where the system directory is, so iphlpapi.dll is loaded from there by path",
@@ -224,6 +225,13 @@ var proceduresAllowed = map[string]map[string]string{
 		"WinHttpGetDefaultProxyConfiguration":   "the machine's WinHTTP proxy, read from its configuration",
 		"GlobalFree":                            "frees the strings WinHTTP handed back",
 		"GetSystemDirectoryW":                   "where the system directory is, so winhttp.dll is loaded from there by path",
+	},
+	// D29, the owner's answer 1: Windows reads the DHCP lease and asks DNS for
+	// wpad on this program's behalf, and names the script it found - fetched
+	// afterwards by L2 like any other, through dial.Permission. It runs in a
+	// process of its own, ended by L2's deadline (cmd/certdoctor/discovery.go).
+	"internal/adapter/proxyconf/detect_windows.go": {
+		"WinHttpDetectAutoProxyConfigUrl": "where this network's automatic configuration script is, found by Windows through DHCP or DNS and never fetched by it",
 	},
 	"internal/adapter/render/capability_windows.go": {
 		"GetConsoleOutputCP": "the code page of the console the report is written to",
