@@ -84,6 +84,8 @@ func insecureLine(data []byte) (line int, certain bool) {
 			mentioned = i + 1
 		}
 		switch kind {
+		case lineSkip:
+			// curl passes over a blank line and a comment, and so does this.
 		case lineOn:
 			if on == 0 {
 				on = i + 1
