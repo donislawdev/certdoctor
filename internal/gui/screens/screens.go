@@ -313,7 +313,7 @@ func Report(icon fyne.Resource, r model.Report, selected, open int, authority Au
 }
 
 // layerDetail is a layer's cards, with above at the top of its trust matrix
-// when there is something to say there.
+// when there is something to say there, and the commands to run after it.
 func layerDetail(l model.Layer, open int, above fyne.CanvasObject) fyne.CanvasObject {
 	title := parts.Row(look.GapInline,
 		parts.Middle(parts.Text(parts.Heading, l.Name)),
@@ -342,11 +342,7 @@ func layerDetail(l model.Layer, open int, above fyne.CanvasObject) fyne.CanvasOb
 		cards = append(cards, notSetCard(l.NotSet))
 	}
 	if len(l.Stores) > 0 {
-		matrix := []fyne.CanvasObject{parts.Matrix(l.Stores, open)}
-		if above != nil {
-			matrix = append([]fyne.CanvasObject{above, parts.Rule()}, matrix...)
-		}
-		cards = append(cards, parts.Card(words.T(words.MatrixCard), countOf(len(l.Stores)), matrix...))
+		cards = append(cards, storeCards(l, open, above)...)
 	}
 	if len(cards) == 1 {
 		cards = append(cards, parts.Empty(words.T(words.EmptyLayer)))
