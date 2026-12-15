@@ -155,11 +155,19 @@ const Grace = 3 * time.Second
 // gives no moment to count from, and this package reads no clock - the core
 // keeps none (ADR134) - so such a caller waits for every attempt, as Over does.
 func GiveUp(ctx context.Context) (context.Context, context.CancelFunc) {
+	return GiveUpAfter(ctx, Grace)
+}
+
+// GiveUpAfter is GiveUp with a margin of the caller's own, for a caller whose
+// attempts themselves wait Grace for something inside them - L5, whose families
+// hold program starts - OBS265. The outer wait has to be the longer one, or an
+// attempt that gave up on the inside reaches the caller as it stops listening.
+func GiveUpAfter(ctx context.Context, grace time.Duration) (context.Context, context.CancelFunc) {
 	deadline, set := ctx.Deadline()
 	if !set {
 		return context.WithCancel(context.WithoutCancel(ctx))
 	}
-	return context.WithDeadline(context.WithoutCancel(ctx), deadline.Add(Grace))
+	return context.WithDeadline(context.WithoutCancel(ctx), deadline.Add(grace))
 }
 
 // Within runs attempt for every index from 0 to count-1, at most AtOnce at a

@@ -780,8 +780,8 @@ func TestAProbeFallingOverTakesOnlyItsOwnFamilyWithIt(t *testing.T) {
 // came back from - takes its own family's row and nothing else.
 //
 // THE CANARY IS THE BOUND. A layer that waited for every family would come back
-// only when the stuck probe gave up after ten seconds. This one comes back three
-// seconds after its deadline, which is what makes the test take that long.
+// only when the stuck probe gave up after ten seconds. This one comes back
+// familyGrace after its deadline, which is what makes the test take that long.
 func TestAFamilyThatNeverAnswersIsLeftBehind(t *testing.T) {
 	yesTrusts := true
 	free := make(chan struct{})

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"math/big"
@@ -213,8 +214,7 @@ func (w *world) rows(t *testing.T, chain [][]byte) []report.TrustStore {
 		return run
 	}
 	stores, err := Probe(w.disk.source, w.disk.resolve, w.alias, w.disk.list, start, w.path, w.platform, w.target,
-		atNoon)(
-		context.Background(), chain)
+		atNoon)(context.Background(), chain)
 	if err != nil {
 		t.Fatalf("the probe failed: %v", err)
 	}
@@ -450,8 +450,9 @@ func started(executable string, a answer) answer {
 // KEPT - ADR112, decided by the owner. Measured on the owner's machine: the
 // install manager's python.exe in WindowsApps started pythoncore-3.15-64, the
 // interpreter its own python.exe names in .__target__. So the aliases and the
-// manager's files are one row, the interpreter is not asked a third time, and a
-// pip alias - never started - still takes its name from the pip behind it.
+// manager's files are one row, the interpreter the files lead to is asked once,
+// before any alias (OBS265), and a pip alias - never started - still takes its
+// name from the pip behind it.
 func TestAnAppAliasIsAskedWhichInterpreterItIs(t *testing.T) {
 	b := newBench(t)
 	w := newWorld("windows")
@@ -465,6 +466,7 @@ func TestAnAppAliasIsAskedWhichInterpreterItIs(t *testing.T) {
 		w.disk.put(filepath.Join(managerBin, name)+".__target__", managerCore+"\r\n")
 	}
 	w.disk.put(managerCore, "MZ")
+	w.replies[managerCore] = replyOf(t, started(managerCore, listing(0x8000, b.root)))
 
 	stores := w.rows(t, b.chain())
 	if len(stores) != 1 || stores[0].Instance != managerCore ||
@@ -476,13 +478,14 @@ func TestAnAppAliasIsAskedWhichInterpreterItIs(t *testing.T) {
 	}
 	var ran []string
 	for _, c := range w.calls {
-		ran = append(ran, filepath.Base(c.binary))
+		ran = append(ran, c.binary)
 		if !slices.Equal(c.args, arguments) {
 			t.Errorf("%s was started with %v", c.binary, c.args)
 		}
 	}
-	if !slices.Equal(ran, []string{"python.exe", "python3.exe"}) || filepath.Dir(w.calls[0].binary) != windowsApps {
-		t.Errorf("started %+v", w.calls)
+	want := []string{managerCore, filepath.Join(windowsApps, "python.exe"), filepath.Join(windowsApps, "python3.exe")}
+	if !slices.Equal(ran, want) {
+		t.Errorf("started %v, want %v", ran, want)
 	}
 }
 
@@ -509,8 +512,8 @@ func TestAShadowedAliasOfAPackageAlreadyStartedIsNotStarted(t *testing.T) {
 	if len(stores) != 1 || !slices.Equal(stores[0].SelectedBy, []string{"PATH", "python", "python3"}) {
 		t.Fatalf("got %+v", stores)
 	}
-	if len(w.calls) != 1 || w.calls[0].binary != filepath.Join(windowsApps, "python.exe") {
-		t.Errorf("started %+v, want the first alias of the package alone", w.calls)
+	if got := aliasesStarted(w.calls); !slices.Equal(got, []string{filepath.Join(windowsApps, "python.exe")}) {
+		t.Errorf("started the aliases %v, want the first alias of the package alone", got)
 	}
 
 	// A shadowed alias of a package nothing has started yet is still asked: it
@@ -524,32 +527,102 @@ func TestAShadowedAliasOfAPackageAlreadyStartedIsNotStarted(t *testing.T) {
 	w.aliases[alias] = pythonManager
 	w.replies[alias] = replyOf(t, started(managerCore, listing(0x8000, b.root)))
 	w.rows(t, b.chain())
-	if len(w.calls) != 1 || w.calls[0].binary != alias {
-		t.Errorf("a shadowed alias of a package not yet started was not asked: %+v", w.calls)
+	if got := aliasesStarted(w.calls); !slices.Equal(got, []string{alias}) {
+		t.Errorf("a shadowed alias of a package not yet started was not asked: %v", got)
 	}
 }
 
-func TestAnInterpreterFoundBeforeItsAliasIsAskedOnce(t *testing.T) {
+// aliasesStarted are the aliases in WindowsApps the probe started, in order.
+func aliasesStarted(calls []call) []string {
+	var started []string
+	for _, c := range calls {
+		if filepath.Dir(c.binary) == windowsApps {
+			started = append(started, c.binary)
+		}
+	}
+	return started
+}
+
+// AN INTERPRETER FOUND ON DISK BEFORE ITS ALIAS IS ASKED ITSELF, FIRST, and the
+// alias only says where it leads - OBS265. The row is the file's, with the
+// file's answer, and both commands are credited to it.
+func TestAnInterpreterFoundBeforeItsAliasIsAskedFirst(t *testing.T) {
 	b := newBench(t)
 	w := newWorld("windows")
 	w.path = []string{managerBin, windowsApps}
 	w.disk.put(filepath.Join(managerBin, "python.exe"), "MZ")
 	w.disk.put(filepath.Join(managerBin, "python.exe")+".__target__", managerCore)
 	w.disk.put(managerCore, "MZ")
+	w.replies[managerCore] = replyOf(t, started(managerCore, listing(0x8000, b.root)))
 	alias := filepath.Join(windowsApps, "python3.exe")
 	w.aliases[alias] = pythonManager
-	w.replies[alias] = replyOf(t, started(managerCore, listing(0x8000, b.root)))
+	w.replies[alias] = replyOf(t, started(managerCore, listing(0x8000)))
 
 	stores := w.rows(t, b.chain())
-	if len(stores) != 1 || !slices.Equal(stores[0].SelectedBy, []string{"PATH", "python", "python3"}) {
+	if len(stores) != 1 || stores[0].Instance != managerCore ||
+		!slices.Equal(stores[0].SelectedBy, []string{"PATH", "python", "python3"}) {
 		t.Fatalf("got %+v", stores)
 	}
 	if got := trustOf(stores[0]); got != "trusted" {
-		t.Errorf("the row is %s (%q)", got, stores[0].NotAssessed)
+		t.Errorf("the row is %s (%q), not the file's own answer", got, stores[0].NotAssessed)
 	}
-	if len(w.calls) != 1 || w.calls[0].binary != alias {
+	if len(w.calls) != 2 || w.calls[0].binary != managerCore || w.calls[1].binary != alias {
 		t.Errorf("started %+v", w.calls)
 	}
+}
+
+// THE FILES ARE ASKED BEFORE ANY ALIAS - OBS265. Measured on Windows Server
+// 2025: the Python install manager's alias hung in CreateProcess, and asked as
+// the walk met it, it held the probe past its time, so the Python 3.14 standing
+// before it on PATH was asked with no time left. Here the aliases never come
+// back, and that Python keeps its answer.
+func TestTheFilesAreAskedBeforeAnyAlias(t *testing.T) {
+	b := newBench(t)
+	w := newWorld("windows")
+	real := filepath.Join(abs("/Python314"), "python.exe")
+	w.path = []string{filepath.Dir(real), windowsApps}
+	w.disk.put(real, "MZ")
+	w.replies[real] = replyOf(t, listing(0x8000, b.root))
+	hung := errors.New("had not come back 3s after its time ran out, and this program stopped waiting for it")
+	for _, name := range []string{"python.exe", "python3.exe"} {
+		w.aliases[filepath.Join(windowsApps, name)] = pythonManager
+		w.errs[filepath.Join(windowsApps, name)] = hung
+	}
+
+	stores := w.rows(t, b.chain())
+	if len(stores) != 2 || stores[0].Instance != real || trustOf(stores[0]) != "trusted" {
+		t.Fatalf("the Python before the aliases gave %+v", stores)
+	}
+	if !strings.Contains(stores[1].NotAssessed, hung.Error()) ||
+		!slices.Equal(stores[1].SelectedBy, []string{"PATH", "python3"}) {
+		t.Errorf("the aliases gave %+v", stores[1])
+	}
+	if complaint := filesFirst(w.calls); complaint != "" {
+		t.Error(complaint)
+	}
+	// The canary: the order the walk used to ask in, the alias first.
+	asWalked := []call{{binary: filepath.Join(windowsApps, "python.exe")}, {binary: real}}
+	if filesFirst(asWalked) == "" {
+		t.Errorf("the canary failed: %+v raised no complaint", asWalked)
+	}
+}
+
+// filesFirst is what is wrong with these calls, or the empty string: an alias
+// was asked, and no file after it.
+func filesFirst(calls []call) string {
+	aliases := 0
+	for _, c := range calls {
+		switch {
+		case filepath.Dir(c.binary) == windowsApps:
+			aliases++
+		case aliases > 0:
+			return fmt.Sprintf("the file %s was asked after an alias: %+v", c.binary, calls)
+		}
+	}
+	if aliases == 0 {
+		return fmt.Sprintf("no alias was asked: %+v", calls)
+	}
+	return ""
 }
 
 // THE STORE'S STAND-IN IS NEVER STARTED, AND IT KEEPS ITS NAME - typing python
@@ -931,9 +1004,6 @@ func TestTheScriptRunsOnThePythonThisMachineHas(t *testing.T) {
 		t.Skip("no python on PATH, so there is nothing to ask")
 	}
 	a, why := found[0].reply, found[0].why
-	if !found[0].asked {
-		a, why = ask(ctx, m.run, found[0].path)
-	}
 	if why != "" {
 		t.Fatalf("%s did not answer: %s", found[0].path, why)
 	}

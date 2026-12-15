@@ -53,19 +53,16 @@ func Probe(source file.Source, resolve file.Resolve, alias file.AppAlias, files 
 		}
 		stores := make([]report.TrustStore, 0, len(found))
 		for _, in := range found {
-			stores = append(stores, host.storesFor(ctx, in, chain, now())...)
+			stores = append(stores, host.storesFor(in, chain, now())...)
 		}
 		return stores, nil
 	}
 }
 
-// storesFor asks one interpreter once and turns its answer into rows - python
-// always, and pip beside it when the interpreter has a pip - ADR112 part 1.
-func (m machine) storesFor(ctx context.Context, in interpreter, chain [][]byte, now time.Time) []report.TrustStore {
+// storesFor turns one interpreter's answer into rows - python always, and pip
+// beside it when the interpreter has a pip - ADR112 part 1.
+func (m machine) storesFor(in interpreter, chain [][]byte, now time.Time) []report.TrustStore {
 	a, why := in.reply, in.why
-	if !in.asked {
-		a, why = ask(ctx, m.run, in.path)
-	}
 	python := m.storeFor(in, a, why, chain, now)
 	// An interpreter that could not be asked has an empty answer, so no pip.
 	if a.Pip == nil {

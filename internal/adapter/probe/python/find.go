@@ -14,17 +14,28 @@ import (
 )
 
 // interpreter is one Python this machine runs when a person types one of the
-// commands, with the commands that reach it.
+// commands, with the commands that reach it and what it said when asked.
 type interpreter struct {
 	// path is what is started - the first spelling found.
 	path string
 	// selectedBy is PATH, then each command whose first hit on PATH leads here.
 	selectedBy []string
-	// asked says the interpreter was already asked, through an app execution
-	// alias, and reply and why are what it said - so it is not asked twice.
-	asked bool
+	// reply is the answer, and why the sentence a row says when there is none.
 	reply answer
 	why   string
+}
+
+// step is one hit on PATH as the walk met it: the command it is a hit of,
+// whether it is that command's first hit, and the interpreter it leads to under
+// the key it is told apart by. An app execution alias has neither until it is
+// asked, since what it starts is learned only from its answer.
+type step struct {
+	command string
+	first   bool
+	alias   bool
+	hit     probe.Hit
+	in      interpreter
+	key     string
 }
 
 // commands are the four names a person types, as they sit on disk here. pip
@@ -38,7 +49,7 @@ func commands(platform string) []string {
 }
 
 // interpreters walks PATH once and returns every interpreter the four commands
-// lead to, each once, in the order PATH reaches them.
+// lead to, each once, in the order PATH reaches them, each with its answer.
 //
 // ONE INTERPRETER IS ONE ROW, NOT ONE FILE - ADR112 part 1, decided by the owner.
 // Measured with probe S28 on the owner's machine: six spellings on PATH lead to
@@ -57,53 +68,89 @@ func commands(platform string) []string {
 // is a runtime only it leads to, and an alias of the same package has already
 // said which runtime that package starts. The same rule skips an alias met a
 // second time through a directory PATH lists twice.
+//
+// THE WALK STARTS NOTHING, AND THE FILES ARE ASKED BEFORE ANY ALIAS - OBS265.
+// Measured on Windows Server 2025 with this program's binary: the Python
+// install manager's alias hung in CreateProcess, and asked as the walk met it,
+// it held the probe past its time, so a Python 3.14 standing before it on PATH
+// was asked with no time left. So the interpreters found on disk are asked
+// first, in the order PATH reaches them, and the aliases after them. The price
+// is one start more where a file and an alias lead to one interpreter, as on
+// the owner's machine, since the alias says where it leads only when asked.
 func (m machine) interpreters(ctx context.Context, pathDirs []string) []interpreter {
-	var found []interpreter
-	at := map[string]int{}
+	steps := m.walk(pathDirs)
+	m.askFiles(ctx, steps)
+	for i, s := range steps {
+		if s.alias {
+			steps[i].in, steps[i].key = m.appAlias(ctx, s.hit)
+		}
+	}
+	return gathered(steps)
+}
+
+// walk is every hit on PATH that leads to an interpreter, or may once asked, in
+// the order PATH reaches it. It reads the disk and starts nothing.
+func (m machine) walk(pathDirs []string) []step {
+	var steps []step
 	typed := map[string]bool{}
-	asked := map[string]bool{}
+	started := map[string]bool{}
 	for _, hit := range probe.OnPathOrAliases(m.source, m.alias, pathDirs, commands(m.platform)...) {
 		command := strings.TrimSuffix(hit.Name, ".exe")
 		first := !typed[command]
 		typed[command] = true
 		pkg := strings.ToLower(hit.Package)
-		if pkg != "" && !first && asked[pkg] {
-			continue
-		}
-		in, key := m.follow(ctx, pathDirs, hit)
-		asked[pkg] = asked[pkg] || in.asked
-		if in.path == "" {
-			continue
-		}
-		i, known := at[key]
 		switch {
-		case !known:
-			i = len(found)
-			at[key] = i
-			in.selectedBy = []string{"PATH"}
-			found = append(found, in)
-		case in.asked && !found[i].asked:
-			// Found before and not yet asked, and an alias leading to it just was.
-			found[i].asked, found[i].reply, found[i].why = true, in.reply, in.why
+		case pkg != "" && !first && started[pkg]:
+			// Shadowed, and an alias of its package is started already.
+		case startable(hit):
+			started[pkg] = true
+			steps = append(steps, step{command: command, first: first, alias: true, hit: hit})
+		case pkg == "":
+			if target := leadsTo(m.source, pathDirs, m.platform, hit); target != "" {
+				steps = append(steps, step{command: command, first: first, in: interpreter{path: target},
+					key: identity(m.source, m.resolve, target)})
+			}
 		}
-		if first {
-			found[i].selectedBy = append(found[i].selectedBy, command)
+	}
+	return steps
+}
+
+// askFiles asks every interpreter the walk found on disk, once each however
+// many hits lead to it, and hands its answer to every one of them.
+func (m machine) askFiles(ctx context.Context, steps []step) {
+	said := map[string]interpreter{}
+	for i := range steps {
+		if steps[i].alias {
+			continue
+		}
+		answered, done := said[steps[i].key]
+		if !done {
+			answered.reply, answered.why = ask(ctx, m.run, steps[i].in.path)
+			said[steps[i].key] = answered
+		}
+		steps[i].in.reply, steps[i].in.why = answered.reply, answered.why
+	}
+}
+
+// gathered is one interpreter per key, in the order PATH first reaches each,
+// with the path and the answer of the hit that reached it first and every
+// command whose first hit leads to it.
+func gathered(steps []step) []interpreter {
+	var found []interpreter
+	at := map[string]int{}
+	for _, s := range steps {
+		i, known := at[s.key]
+		if !known {
+			i = len(found)
+			at[s.key] = i
+			s.in.selectedBy = []string{"PATH"}
+			found = append(found, s.in)
+		}
+		if s.first {
+			found[i].selectedBy = append(found[i].selectedBy, s.command)
 		}
 	}
 	return found
-}
-
-// follow is the interpreter one hit leads to and the key it is told apart by, or
-// an interpreter with no path when that cannot be learned.
-func (m machine) follow(ctx context.Context, pathDirs []string, hit probe.Hit) (interpreter, string) {
-	if hit.Package != "" {
-		return m.appAlias(ctx, hit)
-	}
-	target := leadsTo(m.source, pathDirs, m.platform, hit)
-	if target == "" {
-		return interpreter{}, ""
-	}
-	return interpreter{path: target}, identity(m.source, m.resolve, target)
 }
 
 // storeStandIn is the package behind the python and python3 a Windows with no
@@ -111,6 +158,19 @@ func (m machine) follow(ctx context.Context, pathDirs []string, hit probe.Hit) (
 // 1.29.380.0, read on the owner's machine 2026-10-21, declares both aliases for
 // it, and lets an installed Python take them over.
 const storeStandIn = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe"
+
+// startable says an app execution alias is started to learn which interpreter
+// it is - ADR112.
+//
+// THE STORE'S STAND-IN IS NOT STARTED: on every run it would give a row for a
+// Python that is not there, and what it does with arguments is known only from
+// forums - ADR112. Nor is an alias of pip, which starts pip and would hand the
+// script's arguments to pip's code - ADR112 part 6. Both still take the name,
+// because a person typing it reaches them and nothing later on PATH. Python from
+// the Microsoft Store was not measured.
+func startable(hit probe.Hit) bool {
+	return hit.Package != "" && !strings.EqualFold(hit.Package, storeStandIn) && strings.HasPrefix(hit.Name, "python")
+}
 
 // appAlias is the interpreter an app execution alias starts - ADR112, decided by
 // the owner 2026-10-21.
@@ -123,19 +183,9 @@ const storeStandIn = "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe"
 // python.exe, and started pythoncore-3.15-64. An alias that gives no answer, or
 // no absolute path, is told apart by its package, so the aliases of one package
 // that says nothing are one row and not one per name.
-//
-// THE STORE'S STAND-IN IS NOT STARTED: on every run it would give a row for a
-// Python that is not there, and what it does with arguments is known only from
-// forums - ADR112. Nor is an alias of pip, which starts pip and would hand the
-// script's arguments to pip's code - ADR112 part 6. Both still take the name,
-// because a person typing it reaches them and nothing later on PATH. Python from
-// the Microsoft Store was not measured.
 func (m machine) appAlias(ctx context.Context, hit probe.Hit) (interpreter, string) {
-	if strings.EqualFold(hit.Package, storeStandIn) || !strings.HasPrefix(hit.Name, "python") {
-		return interpreter{}, ""
-	}
 	a, why := ask(ctx, m.run, hit.Path)
-	in := interpreter{path: hit.Path, asked: true, reply: a, why: why}
+	in := interpreter{path: hit.Path, reply: a, why: why}
 	if why != "" || !filepath.IsAbs(a.Executable) {
 		return in, "\x00" + strings.ToLower(hit.Package)
 	}
