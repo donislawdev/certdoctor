@@ -4,6 +4,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -422,7 +423,7 @@ func TestAPipThatCannotReachAnAddressSaysSo(t *testing.T) {
 				a.Pip.Deprecated = []string{"legacy-certs"}
 			}
 			_, pip := both(t, c.platform, a, b.chain(), func(w *world) {
-				w.addressed = c.addressed
+				w.target.Addressed = c.addressed
 				w.disk.put(certifi, pemOf(b.root))
 			})
 			if got := trustOf(pip); got != c.want {
@@ -434,6 +435,87 @@ func TestAPipThatCannotReachAnAddressSaysSo(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A trusted-host COVERING THE TARGET SWITCHES pip's CHECK OFF and no list
+// decides anything - ADR169. The prefixes are the ones pip's add_trusted_host
+// mounts for the entries "pypi.corp.example" and "mirror.corp.example:8443",
+// lower-cased as the script hands them back. The twins: another host, another
+// port, a name that merely starts with the trusted one, and the trusted one
+// as a path of another host.
+func TestATrustedHostCoveringTheTargetChecksNoCertificate(t *testing.T) {
+	b := newBench(t)
+	certifi := abs("/pip/cacert.pem")
+	pipConf := abs("/home/jdoe/.config/pip/pip.conf")
+	hosts := []trustedHost{
+		{Entry: "Pypi.Corp.Example", Prefixes: []string{"http://pypi.corp.example/", "https://pypi.corp.example/",
+			"http://pypi.corp.example:", "https://pypi.corp.example:"}},
+		{Entry: "mirror.corp.example:8443", Prefixes: []string{"http://mirror.corp.example:8443/",
+			"https://mirror.corp.example:8443/"}},
+	}
+	inFile := &trustedFrom{File: &pipConf}
+	for _, c := range []struct {
+		name string
+		url  string
+		from *trustedFrom
+		off  *report.VerificationOff
+		says string
+	}{
+		{"the host from a file", "https://pypi.corp.example/simple", inFile,
+			&report.VerificationOff{Setting: "trusted-host", File: pipConf}, `trusted-host in ` + pipConf + ` names "Pypi.Corp.Example"`},
+		{"any port of a host named without one", "https://pypi.corp.example:9443/", inFile,
+			&report.VerificationOff{Setting: "trusted-host", File: pipConf}, "accepts whatever certificate"},
+		{"the host and port named", "https://mirror.corp.example:8443/simple", &trustedFrom{Env: true},
+			&report.VerificationOff{Setting: "PIP_TRUSTED_HOST"}, `PIP_TRUSTED_HOST names "mirror.corp.example:8443"`},
+		{"a file pip's records did not name", "https://pypi.corp.example/", &trustedFrom{},
+			&report.VerificationOff{Setting: "trusted-host"}, "trusted-host in pip's configuration names"},
+		{"another host", "https://files.corp.example/", inFile, nil, ""},
+		{"another port", "https://mirror.corp.example/", inFile, nil, ""},
+		{"a name that starts with the trusted one", "https://pypi.corp.example.evil/", inFile, nil, ""},
+		{"the trusted name as a path", "https://evil.example/pypi.corp.example/", inFile, nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := listing(0x8000)
+			a.Pip = onTruststore(certifi)
+			a.Pip.TrustedHosts, a.Pip.TrustedHostFrom = hosts, c.from
+			_, pip := both(t, "linux", a, b.chain(), func(w *world) {
+				w.target.URL = c.url
+				w.disk.put(certifi, pemOf(b.root))
+			})
+			if !reflect.DeepEqual(pip.VerificationOff, c.off) {
+				t.Fatalf("names %+v, want %+v: %s", pip.VerificationOff, c.off, pip.NotAssessed)
+			}
+			if c.off == nil {
+				if trustOf(pip) != "trusted" {
+					t.Errorf("pip is %s, want the list's verdict: %s", trustOf(pip), pip.NotAssessed)
+				}
+				return
+			}
+			if pip.TrustsPresentedChain != nil || !strings.Contains(pip.NotAssessed, c.says) {
+				t.Errorf("the row is %+v, want no verdict saying %q", pip, c.says)
+			}
+		})
+	}
+}
+
+// AN ENTRY pip REFUSES STOPS IT, so the row says that, names no setting and
+// does not quote the entry - a password typed into it would be quoted with it.
+func TestATrustedHostPipRefusesIsSaidWithoutTheEntry(t *testing.T) {
+	b := newBench(t)
+	certifi := abs("/pip/cacert.pem")
+	a := listing(0x8000)
+	a.Pip = onTruststore(certifi)
+	a.Pip.TrustedHosts = []trustedHost{{Entry: "user:secret@:x"},
+		{Entry: "pypi.corp.example", Prefixes: []string{"https://pypi.corp.example/"}}}
+	a.Pip.TrustedHostFrom = &trustedFrom{Env: true}
+	_, pip := both(t, "linux", a, b.chain(), func(w *world) {
+		w.target.URL = "https://pypi.corp.example/"
+		w.disk.put(certifi, pemOf(b.root))
+	})
+	if pip.TrustsPresentedChain != nil || pip.VerificationOff != nil ||
+		!strings.Contains(pip.NotAssessed, "one of the entries of PIP_TRUSTED_HOST names no host") || strings.Contains(pip.NotAssessed, "secret") {
+		t.Errorf("the row is %+v", pip)
 	}
 }
 

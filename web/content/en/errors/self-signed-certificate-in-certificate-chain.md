@@ -46,4 +46,4 @@ Each node row is judged by the list that `node` binary trusts, and its command d
 
 ## What not to do
 
-`npm config set strict-ssl false` and `NODE_TLS_REJECT_UNAUTHORIZED=0` switch off verification for everything that process connects to. Cert Doctor reads `NODE_TLS_REJECT_UNAUTHORIZED` in `L0`, so a report shows when somebody already did.
+`npm config set strict-ssl false` and `NODE_TLS_REJECT_UNAUTHORIZED=0` switch off verification for everything that process connects to. Cert Doctor reads `NODE_TLS_REJECT_UNAUTHORIZED` in `L0`, and node's row in the trust matrix says it checks no certificate, so a report shows when somebody already did.

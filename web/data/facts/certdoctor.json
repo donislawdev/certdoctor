@@ -29,7 +29,9 @@
     "JAVA_TOOL_OPTIONS",
     "GIT_SSL_CAINFO",
     "GIT_SSL_CAPATH",
+    "GIT_SSL_NO_VERIFY",
     "PIP_CERT",
+    "PIP_TRUSTED_HOST",
     "AWS_CA_BUNDLE",
     "KUBERNETES_SERVICE_HOST",
     "container"

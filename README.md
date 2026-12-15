@@ -403,7 +403,7 @@ not exist was a tool that checks every cause on the machine in front of you and 
 
 | Layer | Question it answers | Example of what it finds |
 |---|---|---|
-| `L0` Context | which of the 25 environment variables that decide trust and proxying are set | `HTTPS_PROXY` set while `https_proxy` is not - programs disagree about which one counts |
+| `L0` Context | which of the 27 environment variables that decide trust and proxying are set | `HTTPS_PROXY` set while `https_proxy` is not - programs disagree about which one counts |
 | `L1` Name resolution | what each resolver says, and what your system says | the two views sharing no address at all - what split horizon DNS looks like |
 | `L2` Proxy | which proxy this URL really goes through, and who decided that | a PAC script sending this host direct while every setting names a proxy |
 | `L3` TCP | which of the resolved addresses accept a connection | refused, unreachable and timed out told apart, per address |

@@ -135,7 +135,7 @@ func groupKeyOf(finding report.Finding) (groupKey, bool) {
 	}
 	return groupKey{
 		runtime: store.Runtime,
-		answer:  report.StoreAnswer(store.TrustsPresentedChain),
+		answer:  report.StoreAnswer(*store),
 		rest:    rest,
 		source:  finding.Source,
 		fix:     store.Fix,

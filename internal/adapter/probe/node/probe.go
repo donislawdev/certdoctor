@@ -64,6 +64,15 @@ func storeFor(ctx context.Context, ports probe.Ports, binary string, env Environ
 		store.NotAssessed = fmt.Sprintf("%v, which Node refuses to start with, so no list decides anything", err)
 		return store
 	}
+	// A NODE THAT ACCEPTS ANY CERTIFICATE ASKS NO LIST - ADR169. It is the
+	// default for every connection whose code does not ask for the check, so a
+	// list's answer here would be about a check most code skips.
+	if env.RejectUnauthorized == "0" {
+		store.NotAssessed = "NODE_TLS_REJECT_UNAUTHORIZED is 0, so node accepts whatever certificate a server " +
+			"sends unless the code making the connection asks for the check itself"
+		store.VerificationOff = &report.VerificationOff{Setting: "NODE_TLS_REJECT_UNAUTHORIZED"}
+		return store
+	}
 	said := mentions(args)
 	flags := flagsIn(said)
 	a, why := ask(ctx, ports.Run, binary, said)

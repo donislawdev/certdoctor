@@ -59,9 +59,9 @@ func TestVariablesHandsOutACopy(t *testing.T) {
 	}
 }
 
-func TestTheApprovedListIsExactlyTwentyFiveDistinctNames(t *testing.T) {
-	if len(variables) != 25 {
-		t.Fatalf("the approved list holds twenty-five variables, this one holds %d", len(variables))
+func TestTheApprovedListIsExactlyTwentySevenDistinctNames(t *testing.T) {
+	if len(variables) != 27 {
+		t.Fatalf("the approved list holds twenty-seven variables, this one holds %d", len(variables))
 	}
 	seen := map[string]bool{}
 	for _, name := range variables {
@@ -298,7 +298,7 @@ func TestWithNoWayToLookTheAnswerIsUnknownAndNotPass(t *testing.T) {
 // reads like a measurement.
 func TestTheDetailCountsRatherThanClaims(t *testing.T) {
 	detail := Read(fixed(nil)).Detail
-	if !strings.Contains(detail, "25") {
+	if !strings.Contains(detail, "27") {
 		t.Errorf("the detail line %q does not say how many variables were read", detail)
 	}
 }

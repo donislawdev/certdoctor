@@ -18,6 +18,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/output"
 	"github.com/donislawdev/certdoctor/internal/adapter/pac"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/adapter/render"
 	"github.com/donislawdev/certdoctor/internal/adapter/tcp"
 	"github.com/donislawdev/certdoctor/internal/app/run"
@@ -162,9 +163,10 @@ type environment struct {
 	challengeProxy func(targets *allowed.Targets, perEndpoint time.Duration) proxy.ChallengeAsk
 	// trustProbes are the L5 probes, built with a file port of their own because
 	// the files they read are a different size class from a resolver config.
-	// addressed says the target names its host by an IP address, which pip's row
-	// needs - OBS202.
-	trustProbes func(addressed bool) map[string]trust.Probe
+	// target is what the entry point worked out about the address once: whether
+	// it is an IP address - OBS202 - and the URL pip's trusted-host is matched
+	// against - ADR169.
+	trustProbes func(target probe.Target) map[string]trust.Probe
 	// sources reads what this machine records about WHERE it looks names up.
 	//
 	// A nil one, and an error, both mean the same thing to the layer: nothing was
@@ -1221,7 +1223,7 @@ func trustInput(o *options, env environment, parsed *url.URL, save trust.SaveAut
 	}
 	return trust.Input{
 		Plaintext:     plaintext(parsed),
-		Probes:        env.trustProbes(addressed(parsed)),
+		Probes:        env.trustProbes(probe.TargetOf(parsed, addressed(parsed))),
 		SaveAuthority: save,
 		// What a remediation command needs to know about where it will be run.
 		// Both values come from this environment rather than being read inside

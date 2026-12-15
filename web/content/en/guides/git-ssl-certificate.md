@@ -37,4 +37,4 @@ Reinstalling or updating Git rewrites its bundle and drops what you appended, an
 
 ## What not to do
 
-`git config http.sslVerify false` turns off certificate checks for every repository it applies to.
+`git config http.sslVerify false` turns off certificate checks for every repository it applies to. When it is set, or `GIT_SSL_NO_VERIFY` is, git's row in the trust matrix says so and names the setting and where it is set.

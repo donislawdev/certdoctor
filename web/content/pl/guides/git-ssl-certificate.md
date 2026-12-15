@@ -38,4 +38,4 @@ Ponowna instalacja albo aktualizacja Gita przepisuje jego pakiet i gubi to, co d
 
 ## Czego nie robić
 
-`git config http.sslVerify false` wyłącza sprawdzanie certyfikatów dla każdego repozytorium, którego dotyczy.
+`git config http.sslVerify false` wyłącza sprawdzanie certyfikatów dla każdego repozytorium, którego dotyczy. Gdy jest ustawione albo ustawiono `GIT_SSL_NO_VERIFY`, wiersz gita w macierzy zaufania to mówi i nazywa ustawienie oraz miejsce, w którym je ustawiono.

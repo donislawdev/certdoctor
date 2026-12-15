@@ -44,6 +44,12 @@ func (m machine) pipStore(in interpreter, a answer, chain [][]byte, now time.Tim
 			"the step %s", p.Failed)
 		return store
 	}
+	// A pip THAT SKIPS THE CHECK FOR THIS SERVER ASKS NO LIST, whichever it
+	// would read - ADR169. A list's answer here would be about a check pip skips.
+	if why, off := trustedHostOff(p, m.target.URL); why != "" {
+		store.NotAssessed, store.VerificationOff = why, off
+		return store
+	}
 	variant, why := variantOf(p)
 	if why != "" {
 		store.NotAssessed = why
@@ -59,7 +65,7 @@ func (m machine) pipStore(in interpreter, a answer, chain [][]byte, now time.Tim
 			return store
 		}
 	}
-	if why := addressRefused(m.addressed, variant, p.Urllib3); why != "" {
+	if why := addressRefused(m.target.Addressed, variant, p.Urllib3); why != "" {
 		store.NotAssessed = why
 		return store
 	}
@@ -74,6 +80,44 @@ func (m machine) pipStore(in interpreter, a answer, chain [][]byte, now time.Tim
 		return store
 	}
 	return m.onTruststore(store, a, p, verify, chain, now)
+}
+
+// trustedHostOff is the sentence of a pip whose trusted-host covers the URL it
+// would ask for, with what switched the check off, or empty - ADR169, decided
+// by the owner 2026-12-15. The rule is pip's: the script hands back the
+// prefixes pip's own add_trusted_host mounts its unverified adapter under, and
+// requests uses that adapter for a URL that starts with one of them.
+//
+// AN ENTRY pip REFUSES STOPS IT BEFORE IT CONNECTS ANYWHERE, so the row says
+// that and names no setting. The entry is not quoted: it is one pip could not
+// read as a host, and a password typed into it would be quoted with it.
+func trustedHostOff(p pipAnswer, target string) (string, *report.VerificationOff) {
+	if len(p.TrustedHosts) == 0 {
+		return "", nil
+	}
+	setting, file, where := "trusted-host", "", "trusted-host in pip's configuration"
+	switch from := p.TrustedHostFrom; {
+	case from != nil && from.Env:
+		setting, where = "PIP_TRUSTED_HOST", "PIP_TRUSTED_HOST"
+	case from != nil && from.File != nil && *from.File != "":
+		file, where = *from.File, "trusted-host in "+*from.File
+	}
+	for _, host := range p.TrustedHosts {
+		if host.Prefixes == nil {
+			return fmt.Sprintf("one of the entries of %s names no host, or a port that is not a number pip reads, "+
+				"and pip stops on it before it connects anywhere", where), nil
+		}
+	}
+	for _, host := range p.TrustedHosts {
+		for _, prefix := range host.Prefixes {
+			if prefix != "" && strings.HasPrefix(target, prefix) {
+				return fmt.Sprintf("%s names %q, so pip accepts whatever certificate this server sends and no "+
+						"store decides anything", where, host.Entry),
+					&report.VerificationOff{Setting: setting, File: file}
+			}
+		}
+	}
+	return "", nil
 }
 
 // truststoreRelease is the pip that reads this machine's store unless told not

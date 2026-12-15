@@ -383,7 +383,7 @@ func (r *configReader) set(name string, e entry, where, level string) {
 	}
 	switch name {
 	case keyVerify:
-		s.Verify, s.VerifyLevel = value, level
+		s.Verify, s.VerifyLevel, s.VerifyWhere = value, level, where
 	case keyUseCAInfo:
 		s.UseCAInfo, s.UseCAInfoLevel = value, level
 	case keyCheckRevoke:

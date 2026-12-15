@@ -145,13 +145,13 @@ func TestOpenSSLStoreIsTheLastOfTheTwoSwitchesTurnedOn(t *testing.T) {
 // reads - a variable set to nothing still replaces its default.
 func TestEnvironmentFromReadsTheVariables(t *testing.T) {
 	set := map[string]string{"NODE_OPTIONS": "--use-system-ca", "NODE_USE_SYSTEM_CA": "1",
-		"NODE_EXTRA_CA_CERTS": "/extra.pem", "SSL_CERT_FILE": ""}
+		"NODE_EXTRA_CA_CERTS": "/extra.pem", "SSL_CERT_FILE": "", "NODE_TLS_REJECT_UNAUTHORIZED": "0"}
 	env := EnvironmentFrom(func(name string) (string, bool) {
 		value, ok := set[name]
 		return value, ok
 	}, "linux")
 	want := Environment{Options: "--use-system-ca", UseSystemCA: "1", ExtraCACerts: "/extra.pem", CertFileSet: true,
-		Platform: "linux"}
+		RejectUnauthorized: "0", Platform: "linux"}
 	if env != want {
 		t.Errorf("read %+v, want %+v", env, want)
 	}

@@ -59,6 +59,19 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 
 A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row.
 
+## When a program checks nothing
+
+A program can be set up to accept whatever certificate a server sends. Its connection then works through a forged server too, so it is not a store that agrees. Its row says `checks no certificate`, names the setting and where it is set, and carries no command, because no store decides anything for it. Cert Doctor reads these settings:
+
+| Program | The setting |
+|---|---|
+| git | `GIT_SSL_NO_VERIFY` set to any value, or `http.sslVerify` set to false in git's configuration |
+| node | `NODE_TLS_REJECT_UNAUTHORIZED=0`. Code that asks for the check itself still gets it |
+| pip | `trusted-host` in a pip configuration file, or `PIP_TRUSTED_HOST`, when it names the server you diagnose |
+| curl | `insecure` in curl's configuration file, such as `.curlrc`, when nothing else in that file could change it |
+
+The layer's sentence counts these programs apart from the stores. When nothing else is wrong, the sentence at the top of the report names the first of them after "but".
+
 ## How the Windows store is asked
 
 The Windows store is asked with every network retrieval switched off. Windows would otherwise fetch a missing certificate from an address written into the certificate by the server you are diagnosing, and Cert Doctor connects only where you point it. A public root that Windows simply has not downloaded yet is told apart from an authority nobody installed by reading this machine's own copy of Microsoft's root program list.

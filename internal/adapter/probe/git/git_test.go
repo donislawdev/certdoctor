@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"math/big"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -746,26 +747,38 @@ func TestVerificationSwitchedOffAsksNoStore(t *testing.T) {
 	install := Install{Instance: "/usr/bin/git", Root: "/usr/bin"}
 	with := func(value, level string) Settings {
 		s := settingsFor("/bundle.crt")
-		s.Verify, s.VerifyLevel = value, level
+		s.Verify, s.VerifyLevel, s.VerifyWhere = value, level, "/etc/gitconfig"
+		if level == commandLevel {
+			s.VerifyWhere = "GIT_CONFIG_KEY_2"
+		}
 		return s
 	}
+	inFile := &report.VerificationOff{Setting: "http.sslVerify", File: "/etc/gitconfig"}
 	off := map[string]struct {
 		settings Settings
 		env      Environment
 		want     string
+		names    *report.VerificationOff
 	}{
-		"GIT_SSL_NO_VERIFY":                    {settingsFor("/bundle.crt"), Environment{NoVerify: true}, "GIT_SSL_NO_VERIFY"},
-		"GIT_SSL_NO_VERIFY on schannel":        {Settings{Backend: "schannel"}, Environment{NoVerify: true}, "does not verify"},
-		"sslVerify false":                      {with("false", "global"), Environment{}, "does not verify"},
-		"sslVerify empty":                      {with("", "system"), Environment{}, "does not verify"},
-		"sslVerify zero":                       {with("0", "system"), Environment{}, "does not verify"},
-		"sslVerify Off":                        {with("Off", "system"), Environment{}, "does not verify"},
-		"sslVerify with a suffix git stops on": {with("1k", "system"), Environment{}, "does not read as true or false"},
+		"GIT_SSL_NO_VERIFY": {settingsFor("/bundle.crt"), Environment{NoVerify: true}, "GIT_SSL_NO_VERIFY is set",
+			&report.VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}},
+		"GIT_SSL_NO_VERIFY on schannel": {Settings{Backend: "schannel"}, Environment{NoVerify: true}, "accepts whatever",
+			&report.VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}},
+		"sslVerify false":  {with("false", "global"), Environment{}, "false in /etc/gitconfig, git's global", inFile},
+		"sslVerify empty":  {with("", "system"), Environment{}, "accepts whatever", inFile},
+		"sslVerify zero":   {with("0", "system"), Environment{}, "accepts whatever", inFile},
+		"sslVerify Off":    {with("Off", "system"), Environment{}, "accepts whatever", inFile},
+		"a command's pair": {with("false", commandLevel), Environment{}, "GIT_CONFIG_KEY_2 sets http.sslVerify", &report.VerificationOff{Setting: "http.sslVerify"}},
+		// A VALUE GIT STOPS ON IS UNREAD, NOT OFF - it names no setting.
+		"sslVerify with a suffix git stops on": {with("1k", "system"), Environment{}, "does not read as true or false", nil},
 	}
 	for name, c := range off {
 		store := storeFor(t.Context(), probe.Ports{Source: source}, noFiles, install, c.settings, c.env, [][]byte{leafDER}, atNoon())
 		if store.TrustsPresentedChain != nil || !strings.Contains(store.NotAssessed, c.want) {
 			t.Errorf("%s: got %+v, want undetermined saying %q", name, store, c.want)
+		}
+		if !reflect.DeepEqual(store.VerificationOff, c.names) {
+			t.Errorf("%s: names %+v, want %+v", name, store.VerificationOff, c.names)
 		}
 	}
 	// THE TWIN: verification on, in any spelling git reads as true, leaves the
@@ -788,8 +801,8 @@ func TestAKeyStandingAloneIsTrue(t *testing.T) {
 	if settings.Verify != "true" || settings.VerifyLevel != "global" {
 		t.Errorf("sslVerify %q at %q, want the bare global key read as true", settings.Verify, settings.VerifyLevel)
 	}
-	if why := verificationOff(settings, Environment{}); why != "" {
-		t.Errorf("verification reported off: %q", why)
+	if why, off := verificationOff(settings, Environment{}); why != "" || off != nil {
+		t.Errorf("verification reported off: %q %+v", why, off)
 	}
 }
 

@@ -60,6 +60,19 @@ Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`
 
 Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu.
 
+## Gdy program niczego nie sprawdza
+
+Program można ustawić tak, żeby przyjmował każdy certyfikat, jaki wyśle serwer. Jego połączenie działa wtedy także przez podrobiony serwer, więc nie jest to magazyn, który się zgadza. Wiersz takiego programu mówi `checks no certificate`, nazywa ustawienie i miejsce, w którym je ustawiono, i nie niesie polecenia, bo żaden magazyn niczego za niego nie rozstrzyga. Cert Doctor czyta te ustawienia:
+
+| Program | Ustawienie |
+|---|---|
+| git | `GIT_SSL_NO_VERIFY` z dowolną wartością albo `http.sslVerify` ustawione na false w konfiguracji gita |
+| node | `NODE_TLS_REJECT_UNAUTHORIZED=0`. Kod, który sam prosi o sprawdzenie, nadal je dostaje |
+| pip | `trusted-host` w pliku konfiguracji pipa albo `PIP_TRUSTED_HOST`, gdy nazywa serwer, który diagnozujesz |
+| curl | `insecure` w pliku konfiguracji curla, na przykład `.curlrc`, gdy nic innego w tym pliku nie może tego zmienić |
+
+Zdanie warstwy liczy te programy osobno od magazynów. Gdy nic innego nie jest źle, zdanie na górze raportu nazywa pierwszy z nich po „but”.
+
 ## Jak pytany jest magazyn Windows
 
 Magazyn Windows jest pytany z wyłączonym każdym pobieraniem z sieci. Windows pobrałby inaczej brakujący certyfikat spod adresu wpisanego w certyfikat przez serwer, który właśnie diagnozujesz, a Cert Doctor łączy się tylko tam, gdzie go skierujesz. Publiczny certyfikat główny, którego Windows po prostu jeszcze nie pobrał, jest odróżniany od urzędu, którego nikt nie zainstalował, na podstawie kopii listy programu certyfikatów głównych Microsoftu, którą ma ta maszyna.

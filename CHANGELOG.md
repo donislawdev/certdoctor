@@ -30,8 +30,23 @@ This file records only what a person would notice by running the program. Intern
   shows every fix command the stores give, each once, in two lists: to run as yourself and to run
   as administrator. Each list has one Copy for all of its lines, and the stores' notes on those
   commands under it, such as which line is for the Command Prompt.
+- The trust matrix names a program that is set up to accept whatever certificate a server sends,
+  because such a program connects through a forged server too: git with `GIT_SSL_NO_VERIFY` set or
+  `http.sslVerify` set to false, node with `NODE_TLS_REJECT_UNAUTHORIZED=0`, pip with a
+  `trusted-host` entry or `PIP_TRUSTED_HOST` that covers the target, and curl with `insecure` in
+  its configuration file. Its row says "checks no certificate", names the setting and the file it
+  is in, and has no fix command. The trust layer warns and counts these programs apart from the
+  stores. When nothing failed, the top line names the first of them after "Everything assessed
+  passed, but". A warning does not change the exit code.
+- The environment layer also reports `GIT_SSL_NO_VERIFY` and `PIP_TRUSTED_HOST`, so it lists 27
+  variables.
 
 ### Changed
+
+- A node or pip that checks no certificate is no longer judged by its own list, so a refusal there
+  no longer fails the trust layer - that program would connect anyway. A git that checks none is
+  no longer counted as a store that could not be assessed, so when it is the only program found,
+  the run ends with exit code 0 rather than 5.
 
 - The top line counts the layers that had nothing to check apart from those that could not be
   assessed, for example "1 of 6 diagnostic layers could not be assessed, and 3 had nothing to
@@ -132,10 +147,13 @@ This file records only what a person would notice by running the program. Intern
   the proxy layer warns and says which one wins: programs on WinHTTP, Edge and Chrome use the found
   one, and the named one only when discovery finds nothing or its script cannot be fetched. When
   DisableWpad is set on the machine, the script's row says programs on WinHTTP do not use it.
-- The JSON report's schema version is 2.7. A PAC script found by automatic discovery has
+- The JSON report's schema version is 2.8. A PAC script found by automatic discovery has
   `wpad_dhcp` or `wpad_dns` among the places in `named_by`. A TLS row that did not complete now
   carries the version, cipher suite and certificates when `client_certificate_requested` is true,
-  because the server refused only after it had sent them.
+  because the server refused only after it had sent them. A trust store row has
+  `verification_off`, which is null, or the `setting` that switches the program's certificate check
+  off and the `file` it is set in - empty when an environment variable or git's command line sets
+  it.
 - A proxy auto-configuration (PAC) script at an https:// address is now checked against the roots
   this machine trusts, read by Cert Doctor itself, rather than by the system's own check. On
   Windows that check could download a missing certificate from an address written into the

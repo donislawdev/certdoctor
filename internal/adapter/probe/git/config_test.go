@@ -177,8 +177,8 @@ func TestWithNoHomeOnlyXDGConfigHomeNamesAUserFile(t *testing.T) {
 		t.Errorf("no HOME and no XDG_CONFIG_HOME read %+v", settings)
 	}
 	settings = readSettings(files, "", Environment{Platform: "linux", XDGConfigHome: "/xdg"})
-	if settings.Verify != "false" || settings.CAInfoLevel != "" {
-		t.Errorf("no HOME with XDG_CONFIG_HOME read %+v, want the XDG file alone", settings)
+	if settings.Verify != "false" || settings.CAInfoLevel != "" || settings.VerifyWhere != filepath.FromSlash("/xdg/git/config") {
+		t.Errorf("no HOME with XDG_CONFIG_HOME read %+v, want the XDG file alone, named as the place", settings)
 	}
 }
 

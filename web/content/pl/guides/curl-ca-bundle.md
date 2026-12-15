@@ -33,4 +33,4 @@ Jego naprawą jest polecenie tego magazynu. curl czytający pakiet dostaje dopis
 
 ## Czego nie robić
 
-`curl -k` i `--insecure` pomijają weryfikację dla tego żądania. Nadają się do celowego oglądania zepsutego serwera, a jako naprawa są błędem.
+`curl -k` i `--insecure` pomijają weryfikację dla tego żądania. Nadają się do celowego oglądania zepsutego serwera, a jako naprawa są błędem. `insecure` w pliku konfiguracji curla robi to samo dla każdego żądania, a wiersz curla w macierzy zaufania je nazywa.

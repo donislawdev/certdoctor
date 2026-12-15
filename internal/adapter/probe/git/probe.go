@@ -77,9 +77,10 @@ func storeFor(ctx context.Context, ports probe.Ports, files file.List, install I
 		return store
 	}
 	// A GIT THAT DOES NOT VERIFY ASKS NO STORE, whichever backend it names -
-	// ADR110 part 1. Any store's answer here would be about a check git skips.
-	if why := verificationOff(settings, env); why != "" {
-		store.NotAssessed = why
+	// ADR110 part 1. Any store's answer here would be about a check git skips,
+	// and the row names what switched it off - ADR169.
+	if why, off := verificationOff(settings, env); why != "" {
+		store.NotAssessed, store.VerificationOff = why, off
 		return store
 	}
 
@@ -175,24 +176,32 @@ func conditional(settings Settings, env Environment) string {
 // verificationOff names what switched git's certificate check off, or returns
 // the empty string when nothing did. The sources are on EnvironmentFrom and on
 // boolean.
-func verificationOff(settings Settings, env Environment) string {
+//
+// A VALUE GIT STOPS ON IS NOT A CHECK SWITCHED OFF. It says why the row has no
+// verdict and names no setting, so the row stays one nobody could read - the
+// pages for people warn only about what is known to be off.
+func verificationOff(settings Settings, env Environment) (string, *report.VerificationOff) {
 	if env.NoVerify {
-		return "GIT_SSL_NO_VERIFY is set, so git does not verify the server's certificate at all and no store decides " +
-			"what it makes of the chain"
+		return "GIT_SSL_NO_VERIFY is set, so git accepts whatever certificate a server sends and no store decides " +
+			"anything", &report.VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}
 	}
 	if settings.VerifyLevel == "" {
-		return ""
+		return "", nil
 	}
 	on, read := boolean(settings.Verify)
 	switch {
 	case !read:
 		return fmt.Sprintf("http.sslVerify is %q at the %s level, which this program does not read as true or false",
-			settings.Verify, settings.VerifyLevel)
+			settings.Verify, settings.VerifyLevel), nil
+	case !on && settings.VerifyLevel == commandLevel:
+		return fmt.Sprintf("%s sets http.sslVerify to false, so git accepts whatever certificate a server sends and "+
+			"no store decides anything", settings.VerifyWhere), &report.VerificationOff{Setting: "http.sslVerify"}
 	case !on:
-		return fmt.Sprintf("http.sslVerify is false at the %s level, so git does not verify the server's certificate "+
-			"at all and no store decides what it makes of the chain", settings.VerifyLevel)
+		return fmt.Sprintf("http.sslVerify is false in %s, git's %s configuration, so git accepts whatever "+
+				"certificate a server sends and no store decides anything", settings.VerifyWhere, settings.VerifyLevel),
+			&report.VerificationOff{Setting: "http.sslVerify", File: settings.VerifyWhere}
 	}
-	return ""
+	return "", nil
 }
 
 // judgedByAFile writes the row of a git whose libcurl reads a CA file.

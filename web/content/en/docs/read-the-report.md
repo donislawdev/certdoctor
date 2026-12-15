@@ -30,7 +30,7 @@ One sentence naming the cause, in the words of the layer that decided it. That l
 Below the verdict, every layer has one line with its status and a summary, followed by the evidence:
 
 ```
-  + PASS     L0  Context          read 25 environment variables that decide trust and proxying
+  + PASS     L0  Context          read 27 environment variables that decide trust and proxying
   + PASS     L3  TCP              1 of 1 address(es) accepted a connection
   x FAIL     L5  Trust matrix     15 of 17 store(s) do not trust the presented chain, and 2 could
                                   not be assessed

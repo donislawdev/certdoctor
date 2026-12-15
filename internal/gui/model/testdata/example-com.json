@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.7",
+  "schema_version": "2.8",
   "tool": {
     "name": "certdoctor",
     "version": "0.1.0"
@@ -1004,6 +1004,7 @@
             "trust_anchor_count": 0,
             "trusts_presented_chain": null,
             "not_assessed": "the issuer this chain needs is on this machine's copy of Microsoft's root program list and is not installed yet - Windows fetches such a root when it first needs one and this program does not, so whether this store would trust the chain is undetermined",
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1034,6 +1035,7 @@
             "trust_anchor_count": 0,
             "trusts_presented_chain": null,
             "not_assessed": "the issuer this chain needs is on this machine's copy of Microsoft's root program list and is not installed yet - Windows fetches such a root when it first needs one and this program does not, so whether this store would trust the chain is undetermined",
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1064,6 +1066,7 @@
             "trust_anchor_count": 120,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1096,6 +1099,7 @@
             "trust_anchor_count": 120,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1128,6 +1132,7 @@
             "trust_anchor_count": 112,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1158,6 +1163,7 @@
             "trust_anchor_count": 112,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1188,6 +1194,7 @@
             "trust_anchor_count": 106,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1218,6 +1225,7 @@
             "trust_anchor_count": 108,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1248,6 +1256,7 @@
             "trust_anchor_count": 110,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1278,6 +1287,7 @@
             "trust_anchor_count": 113,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": null,
             "fix": null
@@ -1308,6 +1318,7 @@
             "trust_anchor_count": 111,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1340,6 +1351,7 @@
             "trust_anchor_count": 106,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "JAVA_HOME",
               "PATH"
@@ -1376,6 +1388,7 @@
             "trust_anchor_count": 0,
             "trusts_presented_chain": null,
             "not_assessed": "it judges by system-store CurrentUser, which could not be assessed",
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1411,6 +1424,7 @@
             "trust_anchor_count": 0,
             "trusts_presented_chain": null,
             "not_assessed": "it judges by system-store CurrentUser, which could not be assessed",
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1443,6 +1457,7 @@
             "trust_anchor_count": 195,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "NODE_USE_SYSTEM_CA"
@@ -1476,6 +1491,7 @@
             "trust_anchor_count": 130,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "pip",
@@ -1519,6 +1535,7 @@
             "trust_anchor_count": 118,
             "trusts_presented_chain": true,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "pip",

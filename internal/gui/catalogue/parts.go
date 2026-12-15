@@ -221,12 +221,15 @@ func badges() fyne.CanvasObject {
 	for _, s := range []model.Status{model.Pass, model.Warn, model.Fail, model.Unknown} {
 		row1 = append(row1, parts.Badge(s, look.Surface))
 	}
-	for _, t := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed} {
+	for _, t := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed, model.TrustUnchecked} {
 		tone, word := parts.TrustTone(t)
 		row2 = append(row2, parts.Pill(tone, words.T(word), look.Surface))
 	}
-	row2 = append(row2, parts.Chip(nil, words.T(words.NeedsAdmin), look.Surface))
-	return parts.Card(words.T(words.CatBadges), nil, parts.Row(look.GapField, row1...), parts.Row(look.GapField, row2...))
+	// The chip has a row of its own: beside the four answers the page grew wider
+	// than the smallest window.
+	admin := parts.Chip(nil, words.T(words.NeedsAdmin), look.Surface)
+	return parts.Card(words.T(words.CatBadges), nil, parts.Row(look.GapField, row1...), parts.Row(look.GapField, row2...),
+		parts.Row(look.GapField, admin))
 }
 
 // header is the bar across the top as every screen has it, and with a

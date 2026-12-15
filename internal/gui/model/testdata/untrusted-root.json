@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.7",
+  "schema_version": "2.8",
   "tool": {
     "name": "certdoctor",
     "version": "0.1.0"
@@ -888,6 +888,7 @@
             "trust_anchor_count": 90,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -926,6 +927,7 @@
             "trust_anchor_count": 90,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -964,6 +966,7 @@
             "trust_anchor_count": 120,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1004,6 +1007,7 @@
             "trust_anchor_count": 120,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1044,6 +1048,7 @@
             "trust_anchor_count": 112,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1083,6 +1088,7 @@
             "trust_anchor_count": 112,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1122,6 +1128,7 @@
             "trust_anchor_count": 106,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1161,6 +1168,7 @@
             "trust_anchor_count": 108,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1200,6 +1208,7 @@
             "trust_anchor_count": 110,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1239,6 +1248,7 @@
             "trust_anchor_count": 113,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [],
             "trust_failure": "unknown_authority",
             "fix": {
@@ -1278,6 +1288,7 @@
             "trust_anchor_count": 111,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1319,6 +1330,7 @@
             "trust_anchor_count": 106,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "JAVA_HOME",
               "PATH"
@@ -1364,6 +1376,7 @@
             "trust_anchor_count": 90,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1399,6 +1412,7 @@
             "trust_anchor_count": 90,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH"
             ],
@@ -1431,6 +1445,7 @@
             "trust_anchor_count": 0,
             "trusts_presented_chain": null,
             "not_assessed": "this store holds 1 certificate(s) the Go library could not read (the first: x509: RSA modulus is not a positive number), which the program judged here may read and end the chain at, so whether it accepts this chain cannot be told",
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "NODE_USE_SYSTEM_CA"
@@ -1464,6 +1479,7 @@
             "trust_anchor_count": 130,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "pip",
@@ -1510,6 +1526,7 @@
             "trust_anchor_count": 90,
             "trusts_presented_chain": false,
             "not_assessed": null,
+            "verification_off": null,
             "selected_by": [
               "PATH",
               "pip",

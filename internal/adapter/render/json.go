@@ -292,7 +292,20 @@ import (
 // perform". It now passes when Windows found no script, and when it found one
 // there is a script row more, with one of these values among its namers. A
 // consumer that refused a namer it does not know refuses these.
-const SchemaVersion = "2.7"
+//
+// 2.8 ADDS verification_off TO A trust_store ROW - ADR169, decided by the
+// owner. A MINOR by rule 2: nothing removed, nothing renamed. It is null unless
+// the row's program checks no certificate at all - GIT_SSL_NO_VERIFY, http.
+// sslVerify false, NODE_TLS_REJECT_UNAUTHORIZED=0, a pip trusted-host naming the
+// target, insecure in curl's configuration file - and then names the setting
+// and its file.
+//
+// WHAT CHANGES FOR A CONSUMER THAT ALREADY SHIPPED. Such a row was already a
+// row without a verdict, and still is: trusts_presented_chain is null and
+// not_assessed says why. Only node and pip used to say nothing about it. L5
+// counts these rows apart and warns where it used to be unknown, so a run whose
+// only remark is one of them ends with code 0 rather than 5.
+const SchemaVersion = "2.8"
 
 // JSON renders the machine readable report.
 //
@@ -1168,6 +1181,11 @@ type jsonTrustStore struct {
 	// read" sends them to a file permission.
 	TrustsPresentedChain *bool   `json:"trusts_presented_chain"`
 	NotAssessed          *string `json:"not_assessed"`
+	// VerificationOff is null unless this row's program checks no certificate
+	// at all, and then names the setting that switched the check off and the
+	// file it is set in - ADR169, schema 2.8. Such a row keeps a null verdict
+	// and a reason, so a consumer of 2.7 still reads it as a row without one.
+	VerificationOff *jsonVerificationOff `json:"verification_off"`
 
 	// SelectedBy is never null. An empty array says nothing on this machine
 	// selects this instance by default, which is true of five of the six Java
@@ -1183,6 +1201,17 @@ type jsonTrustStore struct {
 	// bother" - it means there is nothing honest to say, which on a green matrix
 	// is every row.
 	Fix *jsonFix `json:"fix"`
+}
+
+// jsonVerificationOff is what switched a program's certificate check off.
+type jsonVerificationOff struct {
+	// Setting is the environment variable or the configuration key, as the
+	// program's own documentation spells it.
+	Setting string `json:"setting"`
+	// File is empty when an environment variable sets it, or when the program
+	// could not say which of its files did. It is read off this machine and
+	// goes through redaction like store_path.
+	File string `json:"file"`
 }
 
 // jsonStoreRef points at another trust_store row by the two members that
@@ -1231,6 +1260,9 @@ func trustStoreOf(finding report.Finding) *jsonTrustStore {
 	if store.NotAssessed != "" {
 		reason := store.NotAssessed
 		body.NotAssessed = &reason
+	}
+	if off := store.VerificationOff; off != nil {
+		body.VerificationOff = &jsonVerificationOff{Setting: off.Setting, File: off.File}
 	}
 	// An empty list is an answer and a null is not, so a store nothing selects
 	// still gets an array - the same distinction dns_names carries in the body

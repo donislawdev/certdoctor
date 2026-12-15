@@ -214,6 +214,13 @@ var schema = object(map[string]node{
 				// places, and not_assessed is null exactly when this is not.
 				"trusts_presented_chain": nullable(boolean()),
 				"not_assessed":           nullable(text()),
+				// Null unless the row's program checks no certificate at all.
+				// Set, the verdict beside it is null and not_assessed says why.
+				"verification_off": nullable(object(map[string]node{
+					"setting": text(),
+					// Empty when a variable sets it, or no file could be named.
+					"file": text(),
+				})),
 				// Never null. An empty array says nothing selects this instance
 				// by default, which is an answer rather than an absence.
 				"selected_by": array(text()),

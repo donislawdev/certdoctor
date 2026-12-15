@@ -46,4 +46,4 @@ Każdy wiersz node jest oceniany według listy, której ufa ta binarka `node`, a
 
 ## Czego nie robić
 
-`npm config set strict-ssl false` i `NODE_TLS_REJECT_UNAUTHORIZED=0` wyłączają weryfikację dla wszystkiego, z czym łączy się ten proces. Cert Doctor czyta `NODE_TLS_REJECT_UNAUTHORIZED` w `L0`, więc raport pokazuje, gdy ktoś już to zrobił.
+`npm config set strict-ssl false` i `NODE_TLS_REJECT_UNAUTHORIZED=0` wyłączają weryfikację dla wszystkiego, z czym łączy się ten proces. Cert Doctor czyta `NODE_TLS_REJECT_UNAUTHORIZED` w `L0`, a wiersz node w macierzy zaufania mówi, że nie sprawdza żadnego certyfikatu, więc raport pokazuje, gdy ktoś już to zrobił.

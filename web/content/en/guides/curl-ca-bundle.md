@@ -33,4 +33,4 @@ Its fix is that store's command. A curl reading a bundle gets an append to that 
 
 ## What not to do
 
-`curl -k` and `--insecure` skip verification for that request. They are fine for looking at a broken server on purpose, and wrong as a fix.
+`curl -k` and `--insecure` skip verification for that request. They are fine for looking at a broken server on purpose, and wrong as a fix. `insecure` in curl's configuration file does the same for every request, and curl's row in the trust matrix names it.
