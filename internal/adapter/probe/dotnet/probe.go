@@ -20,7 +20,12 @@
 // it - a leaf naming no revocation list and one naming a list nobody serves
 // included, both of which curl on Schannel refused. With the root in the
 // machine's Root store and its bytes in this account's Disallowed store, both
-// refused, which only the user engine reads.
+// refused a leaf the root signed itself and a chain whose intermediate they
+// fetched from the leaf's address - which only the user engine can do, since
+// the machine engine reads none of this account's stores. A chain whose
+// intermediate the server sent was still accepted there, by curl on Schannel
+// too, while the row for this account refuses it - OBS264, unexplained, and a
+// setup in which these rows answer wrongly.
 //
 // NOTHING IS STARTED AND NOTHING IS READ BUT PATH. What a .NET program trusts is
 // decided by the store the platform row already judged, so the row needs only to

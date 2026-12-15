@@ -327,10 +327,12 @@ var descriptors = []Descriptor{
 			"HttpClientHandler.cs keeps while CheckCertificateRevocationList is false. Measured the same day with probe " +
 			"S41 on Windows Server 2025, pwsh 7.7.1 on .NET 11.0.1: five chains under a private root kept nowhere were " +
 			"refused and all five accepted once the machine's Root store held it, a leaf naming no revocation list and " +
-			"one naming a list nobody serves included. With the root also in this account's Disallowed store, a leaf it " +
-			"signed was refused, which only the user engine reads. A missing intermediate was fetched from the address " +
-			"in the leaf. Not measured: a root in this account's Root store alone, which Windows adds only after a " +
-			"person confirms it, and .NET on Linux and macOS, which this probe does not answer for.",
+			"one naming a list nobody serves included. With the root also in this account's Disallowed store, a leaf the " +
+			"root signed itself and a chain whose intermediate was fetched from the leaf's address were refused, which only " +
+			"the user engine can do - though a chain whose intermediate the server sent was accepted, by curl on Schannel " +
+			"too. A missing intermediate was fetched from the address in the leaf. Not measured: a root in this account's " +
+			"Root store alone, which Windows adds only after a person confirms it, and .NET on Linux and macOS, which this " +
+			"probe does not answer for.",
 		FixSource: Documentation,
 		FixEvidence: "No command of its own: the row takes the answer of system-store CurrentUser, and that row's " +
 			"certutil -user -addstore is the change .NET reads - certutil, Windows Commands reference, read 2026-10-14 " +
