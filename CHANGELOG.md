@@ -40,6 +40,11 @@ This file records only what a person would notice by running the program. Intern
   passed, but". A warning does not change the exit code.
 - The environment layer also reports `GIT_SSL_NO_VERIFY` and `PIP_TRUSTED_HOST`, so it lists 27
   variables.
+- On Windows, the trust matrix has a row for every `dotnet`, PowerShell 7 (`pwsh`) and Windows
+  PowerShell (`powershell`) on PATH, which answers whether `Invoke-WebRequest` and other .NET
+  programs will trust the server. These programs trust what your account's Windows store trusts,
+  so each row gives the answer of that store's row and points at its command. Unlike curl on
+  Windows, they do not check whether a certificate was revoked.
 
 ### Changed
 

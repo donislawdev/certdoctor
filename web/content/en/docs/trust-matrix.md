@@ -1,13 +1,13 @@
 ---
 title: The trust matrix
 seoTitle: Trust matrix - which trust stores on this machine refuse
-description: "Cert Doctor asks every trust store on the machine - Windows store, Linux bundle, each JDK, git, curl, node, Python and pip - and prints the fix for each."
+description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, Python, pip, .NET, PowerShell - and prints the fix for each."
 lead: "The browser works, curl works, the application does not. That is several trust stores disagreeing, and the trust matrix shows which."
 ---
 
 ## Why there is more than one answer
 
-Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list. Python and pip each read the list they were set up with. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
+Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
 
 The trust matrix asks each of them the same question about the same chain: does this store trust what the server presented?
 
@@ -25,6 +25,7 @@ One row per store, not per runtime:
 | `node` | every `node` on PATH, by the list that binary trusts |
 | `python` | every Python on PATH, by the list its `ssl` module trusts |
 | `pip` | the `pip` of each Python, by its own rule |
+| `dotnet`, `pwsh`, `powershell` | on Windows, every `dotnet`, PowerShell 7 and Windows PowerShell on PATH, by this account's Windows store |
 
 The report lists the families it asked, so a missing row always means nobody looked, never that a store agreed. On the machine Cert Doctor was built on, one run in November 2026 read seventeen stores, eight of them Java runtimes.
 
@@ -57,7 +58,7 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 
 ## When a row points at another
 
-A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row.
+A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row.
 
 ## When a program checks nothing
 

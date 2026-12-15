@@ -46,7 +46,7 @@ steps:
     - title: Przechodzi całą drogę
       text: "Każdy serwer DNS zapytany wprost, proxy, którego naprawdę użyją twoje programy, połączenie TCP z każdym adresem i pełny łańcuch certyfikatów z każdego z nich."
     - title: Odpowiada każdy magazyn zaufania
-      text: "Magazyn Windows, pakiet CA Linuksa, każdy JDK i JRE, każdy git, curl, node, Python i pip, który znajdzie, każdy z poleceniem, które by go naprawiło."
+      text: "Magazyn Windows, pakiet CA Linuksa, każdy JDK i JRE, każdy git, curl, node, Python i pip, który znajdzie, .NET i PowerShell, każdy z poleceniem, które by go naprawiło."
 layers:
   eyebrow: Sześć warstw
   title: Co sprawdza

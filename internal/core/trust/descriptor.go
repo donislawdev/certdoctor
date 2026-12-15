@@ -315,6 +315,60 @@ var descriptors = []Descriptor{
 			"takes the answer and the command of the row for this account's store, which pip asks first - read in " +
 			"truststore 0.10.4, _windows.py, and not measured, because a root in that store needs the owner at the machine.",
 	},
+	{
+		ID:      "dotnet",
+		Runtime: "dotnet",
+		TrustSource: "on Windows, this account's view of the Windows store through the user chain engine, without " +
+			"checking revocation - every .NET program, and so the answer of system-store CurrentUser",
+		Source: Measured,
+		Evidence: "Read 2026-12-15 in dotnet/runtime main: SslStream.Protocol.cs builds the server's chain with new " +
+			"X509Chain(), which X509Chain.cs leaves on useMachineContext false, ChainPal.Windows.BuildChain.cs then asks " +
+			"the user chain engine, and SslAuthenticationOptions.cs makes NoCheck the default revocation mode, which " +
+			"HttpClientHandler.cs keeps while CheckCertificateRevocationList is false. Measured the same day with probe " +
+			"S41 on Windows Server 2025, pwsh 7.7.1 on .NET 11.0.1: five chains under a private root kept nowhere were " +
+			"refused and all five accepted once the machine's Root store held it, a leaf naming no revocation list and " +
+			"one naming a list nobody serves included. With the root also in this account's Disallowed store, a leaf it " +
+			"signed was refused, which only the user engine reads. A missing intermediate was fetched from the address " +
+			"in the leaf. Not measured: a root in this account's Root store alone, which Windows adds only after a " +
+			"person confirms it, and .NET on Linux and macOS, which this probe does not answer for.",
+		FixSource: Documentation,
+		FixEvidence: "No command of its own: the row takes the answer of system-store CurrentUser, and that row's " +
+			"certutil -user -addstore is the change .NET reads - certutil, Windows Commands reference, read 2026-10-14 " +
+			"at https://learn.microsoft.com/windows-server/administration/windows-commands/certutil.",
+	},
+	{
+		ID:      "pwsh",
+		Runtime: "pwsh",
+		AskedBy: "dotnet",
+		TrustSource: "PowerShell 7 is a .NET program, so on Windows this account's view of the Windows store through " +
+			"the user chain engine, without checking revocation - the answer of system-store CurrentUser",
+		Source: Measured,
+		Evidence: "Read 2026-12-15 in PowerShell/PowerShell master, WebCmdlet/WebRequestSession.cs: Invoke-WebRequest " +
+			"and Invoke-RestMethod build a SocketsHttpHandler and set nothing about revocation or trust, unless " +
+			"-SkipCertificateCheck is given for that one command. The measurement under .NET above is pwsh's own: probe " +
+			"S41 asked .NET through Invoke-WebRequest in pwsh 7.7.1.",
+		FixSource: Documentation,
+		FixEvidence: "No command of its own: the row takes the answer of system-store CurrentUser, and that row's " +
+			"certutil -user -addstore is the change PowerShell 7 reads - certutil, Windows Commands reference, read " +
+			"2026-10-14 at https://learn.microsoft.com/windows-server/administration/windows-commands/certutil.",
+	},
+	{
+		ID:      "powershell",
+		Runtime: "powershell",
+		AskedBy: "dotnet",
+		TrustSource: "Windows PowerShell 5.1 runs on .NET Framework, which judges with the user chain engine and checks " +
+			"no revocation unless told to - the answer of system-store CurrentUser",
+		Source: Measured,
+		Evidence: "Read 2026-12-15 in microsoft/referencesource, System/net/System/Net/_SecureChannel.cs: the server's " +
+			"chain is built with new X509Chain(), revocation Online only when CheckCertificateRevocationList is set, and " +
+			"Configuration/ServicePointManagerElement.cs defaults that to false. Measured the same day with probe S41, " +
+			"PowerShell 5.1.26100 on Windows Server 2025: SecurityProtocol SystemDefault, a server allowing only TLS 1.2 " +
+			"and later reached, and the same answers as pwsh on every chain and every store.",
+		FixSource: Documentation,
+		FixEvidence: "No command of its own: the row takes the answer of system-store CurrentUser, and that row's " +
+			"certutil -user -addstore is the change Windows PowerShell reads - certutil, Windows Commands reference, " +
+			"read 2026-10-14 at https://learn.microsoft.com/windows-server/administration/windows-commands/certutil.",
+	},
 }
 
 // All returns every declared descriptor, in declaration order.

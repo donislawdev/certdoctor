@@ -188,3 +188,19 @@ func TestThePlatformStoreIsWiredExactlyWhereItCanBeRead(t *testing.T) {
 		t.Errorf("on %s the platform store probe is wired=%v, want %v", runtime.GOOS, present, want)
 	}
 }
+
+// .NET AND BOTH POWERSHELLS ARE ASKED ON WINDOWS AND NOWHERE ELSE - ADR170,
+// decided by the owner. Present elsewhere, the note would name runtimes nobody
+// asked. The two PowerShells are named whenever the dotnet probe is wired,
+// because their rows come from it.
+func TestDotnetIsWiredOnWindowsOnlyAndBringsBothPowerShells(t *testing.T) {
+	probes := liveEnvironment().trustProbes(probe.Target{})
+	_, present := probes["dotnet"]
+	if want := runtime.GOOS == "windows"; present != want {
+		t.Errorf("on %s the dotnet probe is wired=%v, want %v", runtime.GOOS, present, want)
+	}
+	none := func(context.Context, [][]byte) ([]report.TrustStore, error) { return nil, nil }
+	if note := trustCoverageNote(map[string]trust.Probe{"dotnet": none}); !strings.Contains(note.Detail, "(dotnet, pwsh, powershell)") {
+		t.Errorf("a run asking dotnet does not name both PowerShells: %q", note.Detail)
+	}
+}

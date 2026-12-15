@@ -380,6 +380,10 @@ var intraLayerEdges = map[string][]string{
 	// the platform store's directories - ADR112. It opens files through the port
 	// it is handed, to follow a script or an alias to its interpreter.
 	"internal/adapter/probe/python": {"internal/adapter/file", "internal/adapter/probe"},
+	// dotnet consumes the same walk over PATH, aliases included, and the same
+	// rule for telling two files apart - ADR170. It starts nothing and reads
+	// nothing: its rows take the answer of this account's store.
+	"internal/adapter/probe/dotnet": {"internal/adapter/file", "internal/adapter/probe"},
 	// The platform store on Linux is a bundle and the directories beside it -
 	// ADR104 - read through the same file port and judged by the same shared
 	// verifier as the three above. Windows asks crypt32 and uses neither.

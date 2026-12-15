@@ -105,6 +105,9 @@ LABELS = {
     "node": "Node.js",
     "python": "Python",
     "pip": "pip",
+    "dotnet": ".NET",
+    "pwsh": "PowerShell 7",
+    "powershell": "Windows PowerShell",
 }
 
 # The run, cut from the README GIF's recording.

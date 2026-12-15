@@ -33,6 +33,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/adapter/privilege"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/curl"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe/dotnet"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/git"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/java"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/node"
@@ -566,6 +567,12 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	// directories beside it, read through the same guarded ports as git's.
 	if platform := systemstore.Probe(guarded, files, time.Now); platform != nil {
 		probes[report.RuntimeSystemStore] = platform
+	}
+	// .NET and both PowerShells take the answer of this account's store, and only
+	// on Windows - ADR170. Elsewhere there is no probe, as above.
+	if programs := dotnet.Probe(guarded, resolvePath, file.GuardedAppAlias(file.LiveAppAlias(), resolvePath, nil),
+		paths, runtime.GOOS); programs != nil {
+		probes["dotnet"] = programs
 	}
 	return probes
 }
