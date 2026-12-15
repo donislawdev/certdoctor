@@ -359,8 +359,30 @@ func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusabl
 		screenStates(),
 		saveDialogs(),
 		authority(),
+		toRun(r),
 	)
 	return page(words.CatParts, body), focus
+}
+
+// toRun is the card of commands to run: both lists with parts left to fill
+// in, as the example report gives them, one list ready to paste with lines as
+// long as a real one gets, and that list's Copy just pressed.
+func toRun(r model.Report) fyne.CanvasObject {
+	const file = "/home/jdoe/Certificates for the ticket/certdoctor-example.com-authority.pem"
+	ready := model.ToRun{Yours: model.ToRunList{
+		Lines: []string{
+			"cat '" + file + "' >> '/home/jdoe/.local/share/virtualenvs/a-project-with-a-long-name/lib/python3.15/site-packages/certifi/cacert.pem'",
+			"export NODE_EXTRA_CA_CERTS='" + file + "'",
+		},
+		Notes: []string{"every program reading this file trusts the certificate too, and whatever maintains it - " +
+			"update-ca-certificates or update-ca-trust, when it is the distribution's bundle - rewrites the file and " +
+			"drops a certificate appended here"},
+	}}
+	return parts.Card(words.T(words.CatToRun), nil, parts.Stack(look.GapCard,
+		labelled(words.CatToRunBoth, screens.ToRun(r.Layers[5].ToRun())),
+		labelled(words.CatToRunOne, screens.ToRun(ready)),
+		labelled(words.CatCopied, parts.CommandLines(ready.Yours.Lines, true)),
+	))
 }
 
 // authority is Save the authority's certificate (ADR166 point 4): what stands

@@ -26,6 +26,10 @@ This file records only what a person would notice by running the program. Intern
   options, shows the time against the limit with Cancel, and then shows the new report, with the
   saved file's path above the list of trust stores and in the commands. When nothing was saved, the
   dialog says why and the report stays as it was.
+- In the window, the trust layer has a "Commands to run" card after the list of trust stores. It
+  shows every fix command the stores give, each once, in two lists: to run as yourself and to run
+  as administrator. Each list has one Copy for all of its lines, and the stores' notes on those
+  commands under it, such as which line is for the Command Prompt.
 
 ### Changed
 

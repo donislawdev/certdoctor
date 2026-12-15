@@ -1,6 +1,8 @@
 package parts
 
 import (
+	"strings"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 
@@ -16,13 +18,7 @@ func Command(command string, needsAdmin bool, elevation, caveat string, copyButt
 	if copyButton == nil {
 		copyButton = CopyButton(command, false)
 	}
-	block := Panel(look.Sunken, look.EdgeCard, look.RadiusControl,
-		PadXY(look.InsetCell, look.InsetCell/2, RowGrow(look.GapInline, 0,
-			Middle(Code(Mono, command)),
-			Middle(copyButton),
-		)),
-	)
-	rows := []fyne.CanvasObject{block}
+	rows := []fyne.CanvasObject{codeBlock([]string{command}, copyButton)}
 	if needsAdmin {
 		rows = append(rows, RowTop(look.GapInline, 1,
 			Chip(nil, words.T(words.NeedsAdmin), look.Surface),
@@ -33,6 +29,31 @@ func Command(command string, needsAdmin bool, elevation, caveat string, copyButt
 		rows = append(rows, Para(CaptionMuted, caveat))
 	}
 	return Stack(look.GapInline, rows...)
+}
+
+// CommandLines is commands to run one after another: each on a line of its
+// own on the sunken surface code is set on, a gap apart so a long one that
+// wraps is not read as two, and one Copy for all of them, which puts them on
+// the clipboard in this order with a line break between them, the way a
+// terminal takes several commands from one paste. copied shows the Copy as it
+// is just after a press, for the catalogue.
+func CommandLines(lines []string, copied bool) fyne.CanvasObject {
+	return codeBlock(lines, CopyButton(strings.Join(lines, lineBreak), copied))
+}
+
+// codeBlock is lines of code on the sunken surface with the Copy for them
+// beside: one line stands level with the Copy, as a single command does, and
+// several start at its top, where the eye looks for the first of them.
+func codeBlock(lines []string, copyButton *Button) fyne.CanvasObject {
+	codes := make([]fyne.CanvasObject, len(lines))
+	for i, line := range lines {
+		codes[i] = Code(Mono, line)
+	}
+	row := RowTop(look.GapInline, 0, Stack(look.GapRow, codes...), copyButton)
+	if len(codes) == 1 {
+		row = RowGrow(look.GapInline, 0, Middle(codes[0]), Middle(copyButton))
+	}
+	return Panel(look.Sunken, look.EdgeCard, look.RadiusControl, PadXY(look.InsetCell, look.InsetCell/2, row))
 }
 
 // CopyButton is the Copy beside a line: pressed, it puts the line on the
