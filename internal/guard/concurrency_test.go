@@ -87,8 +87,10 @@ var lockOnlyAllowlist = map[string]bool{
 // what stays true of rule 1 is that Connect and tryOne are still synchronous
 // functions that do not know anybody runs them in parallel.
 var fanOutAllowlist = map[string]bool{
-	// THE ONE FILE IN THIS PROGRAM THAT FANS WORK OUT. One WaitGroup per wave,
-	// one write per index, no channel.
+	// THE ONE FILE IN THIS PROGRAM THAT FANS WORK OUT, no channel in it. Over
+	// keeps one WaitGroup per wave and one write per index. Within keeps a
+	// mutex and a condition, and writes a result only while its caller is still
+	// waiting - it stops waiting Grace after the attempts' deadline (OBS262).
 	//
 	// IT IS SHARED BY L3 AND L4 RATHER THAN COPIED INTO EACH - ADR45. That keeps
 	// this list one entry long, which is the number worth defending: a second

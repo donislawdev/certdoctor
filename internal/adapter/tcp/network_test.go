@@ -133,6 +133,44 @@ func TestFailureNamesWhatHappenedRatherThanGuessing(t *testing.T) {
 	}
 }
 
+// TestAResetIsToldFromEverythingElse is the door L4 asks about a handshake the
+// wire ended - OBS263. A real reset from this platform, produced rather than
+// invented: the other end closes with no linger, which sends a reset.
+//
+// THE OTHER HALF IS THE CANARY. failure falls back on a reset for anything it
+// does not know, and Reset may not: an unknown error read as a reset would turn
+// a server's refusal into the wire's fault.
+func TestAResetIsToldFromEverythingElse(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("NOT CHECKED: no loopback port available (%v).", err)
+	}
+	defer listener.Close()
+	go func() {
+		conn, err := listener.Accept()
+		if err == nil {
+			_ = conn.(*net.TCPConn).SetLinger(0)
+			conn.Close()
+		}
+	}()
+
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatalf("a listening port refused the connection: %v", err)
+	}
+	defer conn.Close()
+	_, readErr := conn.Read(make([]byte, 1))
+	if !Reset(readErr) {
+		t.Errorf("a connection the other end reset came back as %v, and Reset did not see it", readErr)
+	}
+
+	for _, other := range []error{errors.New("something new"), io.EOF, context.DeadlineExceeded, nil} {
+		if Reset(other) {
+			t.Errorf("%v was read as a reset", other)
+		}
+	}
+}
+
 // TestAConnectionThatOpensIsHandedBackClosable is the ordinary path, without
 // which every check above is satisfied by a port that never connects.
 func TestAConnectionThatOpensIsHandedBackClosable(t *testing.T) {

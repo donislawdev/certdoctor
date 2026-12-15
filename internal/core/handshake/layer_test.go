@@ -426,6 +426,7 @@ func TestNoHandshakeAtAllIsAFailureAndCarriesNoNegotiatedFields(t *testing.T) {
 		{ErrRejected, status.Fail},
 		{ErrTimeout, status.Fail},
 		{NotOpened{Words: "the connection was refused"}, status.Unknown},
+		{Dropped{Words: "the connection was reset"}, status.Unknown},
 		{ErrRefusedByRule, status.Unknown},
 		{errors.New("nobody wrote a case for this"), status.Fail},
 		{EndedHere{Words: "x509: negative serial number"}, status.Unknown},
@@ -455,6 +456,28 @@ func TestNoHandshakeAtAllIsAFailureAndCarriesNoNegotiatedFields(t *testing.T) {
 		if broken := got.Findings[0].Breach(); broken != "" {
 			t.Errorf("%v produced a row its own contract refuses: %s", err, broken)
 		}
+	}
+}
+
+// TestAHandshakeTheWireEndedIsNotBlamedOnTheServer is OBS263: two resets in a
+// row on an unsteady server read as "the server refused every TLS version".
+func TestAHandshakeTheWireEndedIsNotBlamedOnTheServer(t *testing.T) {
+	const words = "the connection was reset"
+	got := Ask(context.Background(), workingInput(func(context.Context, string, int, string) (Presented, error) {
+		return Presented{}, Dropped{Words: words}
+	}))
+	if got.Status != status.Unknown || got.Reason != status.ReasonTransportError {
+		t.Errorf("the wire ended the handshake, and the layer said %s/%s rather than unknown/transport_error",
+			got.Status, got.Reason)
+	}
+	for _, want := range []string{"closed during the handshake", words, "no TLS alert", "running the diagnosis again"} {
+		if !strings.Contains(got.Detail, want) {
+			t.Errorf("the layer's line %q does not say %q", got.Detail, want)
+		}
+	}
+	rows := rowsOf(got)
+	if len(rows) != 1 || !strings.Contains(rows[0].NotCompleted, words) || !strings.Contains(rows[0].NotCompleted, "no TLS alert") {
+		t.Errorf("the row does not say what happened: %+v", rows)
 	}
 }
 

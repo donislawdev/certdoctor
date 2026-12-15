@@ -558,6 +558,10 @@ func handshakeEndedHere(results []LayerResult) (string, layer.ID, bool) {
 // A RUNG OF ITS OWN BESIDE THAT ONE, NOT A WIDER CONDITION IN IT: the two are
 // different facts, and each is recognised by the reason L4 gives it alone -
 // transport_error for this, undetermined for that.
+//
+// A HANDSHAKE THE WIRE ENDED STANDS ON THIS RUNG TOO - OBS263, decided by the
+// owner 2026-12-15. L4 gives it the same reason, because it is the same kind of
+// fact: the wire, not the server's TLS, and its line carries the same advice.
 func handshakeNotOpened(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {
 		if r.ID == layer.TLS && r.Status == status.Unknown &&

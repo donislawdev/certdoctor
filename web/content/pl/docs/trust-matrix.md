@@ -2,13 +2,13 @@
 title: Macierz zaufania
 slug: macierz-zaufania
 seoTitle: Macierz zaufania - które magazyny na tej maszynie odmawiają
-description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, Linux, JDK, git, curl, node, Python, pip, .NET, PowerShell - i wypisuje naprawę dla każdego."
+description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, Linux, JDK, git, curl, node, npm, Python, pip, .NET, PowerShell - i wypisuje naprawę dla każdego."
 lead: "Przeglądarka działa, curl działa, aplikacja nie. To kilka magazynów zaufania, które się nie zgadzają, a macierz zaufania pokazuje które."
 ---
 
 ## Dlaczego odpowiedzi jest więcej niż jedna
 
-Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą. Python i pip czytają listę, z którą je skonfigurowano. .NET i PowerShell na Windowsie pytają magazyn Windows. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
+Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą, a npm ufa tej liście, chyba że jego konfiguracja daje mu własną. Python i pip czytają listę, z którą je skonfigurowano. .NET i PowerShell na Windowsie pytają magazyn Windows. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
 
 Macierz zaufania zadaje każdemu z nich to samo pytanie o ten sam łańcuch: czy ten magazyn ufa temu, co pokazał serwer?
 
@@ -24,6 +24,7 @@ Jeden wiersz na magazyn, a nie na środowisko:
 | `git` | każdy `git`, jaki znajdzie, i pakiet, który czyta każdy z nich |
 | `curl` | każdy `curl`, jaki znajdzie, i magazyn, który czyta każdy z nich |
 | `node` | każdy `node` w PATH, według listy, której ufa ta binarka |
+| `npm` | każdy `npm` w PATH, według listy node'a, na którym działa, albo listy, którą daje mu jego konfiguracja |
 | `python` | każdy Python w PATH, według listy, której ufa jego moduł `ssl` |
 | `pip` | `pip` każdego Pythona, według jego własnej reguły |
 | `dotnet`, `pwsh`, `powershell` | na Windowsie każdy `dotnet`, PowerShell 7 i Windows PowerShell w PATH, według magazynu Windows tego konta |
@@ -59,7 +60,13 @@ Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`
 
 ## Gdy wiersz wskazuje inny
 
-Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Tak samo robią .NET, PowerShell 7 i Windows PowerShell na Windowsie. W odróżnieniu od curla nie sprawdzają, czy certyfikat unieważniono, dlatego `Invoke-WebRequest` potrafi się połączyć tam, gdzie curl zatrzymuje się na sprawdzaniu unieważnienia. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu.
+Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Tak samo robią .NET, PowerShell 7 i Windows PowerShell na Windowsie. W odróżnieniu od curla nie sprawdzają, czy certyfikat unieważniono, dlatego `Invoke-WebRequest` potrafi się połączyć tam, gdzie curl zatrzymuje się na sprawdzaniu unieważnienia. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu. `npm` bez własnej listy ufa temu, czemu ufa node, na którym działa, więc jego wiersz wskazuje wiersz tego node'a i jego polecenie.
+
+## Jak czytana jest konfiguracja npm
+
+Cert Doctor czyta konfigurację npm tak, jak czyta ją npm 8 i nowsze: domyślne ustawienia npm, plik `npmrc` wewnątrz npm, globalny `npmrc`, twój `.npmrc` i zmienne `npm_config_`, przy czym późniejsze miejsce wygrywa z wcześniejszym. Lista, którą dostaje npm, zastępuje każdą listę, której ufałby jego node, łącznie z `NODE_EXTRA_CA_CERTS`, więc npm z ustawionym `cafile` albo `ca` jest oceniany wyłącznie według tej listy. Przy `cafile` wiersz podaje polecenie, które dopisuje certyfikat do wskazanego pliku, a npm czyta ten plik przy każdym starcie. Lista wpisana do `.npmrc` jako `ca` nie dostaje polecenia, bo plik certyfikatu dopisany do `.npmrc` nie zostałby przeczytany jako certyfikat.
+
+Plik `.npmrc` projektu nie jest czytany, bo to, którego npm użyje, zależy od katalogu, w którym go uruchomiono. npm starszy niż 8, `ca` ustawione w zmiennej `npm_config_ca` albo konfiguracja, której Cert Doctor nie umie przeczytać tak jak npm, daje wiersz, który mówi, dlaczego nie został oceniony.
 
 ## Gdy program niczego nie sprawdza
 
@@ -69,6 +76,7 @@ Program można ustawić tak, żeby przyjmował każdy certyfikat, jaki wyśle se
 |---|---|
 | git | `GIT_SSL_NO_VERIFY` z dowolną wartością albo `http.sslVerify` ustawione na false w konfiguracji gita |
 | node | `NODE_TLS_REJECT_UNAUTHORIZED=0`. Kod, który sam prosi o sprawdzenie, nadal je dostaje |
+| npm | `strict-ssl` ustawione na false w pliku `.npmrc` albo w zmiennej `npm_config_strict_ssl`. `NODE_TLS_REJECT_UNAUTHORIZED=0` nie dociera do npm, który sam prosi o sprawdzenie |
 | pip | `trusted-host` w pliku konfiguracji pipa albo `PIP_TRUSTED_HOST`, gdy nazywa serwer, który diagnozujesz |
 | curl | `insecure` w pliku konfiguracji curla, na przykład `.curlrc`, gdy nic innego w tym pliku nie może tego zmienić |
 

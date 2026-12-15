@@ -366,6 +366,13 @@ const RuntimePython = "python"
 // the generator reads.
 const RuntimePip = "pip"
 
+// RuntimeNpm is the runtime of a row judging what one npm on PATH trusts. Its
+// rows come from the node probe, because npm runs inside node and, without a
+// list of its own, trusts what that node trusts - so such a row takes the
+// answer of the node row it runs with, and the contract allows that one pointer
+// besides the platform's own store.
+const RuntimeNpm = "npm"
+
 // The two variants of a pip row - ADR112 part 5, carried in Variant by decision
 // of the owner 2026-10-27. They are the list pip trusts, and a command aimed at
 // the wrong one edits a file pip does not read.
@@ -509,23 +516,43 @@ func (t *TrustStore) stateBreach() string {
 
 // deferralBreach refuses a pointer at another row that could not mean anything.
 //
-// THE PLATFORM'S OWN STORE IS THE ONLY ROW ANYTHING DEFERS TO, and the contract
-// says so rather than accepting any pointer. A row deferring to another runtime,
-// or a platform row deferring at all, would be one store judged twice under two
-// names - the double count the field exists to prevent.
+// TWO KINDS OF ROW ARE DEFERRED TO, and the contract says which rather than
+// accepting any pointer: the platform's own store, and for npm the node it runs
+// with, whose list npm uses unless it is given one of its own - decided by the
+// owner 2026-12-15. Any other pointer, or a platform row deferring at all, would
+// be one store judged twice under two names - the double count the field exists
+// to prevent.
 func (t *TrustStore) deferralBreach() string {
 	if t.DefersTo == nil {
 		return ""
 	}
+	if t.DefersTo.Runtime == RuntimeNode && t.Runtime == RuntimeNpm {
+		return t.npmDeferralBreach()
+	}
 	switch {
 	case t.DefersTo.Runtime != RuntimeSystemStore:
-		return fmt.Sprintf("defers to a %q row, and only the platform's own store is one a runtime defers to", t.DefersTo.Runtime)
+		return fmt.Sprintf("defers to a %q row, and only the platform's own store, or for npm the node it runs with, "+
+			"is one a runtime defers to", t.DefersTo.Runtime)
 	case t.DefersTo.Instance == "":
 		return "defers to the platform's own store without saying which instance of it"
 	case t.Runtime == RuntimeSystemStore:
 		return "is the platform's own store and defers to it as well, which judges one store twice"
 	case t.StoreForm != StoreSystem || t.StorePath != "":
 		return "defers to the platform's own store and also names a file of its own"
+	}
+	return ""
+}
+
+// npmDeferralBreach refuses an npm row pointing at its node that says anything
+// else about its list. Such a row uses the list compiled into that node, so it
+// names no file - a path beside it would send somebody to edit what npm never
+// reads.
+func (t *TrustStore) npmDeferralBreach() string {
+	switch {
+	case t.DefersTo.Instance == "":
+		return "defers to a node row without saying which node"
+	case t.StoreForm != StoreBuiltin || t.StorePath != "":
+		return "defers to the node it runs with and also names a list of its own"
 	}
 	return ""
 }
@@ -557,15 +584,11 @@ func (t *TrustStore) remediationBreach() string {
 	// runtime on a platform store - curl on Schannel is the measured one - stays
 	// refused, because whatever it would be handed would be that trap.
 	platformOwn := t.Runtime == RuntimeSystemStore && t.StoreForm == StoreSystem
-	// NODE'S COMPILED-IN LIST IS THE SECOND EXCEPTION - ADR111 part 7. Its
-	// commands set NODE_EXTRA_CA_CERTS or add to the file it names, which the
-	// list rule above already keeps off StorePath.
-	//
-	// PYTHON ON THE PLATFORM'S STORES IS THE THIRD - ADR112 part 4. Its list is
-	// the one the Windows stores gave it, so its command adds to this account's
-	// store by the platform's name for it, as the platform's own row does.
-	pathless := platformOwn || t.Runtime == RuntimeNode && t.StoreForm == StoreBuiltin ||
-		t.Runtime == RuntimePython && t.StoreForm == StoreSystem
+	// PYTHON ON THE PLATFORM'S STORES IS THE THIRD EXCEPTION - ADR112 part 4. Its
+	// list is the one the Windows stores gave it, so its command adds to this
+	// account's store by the platform's name for it, as the platform's own row
+	// does. The second is node's list, and npm's on it - judgedNodesList.
+	pathless := platformOwn || t.judgedNodesList() || t.Runtime == RuntimePython && t.StoreForm == StoreSystem
 	switch {
 	case !refused:
 		return "carries a remediation command for a store that did not refuse the presented chain"
@@ -584,4 +607,19 @@ func (t *TrustStore) remediationBreach() string {
 		return broken
 	}
 	return ""
+}
+
+// judgedNodesList says this row judged the list compiled into a node, which is
+// the second exception to the file rule in remediationBreach.
+//
+// NODE'S COMPILED-IN LIST - ADR111 part 7. Its commands set NODE_EXTRA_CA_CERTS
+// or add to the file it names, which the list rule already keeps off StorePath.
+// AN npm ON THAT SAME LIST is told nothing of its own and judges by its node's
+// list, so it gets the node's commands when it judged that list itself rather
+// than pointing at the node's row - ADR173.
+func (t *TrustStore) judgedNodesList() bool {
+	if t.StoreForm != StoreBuiltin {
+		return false
+	}
+	return t.Runtime == RuntimeNode || t.Runtime == RuntimeNpm && t.DefersTo == nil
 }

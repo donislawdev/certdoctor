@@ -269,6 +269,7 @@
     "java",
     "curl",
     "node",
+    "npm",
     "python",
     "pip",
     "dotnet",

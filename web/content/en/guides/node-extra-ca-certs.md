@@ -13,7 +13,7 @@ Node.js carries its own list of root authorities, compiled into the binary. It d
 - `NODE_USE_SYSTEM_CA=1` adds the certificates the operating system trusts. It is read by Node.js from v22.19.0 and v24.6.0 on, and by no v23.
 - `NODE_EXTRA_CA_CERTS` names a PEM file whose certificates are added.
 
-Node.js reads both when it starts, so a `node` already running - an editor's language server, a watcher - keeps the old list until it is restarted. npm runs on Node.js, so the variables reach it too.
+Node.js reads both when it starts, so a `node` already running - an editor's language server, a watcher - keeps the old list until it is restarted. npm runs on Node.js, so the variables reach it too - unless npm's configuration gives it a list of its own. `cafile` or `ca` in an `.npmrc` file replaces every list Node.js would trust, these two variables included.
 
 ## See what each node needs
 
@@ -36,6 +36,8 @@ export NODE_USE_SYSTEM_CA=1
 
 Open a new terminal afterwards: `setx` reaches only windows opened after it ran.
 
+Every `npm` on PATH gets a row too. An npm with no list of its own points at the row of the node it runs on, and that row's command is the one to run. An npm with `cafile` set is judged by that file alone, and its command appends the root to it.
+
 ## What not to do
 
-`NODE_TLS_REJECT_UNAUTHORIZED=0` and `npm config set strict-ssl false` turn off certificate checks altogether. `L0` reads `NODE_TLS_REJECT_UNAUTHORIZED` and node's row in the trust matrix says it checks no certificate, so a report shows when somebody already did.
+`NODE_TLS_REJECT_UNAUTHORIZED=0` and `npm config set strict-ssl false` turn off certificate checks altogether. `L0` reads `NODE_TLS_REJECT_UNAUTHORIZED` and node's row in the trust matrix says it checks no certificate, as npm's row does when `strict-ssl` is false, so a report shows when somebody already did.

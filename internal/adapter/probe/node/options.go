@@ -34,6 +34,11 @@ type Environment struct {
 	// names it - only on Linux does a distribution's package say which file
 	// OpenSSL's default store is.
 	Platform string
+	// Variables is the whole environment, as NAME=value, for the npm rows -
+	// ADR173. npm takes a setting from any variable named npm_config_ and
+	// expands ${NAME} in its files from any variable at all, so no list of
+	// names would do. Nil reads as no variables.
+	Variables []string
 }
 
 // EnvironmentFrom reads the variables.

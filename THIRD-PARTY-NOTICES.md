@@ -760,7 +760,7 @@ Source: <https://github.com/google/pprof>
 
 ## golang.org/x/text
 
-Version `v0.43.0`. BSD-3-Clause. Unicode normalisation, case mapping and
+Version `v0.45.0`. BSD-3-Clause. Unicode normalisation, case mapping and
 collation, which goja links for the string methods of JavaScript. Like Go
 itself, the module also carries a `PATENTS` file, not reproduced here for the
 same reason.

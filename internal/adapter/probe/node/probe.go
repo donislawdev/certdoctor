@@ -43,7 +43,11 @@ func Probe(source file.Source, resolve file.Resolve, start func(withheld ...stri
 		for _, binary := range binaries {
 			stores = append(stores, storeFor(ctx, ports, binary, env, chain, now()))
 		}
-		return stores, nil
+		// THE npm ROWS COME FROM HERE, because the row an npm points at is one of
+		// these - ADR173. An npm with no node on PATH has none to run on.
+		npm := npmRun{ctx: ctx, ports: ports, env: env, reading: newNpmReading(ports, env), chain: chain,
+			now: now(), nodes: stores}
+		return append(stores, npm.rows(pathDirs)...), nil
 	}
 }
 
