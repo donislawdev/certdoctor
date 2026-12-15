@@ -34,7 +34,7 @@ const (
 // both (internal/guard/window_test.go) - the window may not import the
 // renderer (ADR124), and a document of another schema is refused rather than
 // drawn (ADR121 point 1).
-const SchemaVersion = "2.7"
+const SchemaVersion = "2.8"
 
 // Report is one run.
 type Report struct {
@@ -128,14 +128,18 @@ const (
 )
 
 // Trust is what one store says of the presented chain: yes, no, or not
-// assessed - three states, never two.
+// assessed - three states, never two - or that the store's program checks no
+// certificate at all, so no store was asked (ADR169).
 type Trust int
 
-// The three answers a store gives.
+// The answers a store gives.
 const (
 	TrustNotAssessed Trust = iota
 	TrustYes
 	TrustNo
+	// TrustUnchecked is a program that accepts whatever certificate a server
+	// sends - the command line names the setting in the run's sentence.
+	TrustUnchecked
 )
 
 // Store is one row of the trust matrix.
@@ -239,12 +243,15 @@ type wireFinding struct {
 }
 
 type wireStore struct {
-	Runtime  string   `json:"runtime"`
-	Instance string   `json:"instance"`
-	Anchors  int      `json:"trust_anchor_count"`
-	Trusts   *bool    `json:"trusts_presented_chain"`
-	Selected []string `json:"selected_by"`
-	Fix      *struct {
+	Runtime  string `json:"runtime"`
+	Instance string `json:"instance"`
+	Anchors  int    `json:"trust_anchor_count"`
+	Trusts   *bool  `json:"trusts_presented_chain"`
+	// Unchecked is non-null only for a program that checks no certificate -
+	// schema 2.8. What it names is the run's sentence to say, not the matrix's.
+	Unchecked *struct{} `json:"verification_off"`
+	Selected  []string  `json:"selected_by"`
+	Fix       *struct {
 		Command      string   `json:"command"`
 		Placeholders []string `json:"placeholders"`
 		Elevated     bool     `json:"requires_elevation"`
@@ -342,10 +349,13 @@ func saysOnlyNotSet(f wireFinding) bool {
 }
 
 // storeOf reads one row of the matrix. The store's answer has three states in
-// the document - true, false and null - and keeps all three here.
+// the document - true, false and null - and keeps all three here, and a null
+// beside verification_off is a program that checks nothing.
 func storeOf(s wireStore) Store {
 	store := Store{Runtime: s.Runtime, Instance: s.Instance, Anchors: s.Anchors, ChosenBy: s.Selected}
 	switch {
+	case s.Unchecked != nil:
+		store.Trust = TrustUnchecked
 	case s.Trusts == nil:
 		store.Trust = TrustNotAssessed
 	case *s.Trusts:

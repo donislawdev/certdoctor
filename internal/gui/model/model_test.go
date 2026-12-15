@@ -12,12 +12,13 @@ import (
 // on 2026-11-09 (schema 2.4), against example.com and two hosts of badssl.com,
 // and kept with the parts that named the machine they ran on replaced: the
 // account in profile paths and the address of the local resolver. Their
-// schema_version reads 2.7: 2.5 added one value to pac_script.outcome (ADR150),
+// schema_version reads 2.8: 2.5 added one value to pac_script.outcome (ADR150),
 // 2.6 let a row that did not complete carry what a server sent before it
-// refused a client without a certificate (ADR161), and 2.7 added two namers of
-// a script found by automatic discovery (D29). None of them has a PAC script or
-// such a refusal, so nothing else in them changed - their L2 still says
-// discovery was not performed, which a run without the asking says today.
+// refused a client without a certificate (ADR161), 2.7 added two namers of a
+// script found by automatic discovery (D29), and 2.8 added verification_off to a
+// trust store row (ADR169). None of them has a PAC script, such a refusal or a
+// program with its check off, so nothing else in them changed - their L2 still
+// says discovery was not performed, which a run without the asking says today.
 
 // TestTheWindowReadsTheReportsItIsDrawnFrom reads each of them and checks the
 // facts the screens are built from.
@@ -57,7 +58,7 @@ func TestTheWindowReadsTheReportsItIsDrawnFrom(t *testing.T) {
 				yes++
 			case TrustNo:
 				no++
-			case TrustNotAssessed:
+			case TrustNotAssessed, TrustUnchecked:
 				// counted by neither
 			}
 			if s.Command != "" {
@@ -88,6 +89,23 @@ func TestAStoreKeepsAllThreeAnswers(t *testing.T) {
 	}
 	stores := r.Layers[0].Stores
 	if len(stores) != 3 || stores[0].Trust != TrustYes || stores[1].Trust != TrustNo || stores[2].Trust != TrustNotAssessed {
+		t.Fatalf("read %+v", stores)
+	}
+}
+
+// TestAProgramThatChecksNothingIsItsOwnAnswer reads verification_off (ADR169):
+// beside a null answer it is a program that checks no certificate, and a null
+// verification_off leaves a row without an answer what it was.
+func TestAProgramThatChecksNothingIsItsOwnAnswer(t *testing.T) {
+	r, err := Decode([]byte(`{"layers":[{"id":"L5","findings":[
+		{"kind":"trust_store","trust_store":{"runtime":"git","trusts_presented_chain":null,
+			"verification_off":{"setting":"GIT_SSL_NO_VERIFY","file":""}}},
+		{"kind":"trust_store","trust_store":{"runtime":"curl","trusts_presented_chain":null,"verification_off":null}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stores := r.Layers[0].Stores
+	if len(stores) != 2 || stores[0].Trust != TrustUnchecked || stores[1].Trust != TrustNotAssessed {
 		t.Fatalf("read %+v", stores)
 	}
 }

@@ -33,7 +33,7 @@ Raport jest po angielsku, bo tak go wypisuje program, a ta strona tłumaczy, co 
 Pod werdyktem każda warstwa ma jedną linię ze statusem i podsumowaniem, a pod nią dowody:
 
 ```
-  + PASS     L0  Context          read 25 environment variables that decide trust and proxying
+  + PASS     L0  Context          read 27 environment variables that decide trust and proxying
   + PASS     L3  TCP              1 of 1 address(es) accepted a connection
   x FAIL     L5  Trust matrix     15 of 17 store(s) do not trust the presented chain, and 2 could
                                   not be assessed

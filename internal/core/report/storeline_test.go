@@ -21,6 +21,12 @@ func TestAStoreRowOpensWithWhoItIsAndWhatItAnswered(t *testing.T) {
 			t.Errorf("the row opens %q, want %q", got, c.want)
 		}
 	}
+	// A program that checks no certificate - ADR169 - has its own answer, and
+	// the same row without the field is the twin that could not be assessed.
+	off := TrustStore{Runtime: "git", Instance: `C:\Git`, VerificationOff: &VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}}
+	if got := StoreOpening(off, ""); got != `git C:\Git checks no certificate` {
+		t.Errorf("the row of a program that checks nothing opens %q", got)
+	}
 }
 
 // TestARowIsCutAfterItsOpeningOrNotAtAll is StoreRest on both sides: a sentence

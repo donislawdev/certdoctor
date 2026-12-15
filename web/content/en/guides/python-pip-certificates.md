@@ -40,4 +40,4 @@ Python 3.13 also refuses certificates that break OpenSSL's strict rules. When th
 
 ## What not to do
 
-`verify=False` in `requests` and `--trusted-host` in pip skip verification for those connections. They hide the problem rather than fix it.
+`verify=False` in `requests` and `--trusted-host` in pip skip verification for those connections. They hide the problem rather than fix it. A `trusted-host` in pip's configuration, or `PIP_TRUSTED_HOST`, that covers the target shows on pip's row in the trust matrix.

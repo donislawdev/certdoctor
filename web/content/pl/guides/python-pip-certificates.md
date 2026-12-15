@@ -41,4 +41,4 @@ Python 3.13 odrzuca też certyfikaty, które łamią ścisłe reguły OpenSSL. G
 
 ## Czego nie robić
 
-`verify=False` w `requests` i `--trusted-host` w pip pomijają weryfikację dla tych połączeń. Ukrywają problem, zamiast go naprawić.
+`verify=False` w `requests` i `--trusted-host` w pip pomijają weryfikację dla tych połączeń. Ukrywają problem, zamiast go naprawić. `trusted-host` w konfiguracji pipa albo `PIP_TRUSTED_HOST`, które obejmuje cel, widać w wierszu pipa w macierzy zaufania.

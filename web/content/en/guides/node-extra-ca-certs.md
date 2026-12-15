@@ -38,4 +38,4 @@ Open a new terminal afterwards: `setx` reaches only windows opened after it ran.
 
 ## What not to do
 
-`NODE_TLS_REJECT_UNAUTHORIZED=0` and `npm config set strict-ssl false` turn off certificate checks altogether. `L0` reads `NODE_TLS_REJECT_UNAUTHORIZED`, so a report shows when somebody already did.
+`NODE_TLS_REJECT_UNAUTHORIZED=0` and `npm config set strict-ssl false` turn off certificate checks altogether. `L0` reads `NODE_TLS_REJECT_UNAUTHORIZED` and node's row in the trust matrix says it checks no certificate, so a report shows when somebody already did.

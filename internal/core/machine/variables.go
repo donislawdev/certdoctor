@@ -179,6 +179,12 @@ var variables = []string{
 	// reproduced here - ADR21.
 	"GIT_SSL_CAINFO",
 	"GIT_SSL_CAPATH",
+	// GIT_SSL_NO_VERIFY overrides http.sslVerify - same document, read
+	// 2026-12-15 - and git switches its certificate check off when it is set at
+	// all, whatever the value: http.c of git 2.54.0, where getenv alone decides.
+	// L0 reports it, and L5 names it on git's row - ADR169, decided by the
+	// owner 2026-12-15.
+	"GIT_SSL_NO_VERIFY",
 
 	// pip, Configuration, section "Environment Variables", read 2026-08-04:
 	// https://github.com/pypa/pip/blob/main/docs/html/topics/configuration.md
@@ -194,6 +200,14 @@ var variables = []string{
 	// empty string is NOT read as false. Empty and unset are different answers
 	// here too.
 	"PIP_CERT",
+	// PIP_TRUSTED_HOST is the --trusted-host option by the same naming rule: a
+	// list of hosts, or host:port pairs, separated by white space, that pip
+	// connects to without checking the certificate - its declaration in
+	// cmdoptions.py and PipSession.add_trusted_host in
+	// src/pip/_internal/network/session.py of pip 26.3.1, read 2026-12-15. L5
+	// names it on pip's row when it covers the target - ADR169, decided by the
+	// owner 2026-12-15.
+	"PIP_TRUSTED_HOST",
 
 	// AWS Command Line Interface User Guide, environment variables, read
 	// 2026-08-04:

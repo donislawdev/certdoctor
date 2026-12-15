@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 	"github.com/donislawdev/certdoctor/internal/core/trust"
 )
@@ -23,7 +24,7 @@ func TestNoTrustPortMeansNoProbesRatherThanNoRuntimes(t *testing.T) {
 
 func TestTheTrustPortIsPassedThrough(t *testing.T) {
 	env := environment{
-		trustProbes: func(bool) map[string]trust.Probe {
+		trustProbes: func(probe.Target) map[string]trust.Probe {
 			return map[string]trust.Probe{
 				"git": func(context.Context, [][]byte) ([]report.TrustStore, error) { return nil, nil },
 			}
@@ -38,31 +39,36 @@ func TestTheTrustPortIsPassedThrough(t *testing.T) {
 	}
 }
 
-// WHETHER THE TARGET IS AN ADDRESS REACHES THE PROBES, worked out once here -
-// OBS202. An IP address in either family is one, a name made of digits and dots
-// is not, and neither is a name that merely contains an address.
-func TestWhetherTheTargetIsAnAddressReachesTheProbes(t *testing.T) {
-	for raw, want := range map[string]bool{
-		"https://127.0.0.1:8444/":    true,
-		"https://[::1]:8444/":        true,
-		"https://[fe80::1%25eth0]/":  true,
-		"https://example.com/":       false,
-		"https://1.2.3.4.nip.io/":    false,
-		"https://localhost:8444/":    false,
-		"https://xn--bcher-kva.com/": false,
+// WHAT THE PROBES ARE TOLD ABOUT THE TARGET, worked out once here. Whether it is
+// an address - OBS202: an IP address in either family is one, a name made of
+// digits and dots is not, and neither is a name that merely contains an
+// address. And the URL pip's trusted-host is matched against - ADR169: the host
+// lower-cased, an IPv6 address in brackets with its zone escaped, the port as a
+// number and only when the URL names one, "/" for no path, no user info.
+func TestWhatTheProbesAreToldAboutTheTarget(t *testing.T) {
+	for raw, want := range map[string]probe.Target{
+		"https://127.0.0.1:8444/":      {Addressed: true, URL: "https://127.0.0.1:8444/"},
+		"https://[::1]:8444/":          {Addressed: true, URL: "https://[::1]:8444/"},
+		"https://[fe80::1%25eth0]/":    {Addressed: true, URL: "https://[fe80::1%25eth0]/"},
+		"https://example.com/":         {URL: "https://example.com/"},
+		"https://1.2.3.4.nip.io/":      {URL: "https://1.2.3.4.nip.io/"},
+		"https://localhost:8444/":      {URL: "https://localhost:8444/"},
+		"https://xn--bcher-kva.com/":   {URL: "https://xn--bcher-kva.com/"},
+		"https://Pypi.Corp.Example":    {URL: "https://pypi.corp.example/"},
+		"https://u:p@host:0443/Simple": {URL: "https://host:443/simple"},
 	} {
 		parsed, err := url.Parse(raw)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var handed *bool
-		env := environment{trustProbes: func(addressed bool) map[string]trust.Probe {
-			handed = &addressed
+		var handed *probe.Target
+		env := environment{trustProbes: func(target probe.Target) map[string]trust.Probe {
+			handed = &target
 			return map[string]trust.Probe{}
 		}}
 		trustInput(&options{}, env, parsed, nil)
 		if handed == nil || *handed != want {
-			t.Errorf("%s: the probes were handed %v, want %v", raw, handed, want)
+			t.Errorf("%s: the probes were handed %+v, want %+v", raw, handed, want)
 		}
 	}
 }
@@ -72,7 +78,7 @@ func TestWhetherTheTargetIsAnAddressReachesTheProbes(t *testing.T) {
 // ADR111 part 7. A run with no seam has nothing set.
 func TestTheFileNodeReadsReachesTheCommandGenerator(t *testing.T) {
 	env := environment{
-		trustProbes: func(bool) map[string]trust.Probe { return map[string]trust.Probe{} },
+		trustProbes: func(probe.Target) map[string]trust.Probe { return map[string]trust.Probe{} },
 		lookupEnv: func(name string) (string, bool) {
 			if name == "NODE_EXTRA_CA_CERTS" {
 				return "/etc/ssl/extra.pem", true
@@ -94,7 +100,7 @@ func TestTheFileNodeReadsReachesTheCommandGenerator(t *testing.T) {
 // lines below - caught by running the program, not by a test. A note built from
 // the registry cannot drift that way, and this test is what says so.
 func TestTheCoverageNoteNamesTheRuntimesThisBuildCanAsk(t *testing.T) {
-	probes := liveEnvironment().trustProbes(false)
+	probes := liveEnvironment().trustProbes(probe.Target{})
 	note := trustCoverageNote(probes)
 
 	if note.Field != "trust_matrix" {
@@ -166,7 +172,7 @@ func TestWithNoProbesTheNoteSaysTheMatrixIsEmpty(t *testing.T) {
 // wiring exists at all - without this the binary could ship with L5 wired to
 // nothing and every test above would still pass.
 func TestTheLiveEnvironmentCarriesTheTrustProbes(t *testing.T) {
-	probes := liveEnvironment().trustProbes(false)
+	probes := liveEnvironment().trustProbes(probe.Target{})
 	if _, present := probes["git"]; !present {
 		t.Errorf("the live environment offers %d probe(s) and none of them is git", len(probes))
 	}
@@ -177,7 +183,7 @@ func TestTheLiveEnvironmentCarriesTheTrustProbes(t *testing.T) {
 // slice existed for never running, and present elsewhere - macOS until M3 - is
 // a probe answering for a store it never opened.
 func TestThePlatformStoreIsWiredExactlyWhereItCanBeRead(t *testing.T) {
-	_, present := liveEnvironment().trustProbes(false)[report.RuntimeSystemStore]
+	_, present := liveEnvironment().trustProbes(probe.Target{})[report.RuntimeSystemStore]
 	if want := runtime.GOOS == "windows" || runtime.GOOS == "linux"; present != want {
 		t.Errorf("on %s the platform store probe is wired=%v, want %v", runtime.GOOS, present, want)
 	}

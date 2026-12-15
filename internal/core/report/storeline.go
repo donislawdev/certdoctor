@@ -17,19 +17,23 @@ import (
 // kept, so a part of the sentence held beside it outside --json would group the
 // rows of a run and not the rows of the same report written again.
 
-// The answers a trust store row gives, one per state of TrustsPresentedChain.
+// The answers a trust store row gives, one per state of TrustsPresentedChain,
+// and one for a program that asks no store at all - ADR169.
 const (
 	storeTrusts      = "trusts the presented chain"
 	storeRefuses     = "does NOT trust the presented chain"
 	storeNotAssessed = "could not be assessed"
+	storeUnchecked   = "checks no certificate"
 )
 
 // StoreAnswer is the words a row answers with for its verdict, nil included.
-func StoreAnswer(trusts *bool) string {
+func StoreAnswer(store TrustStore) string {
 	switch {
-	case trusts == nil:
+	case store.VerificationOff != nil:
+		return storeUnchecked
+	case store.TrustsPresentedChain == nil:
 		return storeNotAssessed
-	case *trusts:
+	case *store.TrustsPresentedChain:
 		return storeTrusts
 	}
 	return storeRefuses
@@ -42,7 +46,7 @@ func StoreAnchors(count int) string { return fmt.Sprintf("%d anchors", count) }
 // StoreOpening is how a row's sentence opens: the runtime and the instance, the
 // answer, and anchors in brackets when anchors is not empty.
 func StoreOpening(store TrustStore, anchors string) string {
-	opening := store.Runtime + " " + store.Instance + " " + StoreAnswer(store.TrustsPresentedChain)
+	opening := store.Runtime + " " + store.Instance + " " + StoreAnswer(store)
 	if anchors != "" {
 		opening += " (" + anchors + ")"
 	}

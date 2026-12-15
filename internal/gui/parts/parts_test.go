@@ -114,7 +114,7 @@ func TestAStatusHasItsToneAndItsMark(t *testing.T) {
 	if ToneOf("SOMETHING") != look.ToneNeutral {
 		t.Error("an unknown status is not neutral")
 	}
-	for _, tr := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed} {
+	for _, tr := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed, model.TrustUnchecked} {
 		if tone, key := TrustTone(tr); tone == look.ToneNeutral || key == "" {
 			t.Errorf("the answer %d has tone %d and words %q", tr, tone, key)
 		}

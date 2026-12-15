@@ -166,6 +166,10 @@ func codeFor(counts map[status.Status]int, total int) exitcode.Code {
 //   - no failure, but a certificate the server sent ends soon and L4 has
 //     nothing else to say: said with its end date, because every client gets
 //     through today and none will after it. See certificateEnding.
+//   - no failure, but a program on this machine checks no certificate at all:
+//     said with the setting and its place, because that program connects
+//     through a forged server as readily as through this one. See
+//     uncheckedProgram.
 //   - no failure: the settled success sentence when there is nothing else to
 //     say, otherwise "everything assessed passed" and the tail.
 //
@@ -218,6 +222,9 @@ func sentenceFor(results []LayerResult, counts map[status.Status]int) (string, l
 		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if why, about, ok := certificateEnding(results); ok {
+		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
+	}
+	if why, about, ok := uncheckedProgram(results); ok {
 		return everythingAssessedPassed + ", but " + why + tail(counts, idle, total, false), about
 	}
 	if unknown == 0 && counts[status.Warn] == 0 {
@@ -626,11 +633,12 @@ func silentAddress(results []LayerResult) (string, layer.ID, bool) {
 // gave a count of warnings - the one warning that comes with a date after which
 // every client is refused was left to a number.
 //
-// LAST AMONG THE "BUT" CLAUSES. Most of the ones above say something could not
-// be judged at all, which "everything assessed passed" would otherwise hide, and
-// silentAddress is a warning from a layer before this one. A run with any of
-// them keeps this line in its row and in the count of warnings - one "but", as
-// platformStoreUndetermined explains.
+// AFTER THE OTHER "BUT" CLAUSES BUT ONE. Most of the ones above say something
+// could not be judged at all, which "everything assessed passed" would otherwise
+// hide, and silentAddress is a warning from a layer before this one. A run with
+// any of them keeps this line in its row and in the count of warnings - one
+// "but", as platformStoreUndetermined explains. Only uncheckedProgram comes
+// after it.
 //
 // RECOGNISED BY THE CLOSE L4 WRITES IT WITH, EndingClose, and only on a layer
 // that warns. L4 says that line only when nothing else on the layer is worth
@@ -639,6 +647,28 @@ func certificateEnding(results []LayerResult) (string, layer.ID, bool) {
 	for _, r := range results {
 		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, EndingClose) {
 			return period(r.Detail), r.ID, true
+		}
+	}
+	return "", "", false
+}
+
+// uncheckedProgram returns the line of the first trust store row whose program
+// checks no certificate at all - ADR169, decided by the owner 2026-12-15.
+//
+// THE LAST "BUT". Every clause above is about this connection - what could not
+// be judged, how an address answered, what the server sent - and this one is
+// about a program on this machine, which "everything assessed passed" would
+// otherwise leave in a count of warnings. A run with more than one such program
+// keeps the others in their rows and in the clause L5's own sentence adds.
+//
+// THE SUMMARY IS QUOTED, as platformStoreUndetermined quotes one: it names the
+// program and the setting, and it is the row's own text, masked before this runs.
+func uncheckedProgram(results []LayerResult) (string, layer.ID, bool) {
+	for _, r := range results {
+		for _, f := range r.Findings {
+			if f.Kind == FindingTrustStore && f.TrustStore != nil && f.TrustStore.VerificationOff != nil && f.Summary != "" {
+				return period(f.Summary), r.ID, true
+			}
 		}
 	}
 	return "", "", false

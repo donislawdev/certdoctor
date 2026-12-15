@@ -118,6 +118,32 @@ func TestTheDetailOfARefusalIsMaskedToo(t *testing.T) {
 	}
 }
 
+// The file that switched a program's check off is a path like any other, and a
+// path is where an account name lives - ADR169. The setting is a name from the
+// program's own documentation and stays as it is.
+func TestTheFileThatSwitchedTheCheckOffIsMaskedToo(t *testing.T) {
+	redaction := redact.New(redact.Everything, redact.Host("jdoe"))
+	off := &report.VerificationOff{Setting: "http.sslVerify", File: `C:\Users\jdoe\.gitconfig`}
+	store := report.TrustStore{
+		Runtime:         "git",
+		Instance:        "/opt/git",
+		StoreForm:       report.StoreSystem,
+		NotAssessed:     `http.sslVerify is false in C:\Users\jdoe\.gitconfig`,
+		SelectedBy:      []string{},
+		VerificationOff: off,
+	}
+	finding := report.Finding{Kind: report.FindingTrustStore, Summary: "git", Source: report.SourceDetected, TrustStore: &store}
+
+	Options{Redaction: redaction}.maskFinding(&finding)
+	masked := finding.TrustStore.VerificationOff
+	if masked == nil || strings.Contains(masked.File, "jdoe") || masked.Setting != "http.sslVerify" {
+		t.Errorf("the file is %+v", masked)
+	}
+	if off.File != `C:\Users\jdoe\.gitconfig` {
+		t.Error("masking wrote through the pointer into the layer's own evidence")
+	}
+}
+
 // The boundary carries four fields across unchanged - it grades nothing and
 // masks nothing, which is what keeps ADR7 and ADR18 true at this seam.
 func TestTheTrustBoundaryCarriesTheAnswerUnchanged(t *testing.T) {

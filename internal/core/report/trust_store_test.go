@@ -398,6 +398,42 @@ func TestTheTrustStoreRefusesWhatItMustRefuse(t *testing.T) {
 	}
 }
 
+// A PROGRAM THAT CHECKS NO CERTIFICATE HAS NO STORE'S ANSWER - ADR169. Its row
+// names the setting, and nothing a store says or a command adds reaches it. The
+// first case is the shape a probe writes, accepted, so a rule refusing every
+// such row fails here as surely as one refusing none.
+func TestARowOfAProgramThatChecksNothingNamesTheSettingAndNothingElse(t *testing.T) {
+	off := func(s *TrustStore) {
+		s.Runtime, s.TrustsPresentedChain, s.TrustAnchorCount = "git", nil, 0
+		s.NotAssessed = "GIT_SSL_NO_VERIFY is set, so git accepts whatever certificate a server sends"
+		s.VerificationOff = &VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}
+	}
+	store := aReadableStore()
+	off(&store)
+	if got := store.breach(); got != "" {
+		t.Fatalf("the row a probe writes was refused: %q", got)
+	}
+	for _, c := range []struct {
+		name  string
+		spoil func(*TrustStore)
+		says  string
+	}{
+		{"no setting named", func(s *TrustStore) { off(s); s.VerificationOff.Setting = "" }, "without naming the setting"},
+		{"a store's answer beside it", func(s *TrustStore) {
+			off(s)
+			s.TrustsPresentedChain, s.NotAssessed, s.TrustAnchorCount = trusts(true), "", 158
+		}, "also gives a store's answer"},
+		{"a command", func(s *TrustStore) { off(s); s.Fix = &Fix{} }, "carries a command"},
+		{"another row's answer", func(s *TrustStore) { off(s); s.DefersTo = &StoreRef{} }, "takes another row's answer"},
+		{"the platform's own store", func(s *TrustStore) {
+			off(s)
+			s.Runtime, s.StoreForm, s.StorePath = RuntimeSystemStore, StoreSystem, ""
+		}, "only a program can say"},
+	} {
+		t.Run(c.name, func(t *testing.T) { requireRefused(t, c.spoil, c.says) })
+	}
+}
+
 // TestTheTrustStoreRefusesACountOfWhatItCouldNotRead - ADR128. A refusal beside
 // a certificate Go could not read may be the Go library's alone, and is no
 // verdict this program can stand behind, so only a row that trusts may count.

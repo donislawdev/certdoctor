@@ -23,6 +23,13 @@ type Environment struct {
 	// any of them is - ADR111 part 6, condition 4.
 	ExtraCACerts            string
 	CertFileSet, CertDirSet bool
+	// RejectUnauthorized is NODE_TLS_REJECT_UNAUTHORIZED. Node compares it with
+	// "0" and nothing else, at every tls.connect, and when it is "0" a
+	// connection whose code does not ask for the check accepts any certificate
+	// - getAllowUnauthorized in lib/internal/options.js and connect in
+	// lib/internal/tls/wrap.js of v26.x, read 2026-12-15 at
+	// https://github.com/nodejs/node/tree/v26.x/lib/internal - ADR169.
+	RejectUnauthorized string
 	// Platform is the operating system this program runs on, as runtime.GOOS
 	// names it - only on Linux does a distribution's package say which file
 	// OpenSSL's default store is.
@@ -49,7 +56,8 @@ func EnvironmentFrom(lookup func(string) (string, bool), platform string) Enviro
 	_, certFile := lookup("SSL_CERT_FILE")
 	_, certDir := lookup("SSL_CERT_DIR")
 	return Environment{Options: value("NODE_OPTIONS"), UseSystemCA: value("NODE_USE_SYSTEM_CA"),
-		ExtraCACerts: value("NODE_EXTRA_CA_CERTS"), CertFileSet: certFile, CertDirSet: certDir, Platform: platform}
+		ExtraCACerts: value("NODE_EXTRA_CA_CERTS"), CertFileSet: certFile, CertDirSet: certDir,
+		RejectUnauthorized: value("NODE_TLS_REJECT_UNAUTHORIZED"), Platform: platform}
 }
 
 // withheld are the variables the node process starts without - ADR111 part 2,

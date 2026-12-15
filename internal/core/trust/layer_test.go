@@ -41,6 +41,13 @@ func aStore(runtime, instance string, trusts *bool, why string) report.TrustStor
 	return store
 }
 
+// unchecked is a git whose certificate check is switched off - ADR169.
+func unchecked(instance string) report.TrustStore {
+	store := aStore("git", instance, nil, "GIT_SSL_NO_VERIFY is set, so git accepts whatever certificate a server sends")
+	store.VerificationOff = &report.VerificationOff{Setting: "GIT_SSL_NO_VERIFY"}
+	return store
+}
+
 func chain() [][]byte { return [][]byte{{0x30, 0x01}} }
 
 func whole() bool { return true }
@@ -327,38 +334,87 @@ func TestTheVerdictCountsStoresRatherThanRuntimes(t *testing.T) {
 			says:   "and 1 could not be assessed",
 		},
 	}
-
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			stores := c.stores
-			got := Ask(context.Background(), probesOf(func(context.Context, [][]byte) ([]report.TrustStore, error) {
-				return stores, nil
-			}))
-			if got.Status != c.want {
-				t.Errorf("graded %s, want %s - detail was %q", got.Status, c.want, got.Detail)
-			}
-			if !strings.Contains(got.Detail, c.says) {
-				t.Errorf("detail %q does not mention %q", got.Detail, c.says)
-			}
-			// COUNTED BY KIND RATHER THAN BY LENGTH, because this layer now
-			// emits one row that is not a store: the signing authority summary.
-			// Counting the slice would make this assertion quietly become "one
-			// store more than there are", which is an assertion about nothing.
-			rows := 0
-			for _, f := range got.Findings {
-				if f.Kind == report.FindingTrustStore {
-					rows++
-				}
-			}
-			if rows != len(c.stores) {
-				t.Errorf("%d stores went in and %d rows came out", len(c.stores), rows)
-			}
-			for _, f := range got.Findings {
-				if breach := f.Breach(); breach != "" {
-					t.Errorf("the layer produced a finding its own contract refuses: %s", breach)
-				}
-			}
-		})
+		t.Run(c.name, func(t *testing.T) { requireVerdict(t, c.stores, c.want, c.says) })
+	}
+}
+
+// A PROGRAM THAT CHECKS NO CERTIFICATE IS COUNTED APART - ADR169. Each case is
+// the twin of one in the test above with such a program added, so a count that
+// took it for a store, or forgot it, fails here.
+func TestAProgramThatChecksNothingIsCountedApartFromTheStores(t *testing.T) {
+	cases := []struct {
+		name   string
+		stores []report.TrustStore
+		want   status.Status
+		says   string
+	}{
+		{
+			name:   "every store trusts it and a program checks nothing",
+			stores: []report.TrustStore{aStore("git", "a", yes(true), ""), unchecked("b")},
+			want:   status.Warn,
+			says:   "all 1 store(s) found trust the presented chain, and certificate checking is switched off for 1 program(s)",
+		},
+		{
+			name:   "one store does not and a program checks nothing",
+			stores: []report.TrustStore{aStore("git", "a", yes(false), ""), unchecked("b")},
+			want:   status.Fail,
+			says:   "1 of 1 store(s) do not trust the presented chain, and certificate checking is switched off for 1 program(s)",
+		},
+		{
+			name:   "none could be read and a program checks nothing",
+			stores: []report.TrustStore{aStore("git", "a", nil, "no permission"), unchecked("b")},
+			want:   status.Unknown,
+			says:   "none of the 1 store(s) found could be assessed, and certificate checking is switched off for 1 program(s)",
+		},
+		{
+			name:   "some trust it, one could not be read and a program checks nothing",
+			stores: []report.TrustStore{aStore("git", "a", yes(true), ""), aStore("git", "b", nil, "no permission"), unchecked("c")},
+			want:   status.Warn,
+			says:   "1 of 2 store(s) trust the presented chain, and 1 could not be assessed, and certificate checking",
+		},
+		{
+			name:   "only programs that check nothing",
+			stores: []report.TrustStore{unchecked("a"), unchecked("b")},
+			want:   status.Warn,
+			says:   "certificate checking is switched off for 2 program(s), so no store was asked",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) { requireVerdict(t, c.stores, c.want, c.says) })
+	}
+}
+
+// requireVerdict asks the layer about stores and holds what it says to want and
+// says, every store to a row of its own, and every row to the contract.
+func requireVerdict(t *testing.T, stores []report.TrustStore, want status.Status, says string) {
+	t.Helper()
+	got := Ask(context.Background(), probesOf(func(context.Context, [][]byte) ([]report.TrustStore, error) {
+		return stores, nil
+	}))
+	if got.Status != want {
+		t.Errorf("graded %s, want %s - detail was %q", got.Status, want, got.Detail)
+	}
+	if !strings.Contains(got.Detail, says) {
+		t.Errorf("detail %q does not mention %q", got.Detail, says)
+	}
+	// COUNTED BY KIND RATHER THAN BY LENGTH, because this layer now emits one
+	// row that is not a store: the signing authority summary. Counting the
+	// slice would make this assertion quietly become "one store more than there
+	// are", which is an assertion about nothing.
+	rows := 0
+	for _, f := range got.Findings {
+		if f.Kind == report.FindingTrustStore {
+			rows++
+		}
+	}
+	if rows != len(stores) {
+		t.Errorf("%d stores went in and %d rows came out", len(stores), rows)
+	}
+	for _, f := range got.Findings {
+		if breach := f.Breach(); breach != "" {
+			t.Errorf("the layer produced a finding its own contract refuses: %s", breach)
+		}
 	}
 }
 
@@ -372,6 +428,7 @@ func TestTheSummarySaysWhichOfTheThreeStatesThisIs(t *testing.T) {
 		{aStore("git", "a", yes(true), ""), "trusts the presented chain"},
 		{aStore("git", "a", yes(false), ""), "does NOT trust"},
 		{aStore("git", "a", nil, "no permission"), "could not be assessed"},
+		{unchecked("a"), "git a checks no certificate: GIT_SSL_NO_VERIFY is set"},
 	}
 	for _, c := range cases {
 		got := summaryOf(c.store)

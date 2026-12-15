@@ -197,7 +197,7 @@ func Ask(ctx context.Context, in Input) Result {
 
 	findings, notes := in.findingsFrom(rows, whole, closed)
 
-	judged := verdict(findings, counted.asked, counted.trusting, counted.unassessed, counted.timedOut)
+	judged := verdict(findings, counted)
 	judged = judgedOnOneOf(judged, counted, in.OtherChains())
 	judged.Notes = notes
 	return judged
@@ -211,7 +211,7 @@ func Ask(ctx context.Context, in Input) Result {
 // assessed, or that none was found, judged nothing, and naming a chain there
 // would describe a judgement that did not happen.
 func judgedOnOneOf(judged Result, counted tally, others int) Result {
-	if others == 0 || counted.asked == counted.unassessed {
+	if others == 0 || counted.stores() == counted.unassessed {
 		return judged
 	}
 	judged.Detail += fmt.Sprintf(", judged on the first address's chain, which %d other address(es) did not present", others)
@@ -226,7 +226,15 @@ type tally struct {
 	trusting   int
 	unassessed int
 	timedOut   int
+	// unchecked are the rows of programs that check no certificate - ADR169.
+	// They are rows asked, and no store was judged for them, so they are
+	// counted apart from both the stores and the stores that could not be read.
+	unchecked int
 }
+
+// stores is how many rows had a store to judge: every row asked but those of a
+// program that checks no certificate.
+func (t tally) stores() int { return t.asked - t.unchecked }
 
 // tallyOf counts the rows the verdict is built from. Every row is one store
 // asked, a probe that could not run included.
@@ -234,6 +242,8 @@ func tallyOf(rows []row, timedOut int) tally {
 	counted := tally{asked: len(rows), timedOut: timedOut}
 	for _, r := range rows {
 		switch {
+		case r.store.VerificationOff != nil:
+			counted.unchecked++
 		case r.store.TrustsPresentedChain == nil:
 			counted.unassessed++
 		case *r.store.TrustsPresentedChain:
@@ -466,6 +476,8 @@ func storesOf(rows []row) []report.TrustStore {
 // under one heading - ADR160.
 func summaryOf(store report.TrustStore) string {
 	switch {
+	// A row whose program checks no certificate opens with its own answer and
+	// carries the sentence its probe wrote, as a row that could not be read does.
 	case store.TrustsPresentedChain == nil:
 		return report.StoreOpening(store, "") + ": " + store.NotAssessed
 	case *store.TrustsPresentedChain:
@@ -561,22 +573,35 @@ func unaskable(descriptor Descriptor, err error) row {
 // binding here for the same reason: a sentence naming only the failures reads as
 // though everything else was fine, and one naming only the unknowns reads as
 // though nothing was established.
-func verdict(findings []report.Finding, asked, trusting, unassessed, timedOut int) Result {
-	if asked == 0 {
+//
+// A PROGRAM THAT CHECKS NO CERTIFICATE IS COUNTED APART - ADR169, decided by the
+// owner 2026-12-15. No store was judged for it, so it is neither a store that
+// trusts nor one that could not be read: it adds its own clause to whatever the
+// stores say, and on its own it makes the layer warn. A layer whose every store
+// could not be read stays unknown with that clause beside it, because nothing
+// about the chain was established.
+func verdict(findings []report.Finding, counted tally) Result {
+	if counted.asked == 0 {
 		// docs/20 rule 1: a runtime that is not installed sits outside the
 		// matrix. Finding none of them is not a failure of this machine.
 		return Result{Status: status.Unknown, Reason: status.ReasonNothingToCheck, Detail: noneHere}
 	}
 
+	asked, trusting, unassessed := counted.stores(), counted.trusting, counted.unassessed
 	distrusting := asked - trusting - unassessed
+	unchecked := uncheckedClause(counted.unchecked)
 	switch {
 	case distrusting > 0 && unassessed > 0:
 		return Result{Status: status.Fail, Detail: fmt.Sprintf(
 			"%d of %d store(s) do not trust the presented chain, and %d could not be assessed",
-			distrusting, asked, unassessed), Findings: findings}
+			distrusting, asked, unassessed) + unchecked, Findings: findings}
 	case distrusting > 0:
 		return Result{Status: status.Fail, Detail: fmt.Sprintf(
-			"%d of %d store(s) do not trust the presented chain", distrusting, asked), Findings: findings}
+			"%d of %d store(s) do not trust the presented chain", distrusting, asked) + unchecked, Findings: findings}
+	case asked == 0:
+		return Result{Status: status.Warn, Detail: fmt.Sprintf(
+			"certificate checking is switched off for %d program(s), so no store was asked", counted.unchecked),
+			Findings: findings}
 	case unassessed == asked:
 		// WHICH OF THE TWO HAPPENED, RATHER THAN ONE ANSWER FOR BOTH - R-5.
 		// A layer whose budget ran out was not refused anything, and sending
@@ -595,19 +620,31 @@ func verdict(findings []report.Finding, asked, trusting, unassessed, timedOut in
 		// ASKING. Nothing here produces access_denied any more, and the reason
 		// that is not a bug is written where the word is declared.
 		reason := status.ReasonUndetermined
-		if timedOut > 0 {
+		if counted.timedOut > 0 {
 			reason = status.ReasonTimeout
 		}
 		return Result{Status: status.Unknown, Reason: reason, Detail: fmt.Sprintf(
-			"none of the %d store(s) found could be assessed", asked), Findings: findings}
+			"none of the %d store(s) found could be assessed", asked) + unchecked, Findings: findings}
 	case unassessed > 0:
 		return Result{Status: status.Warn, Detail: fmt.Sprintf(
 			"%d of %d store(s) trust the presented chain, and %d could not be assessed",
-			trusting, asked, unassessed), Findings: findings}
+			trusting, asked, unassessed) + unchecked, Findings: findings}
+	case counted.unchecked > 0:
+		return Result{Status: status.Warn, Detail: fmt.Sprintf(
+			"all %d store(s) found trust the presented chain", asked) + unchecked, Findings: findings}
 	default:
 		return Result{Status: status.Pass, Detail: fmt.Sprintf(
 			"all %d store(s) found trust the presented chain", asked), Findings: findings}
 	}
+}
+
+// uncheckedClause is what the layer's sentence adds for the programs that
+// check no certificate, or nothing when there are none.
+func uncheckedClause(programs int) string {
+	if programs == 0 {
+		return ""
+	}
+	return fmt.Sprintf(", and certificate checking is switched off for %d program(s)", programs)
 }
 
 func (in Input) breach() string {

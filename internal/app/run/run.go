@@ -621,6 +621,15 @@ func maskTrustStore(r *redact.Redaction, finding *report.Finding) {
 	store.StorePath = r.Text(store.StorePath)
 	store.Instance = r.Text(store.Instance)
 	store.NotAssessed = r.Text(store.NotAssessed)
+	// THE FILE THAT SWITCHED A CHECK OFF IS A PATH LIKE StorePath, a .gitconfig
+	// or a pip.ini under somebody's account, so it goes through the same masking
+	// - and a copy, for the reason the command below is copied. The setting is a
+	// name the program's own documentation gives, never a value.
+	if store.VerificationOff != nil {
+		off := *store.VerificationOff
+		off.File = r.Text(off.File)
+		store.VerificationOff = &off
+	}
 	// THE DETAIL OF A REFUSAL NAMES A CERTIFICATE out of somebody else's chain,
 	// and a subject is where a host name lives when it is not in a URL - the
 	// reason maskTLSHandshake masks the subjects of the chain.

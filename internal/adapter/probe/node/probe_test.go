@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -227,6 +228,31 @@ func TestAChainUnderARootNodeHoldsIsTrusted(t *testing.T) {
 	}
 	if !slices.Equal(store.SelectedBy, []string{"PATH"}) {
 		t.Errorf("selected by %q, want PATH alone", store.SelectedBy)
+	}
+}
+
+// NODE_TLS_REJECT_UNAUTHORIZED=0 SWITCHES THE CHECK OFF and no list decides
+// anything - ADR169. Node compares the value with "0" alone, so the twins are
+// a value that only looks like a no and the variable left empty.
+func TestRejectUnauthorizedZeroChecksNoCertificate(t *testing.T) {
+	b := newBench(t)
+	answer := probe.Output{Stdout: answerOf(t, "v26.9.0", [][]byte{b.root}, nil, nil)}
+	stores, _ := rowsFor(t, answer, nil, Environment{RejectUnauthorized: "0"}, [][]byte{b.leaf, b.inter})
+	store := stores[0]
+	want := &report.VerificationOff{Setting: "NODE_TLS_REJECT_UNAUTHORIZED"}
+	if store.TrustsPresentedChain != nil || !reflect.DeepEqual(store.VerificationOff, want) ||
+		!strings.Contains(store.NotAssessed, "NODE_TLS_REJECT_UNAUTHORIZED is 0") {
+		t.Errorf("the row is %+v, want no verdict and the variable named", store)
+	}
+	row := report.Finding{Kind: report.FindingTrustStore, Summary: "node", Source: report.SourceDetected, TrustStore: &store}
+	if broken := row.Breach(); broken != "" {
+		t.Errorf("the row breaks the contract: %s", broken)
+	}
+	for _, value := range []string{"", "false", "00", "no"} {
+		stores, _ := rowsFor(t, answer, nil, Environment{RejectUnauthorized: value}, [][]byte{b.leaf, b.inter})
+		if store := stores[0]; store.VerificationOff != nil || store.TrustsPresentedChain == nil {
+			t.Errorf("NODE_TLS_REJECT_UNAUTHORIZED %q: got %+v, want the list's verdict", value, store)
+		}
 	}
 }
 

@@ -447,6 +447,9 @@ func trustStoreFrom(j *jsonTrustStore) *report.TrustStore {
 	if j.DefersTo != nil {
 		store.DefersTo = &report.StoreRef{Runtime: j.DefersTo.Runtime, Instance: j.DefersTo.Instance}
 	}
+	if j.VerificationOff != nil {
+		store.VerificationOff = &report.VerificationOff{Setting: j.VerificationOff.Setting, File: j.VerificationOff.File}
+	}
 	if j.Fix != nil {
 		store.Fix = &report.Fix{
 			Command:           j.Fix.Command,

@@ -38,4 +38,4 @@ Otwórz potem nowy terminal: `setx` dociera tylko do okien otwartych po jego uru
 
 ## Czego nie robić
 
-`NODE_TLS_REJECT_UNAUTHORIZED=0` i `npm config set strict-ssl false` całkiem wyłączają sprawdzanie certyfikatów. `L0` czyta `NODE_TLS_REJECT_UNAUTHORIZED`, więc raport pokazuje, gdy ktoś już to zrobił.
+`NODE_TLS_REJECT_UNAUTHORIZED=0` i `npm config set strict-ssl false` całkiem wyłączają sprawdzanie certyfikatów. `L0` czyta `NODE_TLS_REJECT_UNAUTHORIZED`, a wiersz node w macierzy zaufania mówi, że nie sprawdza żadnego certyfikatu, więc raport pokazuje, gdy ktoś już to zrobił.

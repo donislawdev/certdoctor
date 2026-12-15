@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/dns"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/adapter/render"
 	"github.com/donislawdev/certdoctor/internal/core/allowed"
 	corehandshake "github.com/donislawdev/certdoctor/internal/core/handshake"
@@ -135,7 +136,7 @@ func runAgainst(t *testing.T, target string, extra ...string) (shakes, probes in
 				return corehandshake.Presented{}, corehandshake.ErrRejected
 			}
 		},
-		trustProbes: func(bool) map[string]trust.Probe {
+		trustProbes: func(probe.Target) map[string]trust.Probe {
 			return map[string]trust.Probe{"git": func(context.Context, [][]byte) ([]report.TrustStore, error) {
 				probes++
 				return nil, nil

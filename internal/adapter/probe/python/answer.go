@@ -45,7 +45,7 @@ import (
 // sys.path itself, which -S left out, and imports from them nothing but pip.
 // pip's parser is built the way pip builds it, with no --help of its own -
 // src/pip/_internal/cli/base_command.py of pip 26.2.2 and 23.0.1, read
-// 2026-10-27 - holding only the five options asked about, under the section of
+// 2026-10-27 - holding only the six options asked about, under the section of
 // pip install; it skips a configured key with no option in it, as pip does for
 // every command. Nothing it prints reaches the answer, because a configuration
 // pip cannot read makes its parser print to stdout and exit.
@@ -72,6 +72,29 @@ import (
 // AND URLLIB3'S VERSION, because before 2 it cannot take truststore to an IP
 // address at all - OBS202, beside addressRefused. It is the urllib3 pip imports,
 // its own copy or the one a distribution puts in its place.
+//
+// AND WHAT EACH trusted-host ENTRY SWITCHES THE CHECK OFF FOR - ADR169.
+// PipSession.add_trusted_host mounts an adapter that does not verify under
+// build_url_from_netloc(entry) + "/", and + ":" when the entry names no port,
+// and requests picks the longest mounted prefix of the URL, both lower-cased -
+// src/pip/_internal/network/session.py of pip 20.0, 23.0.1 and 26.3, the same
+// https prefixes in all three, and get_adapter in requests' sessions.py, read
+// 2026-12-15. Its http prefixes never start an https URL, so they are left
+// out. The script builds the prefixes with pip's own parse_netloc and
+// build_url_from_netloc rather than call add_trusted_host, whose module holds
+// pip's session and downloader and is refused to a script by the guard on
+// child scripts. The target never reaches the script, ADR49: the prefixes come
+// back and are matched here. An entry with no host or a port that is not a
+// number has none - pip 26 stops on it, and an older pip mounts it where it
+// matches nothing, so the careful answer is the same.
+//
+// AND WHERE THOSE ENTRIES WERE SET, by pip's own rule: PIP_TRUSTED_HOST when it
+// is not empty, else the last file setting the key under [install], else under
+// [global], an empty value counting as set and then dropped -
+// _get_ordered_configuration_items in src/pip/_internal/cli/parser.py and
+// Configuration in src/pip/_internal/configuration.py of pip 26.3.1, and the
+// same in 20.0, 21.0 and 23.0.1, read 2026-12-15. pip 26 keeps the files apart
+// in _dictionary, older pips flatten them, so the script reads either shape.
 const script = `import base64, json, os, ssl, sys
 c = ssl.create_default_context()
 p = ssl.get_default_verify_paths()
@@ -85,6 +108,43 @@ answer = {
     'dir_default': p.openssl_capath,
     'der': [base64.b64encode(d).decode('ascii') for d in c.get_ca_certs(binary_form=True)],
 }
+def mounted(hosts):
+    from pip._internal.utils.misc import build_url_from_netloc, parse_netloc
+    out = []
+    for host in hosts:
+        try:
+            name, port = parse_netloc(host)
+        except ValueError:
+            name = None
+        prefixes = None
+        if name is not None:
+            url = build_url_from_netloc(host).lower()
+            prefixes = [url + '/'] + ([] if port else [url + ':'])
+        out.append({'entry': host, 'prefixes': prefixes})
+    return out
+def trusted_from(config):
+    from pip._internal.configuration import _normalize_name as norm
+    env = None
+    for name, val in config.get_environ_vars():
+        if norm(name) == 'trusted-host':
+            env = val
+    if env:
+        return {'env': True, 'file': None}
+    d = config._dictionary
+    if d and all(isinstance(v, dict) for v in d.values()):
+        files = list(d.items())
+    else:
+        files = [(f, {s + '.' + norm(n): v for s in cp.sections() for n, v in cp.items(s)})
+                 for fs in config._parsers.values() for f, cp in fs]
+    won = {}
+    for fname, keys in files:
+        for key in ('install.trusted-host', 'global.trusted-host'):
+            if key in keys:
+                won[key] = (fname, keys[key])
+    for key in ('install.trusted-host', 'global.trusted-host'):
+        if key in won and won[key][1]:
+            return {'env': False, 'file': won[key][0]}
+    return {'env': False, 'file': None}
 def about_pip():
     import contextlib, io, site
     facts, step = {}, 'pip'
@@ -104,7 +164,7 @@ def about_pip():
         from pip._internal.cli import cmdoptions
         from pip._internal.cli.parser import ConfigOptionParser
         parser = ConfigOptionParser(name='install', isolated=False, add_help_option=False)
-        for option in ('cert', 'proxy', 'no_proxy_env', 'use_new_feature', 'use_deprecated_feature'):
+        for option in ('cert', 'proxy', 'no_proxy_env', 'use_new_feature', 'use_deprecated_feature', 'trusted_host'):
             if hasattr(cmdoptions, option):
                 parser.add_option(getattr(cmdoptions, option)())
         with contextlib.redirect_stdout(io.StringIO()):
@@ -141,6 +201,11 @@ def about_pip():
             with _openssl._configure_context(told):
                 pass
             facts['truststore_loads'] = told.loads
+        step = 'trusted-host'
+        hosts = list(getattr(o, 'trusted_hosts', None) or [])
+        if hosts:
+            facts['trusted_hosts'] = mounted(hosts)
+            facts['trusted_host_from'] = trusted_from(parser.config)
     except BaseException as e:
         facts['failed'] = step + ': ' + type(e).__name__
     return facts
@@ -226,6 +291,25 @@ type pipAnswer struct {
 	// TruststoreLoads is what truststore loads off Windows and macOS - a nil
 	// entry for OpenSSL's defaults, or a file - and nil where it was not asked.
 	TruststoreLoads []*string `json:"truststore_loads"`
+	// TrustedHosts are pip's trusted-host entries with what pip mounts for each,
+	// and TrustedHostFrom where they were set. Both nil when there are none.
+	TrustedHosts    []trustedHost `json:"trusted_hosts"`
+	TrustedHostFrom *trustedFrom  `json:"trusted_host_from"`
+}
+
+// trustedHost is one trusted-host entry and the prefixes pip mounts its
+// unverified adapter under, lower-cased by Python. Prefixes is nil for an entry
+// pip refuses, which stops it before it connects anywhere.
+type trustedHost struct {
+	Entry    string   `json:"entry"`
+	Prefixes []string `json:"prefixes"`
+}
+
+// trustedFrom says where pip's trusted-host entries were set: PIP_TRUSTED_HOST,
+// or a configuration file, File nil when pip's own records did not name one.
+type trustedFrom struct {
+	Env  bool    `json:"env"`
+	File *string `json:"file"`
 }
 
 // ask runs the script and returns its answer, or the sentence a row says when

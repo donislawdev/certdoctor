@@ -85,6 +85,10 @@ type Settings struct {
 	// all - an empty value is an answer here, because git reads it as false.
 	Verify      string
 	VerifyLevel string
+	// VerifyWhere is the place the winning http.sslVerify was written: the
+	// configuration file's path, or GIT_CONFIG_KEY_<n> at the command level -
+	// ADR169, so a row whose check is off names where to switch it back on.
+	VerifyWhere string
 	// UseCAInfo and CheckRevoke are http.schannelUseSSLCAInfo and
 	// http.schannelCheckRevoke as written, read only when the backend is
 	// schannel - OBS183. Their levels say they were written at all.

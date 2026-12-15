@@ -202,11 +202,35 @@ func configFileStops(store *report.TrustStore, source file.Source, order configO
 		store.NotAssessed = unreadable
 		return true
 	case found != "":
-		store.NotAssessed = fmt.Sprintf("curl reads the configuration file %s on every run, and a line in it can name "+
-			"a CA file or switch a certificate check off - this program does not read it", found)
+		store.NotAssessed, store.VerificationOff = configFileSays(source, found)
 		return true
 	}
 	return false
+}
+
+// configFileSays is the sentence of a row whose build reads the configuration
+// file found, and what switched its check off when the file does for certain -
+// ADR169. Every other line of such a file is left unread, so without that
+// certainty the row stays one nobody could read, naming the line that said
+// insecure when one did.
+func configFileSays(source file.Source, found string) (string, *report.VerificationOff) {
+	unread := fmt.Sprintf("curl reads the configuration file %s on every run, and a line in it can name a CA file "+
+		"or switch a certificate check off - this program does not read it", found)
+	data, err := readConfig(source, found)
+	if err != nil {
+		return unread, nil
+	}
+	line, certain := insecureLine(data)
+	switch {
+	case certain:
+		return fmt.Sprintf("line %d of %s switches curl's certificate check off (insecure), so curl accepts whatever "+
+				"certificate a server sends and no store decides anything", line, found),
+			&report.VerificationOff{Setting: "insecure", File: found}
+	case line > 0:
+		return unread + fmt.Sprintf(" beyond line %d, which says insecure where another line could stop curl before it, "+
+			"turn the check back on or read another file", line), nil
+	}
+	return unread, nil
 }
 
 // judgedByThisAccount writes the row of a Schannel build - ADR108 part 4.

@@ -62,6 +62,8 @@ const (
 	TrustsYes   Key = "matrix.yes"
 	TrustsNo    Key = "matrix.no"
 	TrustsNot   Key = "matrix.notassessed"
+	// TrustsUnchecked is a program that checks no certificate (ADR169).
+	TrustsUnchecked Key = "matrix.unchecked"
 
 	ReportFor     Key = "report.for"
 	MatrixCard    Key = "matrix.card"
@@ -304,14 +306,15 @@ var english = map[Key]string{
 	LayersHead:   "Layers",
 	FindingsHead: "Findings",
 
-	ColTrusts:   "Trusts this chain",
-	ColRuntime:  "Runtime",
-	ColInstance: "Where",
-	ColAnchors:  "Anchors",
-	ColChosen:   "Found by",
-	TrustsYes:   "Yes",
-	TrustsNo:    "No",
-	TrustsNot:   "Not assessed",
+	ColTrusts:       "Trusts this chain",
+	ColRuntime:      "Runtime",
+	ColInstance:     "Where",
+	ColAnchors:      "Anchors",
+	ColChosen:       "Found by",
+	TrustsYes:       "Yes",
+	TrustsNo:        "No",
+	TrustsNot:       "Not assessed",
+	TrustsUnchecked: "Check is off",
 
 	ReportFor:     "Report for",
 	MatrixCard:    "Trust stores on this machine",
