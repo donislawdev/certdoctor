@@ -31,8 +31,8 @@ then does the part no other tool does: it asks **each trust store on the machine
 whether it trusts what the server presented, and prints the command that would fix each store that
 does not, with the real paths from your machine in it. `curl -v` and `openssl s_client` answer for
 one program. Cert Doctor answers for the Windows store or the Linux CA bundle, every Java installation,
-every `git`, every `curl`, every `node`, every Python and the `pip` of each it finds - and tells you
-whether the fault is on this machine at all.
+every `git`, every `curl`, every `node`, every Python and the `pip` of each it finds, and .NET and
+PowerShell on Windows - and tells you whether the fault is on this machine at all.
 
 ⭐ **If it ended a "works on my machine" argument, leave a star.** That is how the next person
 staring at `PKIX path building failed` finds out it exists.
@@ -43,8 +43,9 @@ staring at `PKIX path building failed` finds out it exists.
   intermediate certificate is named as the server's fault, with the evidence to paste into a ticket.
 - **One row per trust store, not per runtime** - the Windows store as your account sees it and as
   services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `node`,
-  Python and `pip` it finds. On the machine it was built on, one run in November 2026 read seventeen
-  stores, eight of them Java runtimes.
+  Python and `pip` it finds, and on Windows .NET, PowerShell 7 and Windows PowerShell. On the
+  machine it was built on, one run in November 2026 read seventeen stores, eight of them Java
+  runtimes.
 - **Print the command that fixes each store** - `certutil`, `keytool` with the real `cacerts` path of
   that JDK, an append to git's own bundle - and say when it needs administrator rights. It prints
   them. It never runs them.
@@ -562,9 +563,10 @@ what it was given is not something it can read.
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
 
-- **The trust matrix knows seven families today** - the platform store on Windows and Linux, Java,
-  `git`, `curl`, Node.js, Python and `pip`. OpenSSL comes next, then .NET and
-  PowerShell, Docker, Maven and Gradle, and apt. A Python started through an app alias in
+- **The trust matrix knows ten families today** - the platform store on Windows and Linux, Java,
+  `git`, `curl`, Node.js, Python and `pip`, and .NET, PowerShell 7 and Windows PowerShell on
+  Windows. OpenSSL comes next, then .NET and PowerShell on Linux and macOS, Docker, Maven and
+  Gradle, and apt. A Python started through an app alias in
   `WindowsApps` was measured with the Python install manager, not with Python from the Microsoft
   Store. OpenSSL's strict rules are applied as OpenSSL 3 has them, and two of them were measured
   against Python - the rest are read from OpenSSL's source. A family it does not know is not asked,

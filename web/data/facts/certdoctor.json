@@ -270,7 +270,10 @@
     "curl",
     "node",
     "python",
-    "pip"
+    "pip",
+    "dotnet",
+    "pwsh",
+    "powershell"
   ],
   "tools": {
     "categories": [

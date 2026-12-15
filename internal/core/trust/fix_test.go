@@ -76,10 +76,24 @@ func aRefusedRowFor(descriptor Descriptor) report.TrustStore {
 // the half that is missing is the half the product is named for. It fails at the
 // moment a fourth descriptor is declared, which is exactly when somebody is in a
 // position to write the template.
+//
+// A RUNTIME WHOSE PROBE ONLY DEFERS IS FIXED THROUGH THE STORE IT POINTS AT -
+// decided by the owner 2026-12-15, ADR170. Its rows take the answer of this
+// account's Windows store and point at that row's command, as curl on Schannel
+// does, so the command checked is the store's, and the runtime's own row has
+// to take the store's refusal and name it. A family missing from onlyDefers
+// still needs a command of its own.
 func TestEveryDeclaredRuntimeCanBeFixed(t *testing.T) {
 	for _, descriptor := range All() {
 		t.Run(descriptor.ID, func(t *testing.T) {
-			fix, _ := fixFor(aRefusedRowFor(descriptor), true, false, aMachine())
+			row := aRefusedRowFor(descriptor)
+			if onlyDefers[descriptor.Runtime] {
+				var problem string
+				if row, problem = throughItsStore(descriptor.Runtime, thisAccountsStore); problem != "" {
+					t.Fatalf("runtime %q defers and %s", descriptor.Runtime, problem)
+				}
+			}
+			fix, _ := fixFor(row, true, false, aMachine())
 			if fix == nil {
 				t.Fatalf("runtime %q is asked by a probe and has no remediation template, so its rows can be "+
 					"diagnosed and never acted on", descriptor.Runtime)
@@ -93,6 +107,48 @@ func TestEveryDeclaredRuntimeCanBeFixed(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// onlyDefers are the runtimes whose probe writes nothing but rows deferring to
+// this account's Windows store - ADR170. A runtime joins it by a decision about
+// this guard, not by convenience.
+var onlyDefers = map[string]bool{"dotnet": true, "pwsh": true, "powershell": true}
+
+var thisAccountsStore = report.StoreRef{Runtime: report.RuntimeSystemStore, Instance: report.InstanceCurrentUser}
+
+// throughItsStore settles a deferring row of runtime against a refusing row for
+// this account's store, and returns that store's row - the one whose command
+// the runtime's row points at - or what went wrong on the way.
+func throughItsStore(runtime string, ref report.StoreRef) (report.TrustStore, string) {
+	store := aPlatformStore(report.InstanceCurrentUser)
+	deferring := report.TrustStore{
+		Runtime:     runtime,
+		Instance:    `C:\Program Files\dotnet\dotnet.exe`,
+		SelectedBy:  []string{"PATH"},
+		StoreForm:   report.StoreSystem,
+		DefersTo:    &ref,
+		NotAssessed: "it judges by system-store CurrentUser",
+	}
+	settled := settleDeferred([]row{{store: store}, {store: deferring}}, false)[1]
+	if !answered(&settled.store, false) || settled.store.TrustFailure != report.UnknownAuthority {
+		return report.TrustStore{}, "its row did not take the refusal of the store it points at"
+	}
+	if !strings.Contains(settled.summary, "it judges by system-store CurrentUser") {
+		return report.TrustStore{}, "its row does not name the store whose command it points at: " + settled.summary
+	}
+	return store, ""
+}
+
+// TestTheCanaryADeferringRowThatReachesNoStoreIsCaught is the other side of the
+// branch above: a deferring row pointing at a store this run has no row for
+// takes no refusal and points at no command, and the guard has to say so.
+func TestTheCanaryADeferringRowThatReachesNoStoreIsCaught(t *testing.T) {
+	if _, problem := throughItsStore("dotnet", report.StoreRef{Runtime: report.RuntimeSystemStore, Instance: "Elsewhere"}); problem == "" {
+		t.Error("a row deferring to a store with no row passed as if it pointed at a command")
+	}
+	if _, problem := throughItsStore("dotnet", thisAccountsStore); problem != "" {
+		t.Errorf("the twin, deferring to this account's store, was refused: %s", problem)
 	}
 }
 

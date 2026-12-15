@@ -2,13 +2,13 @@
 title: Macierz zaufania
 slug: macierz-zaufania
 seoTitle: Macierz zaufania - które magazyny na tej maszynie odmawiają
-description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, pakiet Linuksa, każdy JDK, git, curl, node, Python i pip - i wypisuje naprawę dla każdego."
+description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, Linux, JDK, git, curl, node, Python, pip, .NET, PowerShell - i wypisuje naprawę dla każdego."
 lead: "Przeglądarka działa, curl działa, aplikacja nie. To kilka magazynów zaufania, które się nie zgadzają, a macierz zaufania pokazuje które."
 ---
 
 ## Dlaczego odpowiedzi jest więcej niż jedna
 
-Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą. Python i pip czytają listę, z którą je skonfigurowano. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
+Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą. Python i pip czytają listę, z którą je skonfigurowano. .NET i PowerShell na Windowsie pytają magazyn Windows. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
 
 Macierz zaufania zadaje każdemu z nich to samo pytanie o ten sam łańcuch: czy ten magazyn ufa temu, co pokazał serwer?
 
@@ -26,6 +26,7 @@ Jeden wiersz na magazyn, a nie na środowisko:
 | `node` | każdy `node` w PATH, według listy, której ufa ta binarka |
 | `python` | każdy Python w PATH, według listy, której ufa jego moduł `ssl` |
 | `pip` | `pip` każdego Pythona, według jego własnej reguły |
+| `dotnet`, `pwsh`, `powershell` | na Windowsie każdy `dotnet`, PowerShell 7 i Windows PowerShell w PATH, według magazynu Windows tego konta |
 
 Raport wymienia rodziny, o które pytał, więc brakujący wiersz zawsze znaczy, że nikt nie patrzył, a nigdy, że magazyn się zgodził. Na maszynie, na której powstał Cert Doctor, jeden przebieg w listopadzie 2026 przeczytał siedemnaście magazynów, w tym osiem środowisk Javy.
 
@@ -58,7 +59,7 @@ Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`
 
 ## Gdy wiersz wskazuje inny
 
-Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu.
+Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Tak samo robią .NET, PowerShell 7 i Windows PowerShell na Windowsie. W odróżnieniu od curla nie sprawdzają, czy certyfikat unieważniono, dlatego `Invoke-WebRequest` potrafi się połączyć tam, gdzie curl zatrzymuje się na sprawdzaniu unieważnienia. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu.
 
 ## Gdy program niczego nie sprawdza
 
