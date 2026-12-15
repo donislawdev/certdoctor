@@ -45,9 +45,29 @@ This file records only what a person would notice by running the program. Intern
   programs will trust the server. These programs trust what your account's Windows store trusts,
   so each row gives the answer of that store's row and points at its command. Unlike curl on
   Windows, they do not check whether a certificate was revoked.
+- The trust matrix has a row for every `npm` on PATH. An npm with no list of its own trusts what
+  the node it runs on trusts, so its row gives that node's answer and points at its command. An npm
+  given a list of its own, by `cafile` or by `ca` in an `.npmrc` file, trusts that list alone,
+  `NODE_EXTRA_CA_CERTS` and `NODE_USE_SYSTEM_CA` left out, so its row judges that list, and for
+  `cafile` gives the command that appends the certificate to that file. `strict-ssl` set to false
+  is named as a program that checks no certificate. Cert Doctor reads npm's configuration as npm 8
+  and later read it - npm's defaults, the `npmrc` inside npm, the global `npmrc`, your `.npmrc`
+  and the `npm_config_` variables. A project's own `.npmrc` is not read, because which one npm
+  uses depends on the directory it is started in. An npm older than 8, a `ca` set in an
+  `npm_config_ca` variable, or a configuration Cert Doctor cannot read the way npm would gives a
+  row that says why it was not judged.
 
 ### Changed
 
+- A program the trust layer starts that does not end when its time runs out - one stuck on a
+  network drive, or an app alias waiting on an install - no longer keeps the whole run waiting.
+  Cert Doctor stops waiting for it 3 seconds after its time limit, and that program's family is
+  reported as not assessed, saying it was still waiting.
+- A server that closes the connection during the TLS handshake, without a TLS alert, is now
+  reported as undetermined (exit code 5) rather than failed (exit code 4), and the top line says
+  the connection was closed during the handshake and that running the diagnosis again may get
+  further. Until now it was blamed on the server, although a network device or a busy server
+  drops a connection the same way.
 - A node or pip that checks no certificate is no longer judged by its own list, so a refusal there
   no longer fails the trust layer - that program would connect anyway. A git that checks none is
   no longer counted as a store that could not be assessed, so when it is the only program found,

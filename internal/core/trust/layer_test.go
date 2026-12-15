@@ -775,6 +775,53 @@ func TestAProbeFallingOverTakesOnlyItsOwnFamilyWithIt(t *testing.T) {
 	}
 }
 
+// TestAFamilyThatNeverAnswersIsLeftBehind is OBS262 at this layer: a probe
+// that does not return when its time is up - a program start the system never
+// came back from - takes its own family's row and nothing else.
+//
+// THE CANARY IS THE BOUND. A layer that waited for every family would come back
+// only when the stuck probe gave up after ten seconds. This one comes back three
+// seconds after its deadline, which is what makes the test take that long.
+func TestAFamilyThatNeverAnswersIsLeftBehind(t *testing.T) {
+	yesTrusts := true
+	free := make(chan struct{})
+	defer close(free)
+
+	in := full()
+	in.Now = time.Now
+	in.Probes = map[string]Probe{
+		descriptors[0].ID: func(context.Context, [][]byte) ([]report.TrustStore, error) {
+			select {
+			case <-free:
+			case <-time.After(10 * time.Second):
+			}
+			return nil, nil
+		},
+		descriptors[1].ID: func(context.Context, [][]byte) ([]report.TrustStore, error) {
+			return []report.TrustStore{aStore("git", "standing", &yesTrusts, "")}, nil
+		},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	began := time.Now()
+	got := Ask(ctx, in)
+	if elapsed := time.Since(began); elapsed > 8*time.Second {
+		t.Fatalf("the layer came back after %v - it waited for the family that never answered", elapsed)
+	}
+	left, stood := false, false
+	for _, finding := range got.Findings {
+		if finding.Kind != report.FindingTrustStore {
+			continue
+		}
+		left = left || strings.Contains(finding.TrustStore.NotAssessed, "stopped waiting for it")
+		stood = stood || finding.TrustStore.Instance == "standing"
+	}
+	if !left || !stood {
+		t.Errorf("the family left behind has its row: %v, the family beside it has its row: %v - want both", left, stood)
+	}
+}
+
 // TestOurOwnCodeFallingOverAroundAProbeIsTheLayersDefect is the error fanout.Over
 // hands back, which askProbe never produces - R-1, the rule L3 and L4 follow.
 //

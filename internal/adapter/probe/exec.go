@@ -27,6 +27,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/donislawdev/certdoctor/internal/core/fanout"
 )
 
 // OutputLimit caps how much of a child's output is kept, per stream.
@@ -179,8 +181,20 @@ func start(ctx context.Context, env []string, executable string, args ...string)
 	command.WaitDelay = waitDelay
 	command.SysProcAttr = ownGroup()
 	command.Cancel = func() error { return endGroup(command.Process) }
+	return finish(ctx, executable, command.Run, &stdout, &stderr)
+}
 
-	err := command.Run()
+// finish waits for run - the command's Run - and turns how it ended into what
+// start hands back.
+//
+// NOTHING IS READ FROM stdout OR stderr ONCE THIS PROGRAM STOPPED WAITING. The
+// Run left behind may still be copying into them, so the answer is the error
+// alone.
+func finish(ctx context.Context, executable string, run func() error, stdout, stderr *cappedWriter) (Output, error) {
+	err, gone := runWithin(ctx, run)
+	if gone != nil {
+		return Output{}, fmt.Errorf("%s %w", executable, gone)
+	}
 
 	out := Output{
 		Stdout: string(stdout.kept),
@@ -229,6 +243,34 @@ func start(ctx context.Context, env []string, executable string, args ...string)
 		// The question could not be put: no such file, not executable, cancelled.
 		return Output{}, err
 	}
+}
+
+// runWithin calls run - a command's Run - and returns its error as ran, or as gone why
+// this program stopped waiting before Run came back - OBS262, decided by the
+// owner 2026-12-15.
+//
+// A START THE SYSTEM NEVER RETURNS FROM HAS NO PROCESS TO STOP. Measured with
+// probe S42 on Windows Server 2025: CreateProcess on a Python install manager
+// alias did not return, in session 0 and at the console alike, while the
+// PowerShell alias beside it started within a second. The context cannot reach
+// inside that call, so Run is left behind fanout.Grace after the deadline, and
+// its answer, if it ever comes, is thrown away. CommandContext then kills the
+// late process, because its context is long done.
+//
+// gone wraps ctx's error, so a caller reading the deadline off an error reads
+// the same fact it reads for a program stopped in time.
+func runWithin(ctx context.Context, run func() error) (ran, gone error) {
+	stop, release := fanout.GiveUp(ctx)
+	defer release()
+	answers, finished, fell := fanout.Within(stop, 1, func(int) error { return run() })
+	switch {
+	case fell != nil:
+		return nil, fell
+	case !finished[0]:
+		return nil, fmt.Errorf("had not come back %v after its time ran out, and this program stopped waiting for it: %w",
+			fanout.Grace, ctx.Err())
+	}
+	return answers[0], nil
 }
 
 // cappedWriter keeps at most OutputLimit bytes and remembers that more arrived.

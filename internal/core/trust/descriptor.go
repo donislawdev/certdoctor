@@ -255,6 +255,37 @@ var descriptors = []Descriptor{
 			"to the Windows store was not measured, because that needs the owner at the machine.",
 	},
 	{
+		ID:      report.RuntimeNpm,
+		Runtime: report.RuntimeNpm,
+		AskedBy: report.RuntimeNode,
+		TrustSource: "what each npm on PATH trusts, as its configuration decides - the lists of the node it runs on, " +
+			"unless ca or cafile gives it a list of its own, which then replaces them whole, and no list at all when " +
+			"strict-ssl is false; read from the npmrc inside npm, the global and the user's configuration files and " +
+			"the npm_config_ variables, and only a self-signed certificate ends a chain",
+		Source: Measured,
+		Evidence: "Measured 2026-12-15 with probe S43, thirty-six cases and a thirty-seventh over the network, with a " +
+			"request over loopback as the signal: npm 8.19.4 on node 16, 10.8.2 on node 20, and 11.21.3 and 12.2.3 on " +
+			"node 26.15.0 in Linux images, and 11.21.3 and 12.2.3 on the owner's machine, each came out as this program " +
+			"reads it, and npm 6.14.18 differed in four. A list from ca or cafile replaced the node's lists, " +
+			"NODE_EXTRA_CA_CERTS and NODE_USE_SYSTEM_CA included, an intermediate alone in it was refused, ca set to " +
+			"nothing trusted nothing, a ca of null in the user's file put the node's lists back over a cafile in the " +
+			"global one, a cafile naming no file was passed over, and NODE_TLS_REJECT_UNAUTHORIZED=0 changed nothing. " +
+			"Read beside it in npm 12.2.3, workspaces/config/lib - the order of the places, loadEnv, parseField and " +
+			"envReplace - and the definitions of ca, cafile and strict-ssl, in ini 7.0.0, lib/ini.js, and in " +
+			"npm-registry-fetch 20.0.2, which hands ca and strictSSL on and nothing else about trust. Which npm a " +
+			"launcher on PATH starts, and on which node, is read from the launcher: on Windows the npm.cmd Node's " +
+			"installer writes, which starts the npm installed under npm's prefix when there is one, and the one npm " +
+			"writes for itself, and elsewhere a link to npm's bin/npm-cli.js and the node its first line names. Not " +
+			"followed: the project's .npmrc and the directory npm is started in, which belong to whoever types the " +
+			"command - cmd.exe also looks there for node before PATH - and an npm older than 8.",
+		FixSource: Measured,
+		FixEvidence: "Measured 2026-12-15 with probe S43: a root in the file cafile named was trusted by every npm " +
+			"measured, so the command appends the certificate to that file, which npm reads whole each time it starts. " +
+			"A list written as ca in a configuration file gets no command. An npm on its node's lists takes the node " +
+			"row's commands, and S43 measured both reaching npm: a root in the file NODE_EXTRA_CA_CERTS named, and " +
+			"one in the platform's store under NODE_USE_SYSTEM_CA=1.",
+	},
+	{
 		ID:      report.RuntimePython,
 		Runtime: report.RuntimePython,
 		TrustSource: "what each interpreter's ssl module trusts by default, as the interpreter lists it - the file " +

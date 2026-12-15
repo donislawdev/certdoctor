@@ -684,6 +684,65 @@ func TestADeferringRowRefusesWhatItMustRefuse(t *testing.T) {
 	}
 }
 
+// anNpmOnItsNode is an npm told nothing of its own, pointing at the node it runs
+// with, as the trust layer writes it once that row has answered - ADR173.
+func anNpmOnItsNode() TrustStore {
+	return TrustStore{
+		Runtime:              RuntimeNpm,
+		Instance:             `C:\Program Files\nodejs\npm.cmd`,
+		StoreForm:            StoreBuiltin,
+		DefersTo:             &StoreRef{Runtime: RuntimeNode, Instance: `C:\Program Files\nodejs\node.exe`},
+		TrustsPresentedChain: trusts(true),
+		SelectedBy:           []string{"PATH"},
+	}
+}
+
+// AN npm ROW MAY POINT AT ITS NODE, AND NO OTHER ROW MAY - ADR173. The accepted
+// shapes come first, so a contract refusing every pointer at a node, or every
+// command beside npm's compiled-in list, fails here as surely as one accepting
+// the refusals below.
+func TestOnlyAnNpmRowPointsAtItsNode(t *testing.T) {
+	store := anNpmOnItsNode()
+	if got := store.breach(); got != "" {
+		t.Fatalf("an npm row pointing at its node was refused: %q", got)
+	}
+	judged := anNpmOnItsNode()
+	judged.DefersTo, judged.TrustsPresentedChain, judged.TrustFailure = nil, trusts(false), UnknownAuthority
+	judged.Fix = &Fix{Command: `setx NODE_EXTRA_CA_CERTS "<certificate.pem>"`, Placeholders: []string{"<certificate.pem>"}}
+	if got := judged.breach(); got != "" {
+		t.Fatalf("an npm row judging its node's list with the node's command was refused: %q", got)
+	}
+	cases := []struct {
+		name  string
+		spoil func(*TrustStore)
+		says  string
+	}{
+		{"a node row pointing at a node", func(s *TrustStore) { s.Runtime = RuntimeNode }, "or for npm the node"},
+		{"no node named", func(s *TrustStore) { s.DefersTo.Instance = "" }, "without saying which node"},
+		{"a list of its own beside the pointer", func(s *TrustStore) {
+			s.StoreForm, s.StorePath = StoreFile, `C:\Users\jdoe\certs\npm.pem`
+		}, "names a list of its own"},
+		{"the platform's form beside the pointer", func(s *TrustStore) { s.StoreForm = StoreSystem }, "names a list of its own"},
+		{"a command beside the pointer", func(s *TrustStore) {
+			s.TrustsPresentedChain, s.TrustFailure = trusts(false), UnknownAuthority
+			s.Fix = &Fix{Command: `setx NODE_EXTRA_CA_CERTS "<certificate.pem>"`, Placeholders: []string{"<certificate.pem>"}}
+		}, "is not a file"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			store := anNpmOnItsNode()
+			c.spoil(&store)
+			got := store.breach()
+			if got == "" {
+				t.Fatalf("%s was accepted", c.name)
+			}
+			if !strings.Contains(got, c.says) {
+				t.Errorf("the refusal does not name what it defends: %q, wanted it to mention %q", got, c.says)
+			}
+		})
+	}
+}
+
 // The registry of store forms, checked the same way every other closed list in
 // this package is: a value outside it is a defect in our translation, not news.
 func TestEveryStoreFormHasAMeaning(t *testing.T) {

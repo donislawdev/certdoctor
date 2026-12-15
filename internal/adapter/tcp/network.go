@@ -107,6 +107,14 @@ func Classify(err error) error {
 	return failure(err)
 }
 
+// Reset says the operating system reported the connection reset - by its own
+// error number for this platform, never by text, and never as the default that
+// failure falls back on. L4 asks it of a handshake that failed (OBS263): a
+// reset is the wire, not a server refusing.
+func Reset(err error) bool {
+	return errors.Is(platformFailure(err), tcp.ErrReset)
+}
+
 // Target is the address L3 will dial, spelled the one way both the allowed set
 // and the dialler will see it.
 //

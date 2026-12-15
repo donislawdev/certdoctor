@@ -125,12 +125,20 @@ func TestABadSignatureAfterTheChainWasReadIsStillTheServers(t *testing.T) {
 func TestTheLibraryEndingTheHandshakeIsToldFromTheServerEndingIt(t *testing.T) {
 	for _, theirs := range []error{
 		&net.OpError{Op: "remote error", Err: errors.New("handshake failure")},
-		io.EOF,
-		fmt.Errorf("reading a record: %w", io.ErrUnexpectedEOF),
 		tls.RecordHeaderError{Msg: "first record does not look like a TLS handshake"},
 	} {
 		if got := failure(theirs, false); !errors.Is(got, core.ErrRejected) {
-			t.Errorf("%#v came from the server or the wire and mapped to %v", theirs, got)
+			t.Errorf("%#v came from the server and mapped to %v", theirs, got)
+		}
+	}
+	// A CLOSED CONNECTION IS THE WIRE - OBS263: neither the library's own
+	// decision nor a refusal, before the certificates were read or after.
+	for _, closed := range []error{io.EOF, fmt.Errorf("reading a record: %w", io.ErrUnexpectedEOF)} {
+		for _, read := range []bool{false, true} {
+			var dropped core.Dropped
+			if got := failure(closed, read); !errors.As(got, &dropped) || dropped.Words != closedWithoutAlert {
+				t.Errorf("%#v (read %t) mapped to %v", closed, read, got)
+			}
 		}
 	}
 

@@ -100,9 +100,10 @@ ADDRESS = "certdoctor.donislawdev.com"
 LABELS = {
     "system-store": "system store",
     "git": "git",
-    "java": "every JDK and JRE",
+    "java": "JDKs and JREs",
     "curl": "curl",
     "node": "Node.js",
+    "npm": "npm",
     "python": "Python",
     "pip": "pip",
     "dotnet": ".NET",

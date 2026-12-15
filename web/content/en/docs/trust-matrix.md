@@ -1,13 +1,13 @@
 ---
 title: The trust matrix
 seoTitle: Trust matrix - which trust stores on this machine refuse
-description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, Python, pip, .NET, PowerShell - and prints the fix for each."
+description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, npm, Python, pip, .NET, PowerShell - and prints the fix for each."
 lead: "The browser works, curl works, the application does not. That is several trust stores disagreeing, and the trust matrix shows which."
 ---
 
 ## Why there is more than one answer
 
-Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
+Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list, and npm trusts that list unless its configuration gives it one of its own. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
 
 The trust matrix asks each of them the same question about the same chain: does this store trust what the server presented?
 
@@ -23,6 +23,7 @@ One row per store, not per runtime:
 | `git` | every `git` it finds, and the bundle each one reads |
 | `curl` | every `curl` it finds, and which store each one reads |
 | `node` | every `node` on PATH, by the list that binary trusts |
+| `npm` | every `npm` on PATH, by the list of the node it runs on, or by the list its configuration gives it |
 | `python` | every Python on PATH, by the list its `ssl` module trusts |
 | `pip` | the `pip` of each Python, by its own rule |
 | `dotnet`, `pwsh`, `powershell` | on Windows, every `dotnet`, PowerShell 7 and Windows PowerShell on PATH, by this account's Windows store |
@@ -58,7 +59,13 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 
 ## When a row points at another
 
-A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row.
+A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row. An `npm` given no list of its own trusts what the node it runs on trusts, so its row points at that node's row and command.
+
+## How npm's configuration is read
+
+Cert Doctor reads npm's configuration as npm 8 and later read it: npm's defaults, the `npmrc` file inside npm, the global `npmrc`, your `.npmrc` and the `npm_config_` variables, with a later place winning over an earlier one. A list npm is given replaces every list its node would trust, `NODE_EXTRA_CA_CERTS` included, so an npm with `cafile` or `ca` set is judged by that list alone. For `cafile` the row gives the command that appends the certificate to the file it names, which npm reads each time it starts. A list written into `.npmrc` as `ca` gets no command, because a certificate file appended to `.npmrc` would not be read as one.
+
+A project's own `.npmrc` is not read, because which one npm uses depends on the directory it is started in. An npm older than 8, a `ca` set in an `npm_config_ca` variable, or a configuration Cert Doctor cannot read the way npm would gives a row that says why it was not judged.
 
 ## When a program checks nothing
 
@@ -68,6 +75,7 @@ A program can be set up to accept whatever certificate a server sends. Its conne
 |---|---|
 | git | `GIT_SSL_NO_VERIFY` set to any value, or `http.sslVerify` set to false in git's configuration |
 | node | `NODE_TLS_REJECT_UNAUTHORIZED=0`. Code that asks for the check itself still gets it |
+| npm | `strict-ssl` set to false in an `.npmrc` file or an `npm_config_strict_ssl` variable. `NODE_TLS_REJECT_UNAUTHORIZED=0` does not reach npm, which asks for the check itself |
 | pip | `trusted-host` in a pip configuration file, or `PIP_TRUSTED_HOST`, when it names the server you diagnose |
 | curl | `insecure` in curl's configuration file, such as `.curlrc`, when nothing else in that file could change it |
 

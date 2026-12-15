@@ -144,6 +144,29 @@ func (n NotOpened) Error() string {
 	return "the second connection made for the handshake did not open (" + n.Words + ")"
 }
 
+// Dropped - THE CONNECTION WAS RESET OR CLOSED DURING THE HANDSHAKE, with no TLS
+// alert to say the server refused it - OBS263, decided by the owner 2026-12-15.
+//
+// IT WAS COUNTED AS A REFUSAL AND IT IS NOT ONE. Measured 2026-12-15 on
+// incomplete-chain.badssl.com while that server was unsteady: three runs gave
+// three answers, and the first said the server refused every TLS version and
+// cipher suite - two resets in a row - while curl got its page. A server that
+// refuses says so with an alert; a reset or a closed connection is the wire, a
+// load balancer or a server restarting, and nothing it says can be held against
+// the server's TLS. The price, named: a server that refuses by closing without
+// an alert is now unknown rather than failing - the safe direction.
+//
+// A TYPE RATHER THAN A SENTINEL for NotOpened's reason: it carries which of the
+// two happened, named by the connecting adapter's error values (inviolable rule
+// 19).
+type Dropped struct {
+	Words string
+}
+
+func (d Dropped) Error() string {
+	return "the connection was closed during the TLS handshake (" + d.Words + ")"
+}
+
 // Certificate is one certificate as this program reports it.
 //
 // IT IS OUR OWN TYPE AND NOT crypto/x509's, deliberately. The core never parses

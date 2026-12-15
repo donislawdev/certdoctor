@@ -189,6 +189,10 @@ type unheard struct {
 	// their TLS. firstUnopened is the first such address's account.
 	unopened      int
 	firstUnopened NotOpened
+	// dropped WERE RESET OR CLOSED DURING THE HANDSHAKE WITHOUT AN ALERT -
+	// Dropped, OBS263. firstDropped is the first such address's account.
+	dropped      int
+	firstDropped Dropped
 }
 
 // count records one address that did not complete a handshake.
@@ -198,6 +202,7 @@ type unheard struct {
 func (u *unheard) count(err error) {
 	var ended EndedHere
 	var unopened NotOpened
+	var dropped Dropped
 	switch {
 	case errors.Is(err, errNotAttempted):
 		u.skipped++
@@ -215,6 +220,11 @@ func (u *unheard) count(err error) {
 			u.firstUnopened = unopened
 		}
 		u.unopened++
+	case errors.As(err, &dropped):
+		if u.dropped == 0 {
+			u.firstDropped = dropped
+		}
+		u.dropped++
 	}
 }
 
@@ -253,6 +263,14 @@ func (u unheard) settle(graded *Result, addresses int) bool {
 		graded.Status = status.Unknown
 		graded.Reason = status.ReasonTransportError
 		graded.Detail = unopenedDetail(u.unopened, addresses, u.firstUnopened.Words)
+	case u.dropped > 0:
+		// THE HANDSHAKE STARTED AND THE WIRE ENDED IT - Dropped, OBS263, decided
+		// by the owner. The same reason and the same rung of the verdict as
+		// NotOpened: no alert said the server refused, so nothing about its TLS
+		// was established.
+		graded.Status = status.Unknown
+		graded.Reason = status.ReasonTransportError
+		graded.Detail = droppedDetail(u.dropped, addresses, u.firstDropped.Words)
 	default:
 		return false
 	}
@@ -514,6 +532,7 @@ func certificatesFor(chain []Certificate) []report.Certificate {
 func reasonFor(err error) string {
 	var ended EndedHere
 	var unopened NotOpened
+	var dropped Dropped
 	switch {
 	case err == nil:
 		return "the handshake did not complete and no reason was given, which is a defect on our side"
@@ -523,6 +542,8 @@ func reasonFor(err error) string {
 		return "this address is not in the set of places this run may connect to"
 	case errors.As(err, &unopened):
 		return "layer L3 connected to this address, and " + unopened.Error()
+	case errors.As(err, &dropped):
+		return dropped.Error() + noAlert
 	case errors.Is(err, ErrTimeout):
 		return "nothing answered before the deadline"
 	case errors.As(err, &ended):
@@ -560,6 +581,19 @@ func unopenedDetail(unopened, total int, words string) string {
 	return fmt.Sprintf("no TLS handshake could start with %d of %d address(es): layer L3 connected to them, "+
 		"and the second connection made for the handshake did not open (%s) - so what the server presents "+
 		"was not established, and running the diagnosis again may get further", unopened, total, words)
+}
+
+// noAlert is what a dropped handshake leaves open - Dropped, OBS263.
+const noAlert = ", and no TLS alert said the server refused it"
+
+// droppedDetail is the layer's line when no handshake completed and the
+// connection was reset or closed during the handshake on at least one address -
+// Dropped, OBS263. Written to stand at the top of the report, like
+// unopenedDetail, with the same advice.
+func droppedDetail(dropped, total int, words string) string {
+	return fmt.Sprintf("no TLS handshake finished with %d of %d address(es): the connection was closed during "+
+		"the handshake (%s)%s - so what the server presents was not established, and running the diagnosis "+
+		"again may get further", dropped, total, words, noAlert)
 }
 
 // summaryFor is the sentence a surface prints when it has no special handling

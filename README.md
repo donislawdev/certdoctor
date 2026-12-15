@@ -43,7 +43,7 @@ staring at `PKIX path building failed` finds out it exists.
   intermediate certificate is named as the server's fault, with the evidence to paste into a ticket.
 - **One row per trust store, not per runtime** - the Windows store as your account sees it and as
   services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `node`,
-  Python and `pip` it finds, and on Windows .NET, PowerShell 7 and Windows PowerShell. On the
+  `npm`, Python and `pip` it finds, and on Windows .NET, PowerShell 7 and Windows PowerShell. On the
   machine it was built on, one run in November 2026 read seventeen stores, eight of them Java
   runtimes.
 - **Print the command that fixes each store** - `certutil`, `keytool` with the real `cacerts` path of
@@ -563,12 +563,13 @@ what it was given is not something it can read.
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
 
-- **The trust matrix knows ten families today** - the platform store on Windows and Linux, Java,
-  `git`, `curl`, Node.js, Python and `pip`, and .NET, PowerShell 7 and Windows PowerShell on
-  Windows. OpenSSL comes next, then .NET and PowerShell on Linux and macOS, Docker, Maven and
-  Gradle, and apt. A Python started through an app alias in
-  `WindowsApps` was measured with the Python install manager, not with Python from the Microsoft
-  Store. OpenSSL's strict rules are applied as OpenSSL 3 has them, and two of them were measured
+- **The trust matrix knows eleven families today** - the platform store on Windows and Linux, Java,
+  `git`, `curl`, Node.js, `npm`, Python and `pip`, and .NET, PowerShell 7 and Windows PowerShell on
+  Windows. yarn and pnpm come next, then OpenSSL, .NET and PowerShell on Linux and macOS, Docker,
+  Maven and Gradle, and apt. npm's rows read the global and your own `.npmrc`, not a project's,
+  because which one npm uses depends on the directory it is started in. A Python started through
+  an app alias in `WindowsApps` was measured with the Python install manager, not with Python from
+  the Microsoft Store. OpenSSL's strict rules are applied as OpenSSL 3 has them, and two of them were measured
   against Python - the rest are read from OpenSSL's source. A family it does not know is not asked,
   and the report lists the families it asked - so a missing row means nobody looked, never that
   nothing is there.

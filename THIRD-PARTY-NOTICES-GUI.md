@@ -3171,7 +3171,7 @@ Source: <https://go.googlesource.com/image>
 
 ## golang.org/x/net
 
-Version `v0.62.0`. BSD-3-Clause. Network packages beyond the standard
+Version `v0.65.0`. BSD-3-Clause. Network packages beyond the standard
 library, which parts of the toolkit link. It carries a `PATENTS` file too.
 
 ```
@@ -3210,7 +3210,7 @@ Source: <https://go.googlesource.com/net>
 
 ## golang.org/x/sys
 
-Version `v0.50.0`. BSD-3-Clause. Calls into the operating system - among
+Version `v0.51.0`. BSD-3-Clause. Calls into the operating system - among
 them the one the window makes on Windows to show a message box when it cannot
 open. It carries a `PATENTS` file too.
 
@@ -3250,7 +3250,7 @@ Source: <https://go.googlesource.com/sys>
 
 ## golang.org/x/text
 
-Version `v0.43.0`. BSD-3-Clause. Unicode text handling. It carries a
+Version `v0.45.0`. BSD-3-Clause. Unicode text handling. It carries a
 `PATENTS` file too.
 
 ```

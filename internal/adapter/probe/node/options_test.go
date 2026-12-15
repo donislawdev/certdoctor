@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -152,7 +153,9 @@ func TestEnvironmentFromReadsTheVariables(t *testing.T) {
 	}, "linux")
 	want := Environment{Options: "--use-system-ca", UseSystemCA: "1", ExtraCACerts: "/extra.pem", CertFileSet: true,
 		RejectUnauthorized: "0", Platform: "linux"}
-	if env != want {
+	// Variables is set at the entry point from the whole environment, and
+	// EnvironmentFrom leaves it alone.
+	if !reflect.DeepEqual(env, want) {
 		t.Errorf("read %+v, want %+v", env, want)
 	}
 }

@@ -539,6 +539,8 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	paths := pathDirectories()
 	gitEnv := git.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
 	curlEnv := curl.EnvironmentFrom(os.Getenv, runtime.GOOS, accountHome())
+	nodeEnv := node.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
+	nodeEnv.Variables = os.Environ()
 	probes := map[string]trust.Probe{
 		// THE CLOCK GOES IN because "this certificate is out of date" and "nobody
 		// here signed it" are two different answers with two different remedies,
@@ -550,8 +552,10 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 		// curl and node are started through probe.Without: the variables each
 		// withholds are named in its own package, beside their sources - ADR111
 		// and OBS189.
-		"curl":             curl.Probe(guarded, resolvePath, files, probe.Without, paths, curlEnv, time.Now),
-		report.RuntimeNode: node.Probe(guarded, resolvePath, probe.Without, paths, node.EnvironmentFrom(os.LookupEnv, runtime.GOOS), time.Now),
+		"curl": curl.Probe(guarded, resolvePath, files, probe.Without, paths, curlEnv, time.Now),
+		// The node probe writes the npm rows too, because an npm told nothing of
+		// its own trusts the list of the node it runs with - ADR173.
+		report.RuntimeNode: node.Probe(guarded, resolvePath, probe.Without, paths, nodeEnv, time.Now),
 		// python is started through probe.Without too, reads its hashed directory
 		// through the same listing port as git and curl, and Windows' app
 		// execution aliases through a port of their own - ADR112. Its pip row

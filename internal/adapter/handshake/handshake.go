@@ -281,11 +281,21 @@ func failure(err error, read bool) error {
 		return core.ErrTimeout
 	case errors.As(err, &timeout) && timeout.Timeout():
 		return core.ErrTimeout
+	case tcp.Reset(err):
+		return core.Dropped{Words: tcp.Classify(err).Error()}
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return core.Dropped{Words: closedWithoutAlert}
 	case !read && endedHere(err):
 		return core.EndedHere{Words: boundedTo(err.Error(), wordsLimit)}
 	}
 	return core.ErrRejected
 }
+
+// closedWithoutAlert names a connection the other side closed in the middle of
+// a handshake - OBS263. A server refusing sends an alert first, and crypto/tls
+// reports that as a *net.OpError (go1.27.5 conn.go, readRecordOrCCS), so what
+// arrives as io.EOF was the connection ending and nothing more.
+const closedWithoutAlert = "the other side closed it"
 
 // endedHere says the error carries nothing that came from the server or from
 // the wire, so the library ended the handshake by its own decision.
@@ -477,28 +487,40 @@ func insecure(id uint16) bool {
 
 // worthAnOlderOffer says the first attempt failed in a way the older offer may
 // answer: refused before the server's certificates arrived, by the server or
-// by our own library. A timeout, a connection that did not open, or a failure
-// after the certificates were read is not about what was offered.
+// by our own library, or dropped before then - a server that closes on a hello
+// it does not like, without the alert, looks exactly like that (OBS263). A
+// timeout, a connection that did not open, or a failure after the certificates
+// were read is not about what was offered.
 func (t try) worthAnOlderOffer() bool {
 	var ended core.EndedHere
-	return t.err != nil && !t.read && (errors.Is(t.err, core.ErrRejected) || errors.As(t.err, &ended))
+	var dropped core.Dropped
+	return t.err != nil && !t.read &&
+		(errors.Is(t.err, core.ErrRejected) || errors.As(t.err, &ended) || errors.As(t.err, &dropped))
 }
 
 // afterOlderOffer is the answer once both offers were made.
 //
 // THE OLDER ATTEMPT SPEAKS WHEN IT GOT AN ANSWER: completed, ended by our own
-// library, or refused by the server. When it got none - no time left, or its
-// connection did not open - the first attempt's account stands.
+// library, refused by the server, or dropped. When it got none - no time left,
+// or its connection did not open - the first attempt's account stands.
+//
+// "EVERY OFFER REFUSED" NEEDS BOTH OFFERS REFUSED - OBS263. A first offer that
+// was dropped was never refused, so a refusal of the older one alone leaves the
+// first account standing. And an older offer that was dropped did not say the
+// server cannot speak it, so the run is not turned into a failure by a drop:
+// before OBS263 that drop counted as a second refusal, and the layer said it
+// could not tell.
 func afterOlderOffer(first, second try) (core.Presented, error) {
 	var ended core.EndedHere
+	var dropped core.Dropped
 	switch {
 	case second.err == nil:
 		return second.shown, nil
-	case errors.As(second.err, &ended):
+	case errors.As(second.err, &ended), errors.As(second.err, &dropped):
 		return core.Presented{}, second.err
-	case errors.Is(second.err, core.ErrRejected) && !second.read:
+	case errors.Is(second.err, core.ErrRejected) && !second.read && !errors.As(first.err, &dropped):
 		return core.Presented{}, core.ErrRefusedEveryOffer
-	case errors.Is(second.err, core.ErrRejected):
+	case errors.Is(second.err, core.ErrRejected) && second.read:
 		return core.Presented{}, second.err
 	}
 	return first.shown, first.err
