@@ -2,7 +2,8 @@ package trust
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/fanout"
 )
@@ -14,10 +15,23 @@ type family struct {
 	probe      Probe
 }
 
-// errAbandoned is the account of a family that had not answered Grace after
-// its time ran out - OBS262.
-var errAbandoned = errors.New("it was still waiting on something this program cannot stop " +
-	"3s after its time ran out, so this run stopped waiting for it")
+// familyGrace is how long past the layer's time a family is still waited for -
+// a second more than a probe waits for one program start (fanout.Grace, in
+// probe's runWithin), so a probe that gave up on a start still hands back the
+// rows it already holds - OBS265.
+//
+// WITH THE TWO EQUAL THEY GAVE UP IN THE SAME MOMENT, and the family usually
+// lost. Seen on the owner's machine 2026-12-16 at the default limit: the whole
+// python family left behind, where Python 3.14 and 3.15 each answer the probe's
+// script in 1 to 4.5 s. The second is the time a probe has to build its rows
+// from answers in hand, with every later start refused at once by its expired
+// context - an ASSESSMENT, not a source.
+const familyGrace = fanout.Grace + time.Second
+
+// errAbandoned is the account of a family that had not answered familyGrace
+// after its time ran out - OBS262.
+var errAbandoned = fmt.Errorf("it was still waiting on something this program cannot stop "+
+	"%v after its time ran out, so this run stopped waiting for it", familyGrace)
 
 // fanOut asks every family side by side and returns one answer per family, at
 // that family's own position - ADR118.
@@ -30,13 +44,14 @@ var errAbandoned = errors.New("it was still waiting on something this program ca
 // placed at its family's index, so the matrix comes out in descriptor order on
 // every run, however long each runtime took to start.
 //
-// A FAMILY STILL RUNNING Grace AFTER THE LAYER'S TIME IS LEFT BEHIND - OBS262,
-// decided by the owner 2026-12-15. A probe starts programs, and a start that
-// never returns from the system leaves nothing to stop: measured with probe S42,
-// a Python install manager alias on Windows Server 2025 hung in CreateProcess.
-// Every other family's rows stay, and this one's says it was not answered.
+// A FAMILY STILL RUNNING familyGrace AFTER THE LAYER'S TIME IS LEFT BEHIND -
+// OBS262, decided by the owner 2026-12-15. A probe starts programs, and a start
+// that never returns from the system leaves nothing to stop: measured with probe
+// S42, a Python install manager alias on Windows Server 2025 hung in
+// CreateProcess. Every other family's rows stay, and this one's says it was not
+// answered.
 func (in Input) fanOut(ctx context.Context, chain [][]byte, families []family) ([]answer, error) {
-	stop, release := fanout.GiveUp(ctx)
+	stop, release := fanout.GiveUpAfter(ctx, familyGrace)
 	defer release()
 	// A FAMILY THAT FELL OVER INSIDE ITS PROBE IS NOT WHAT COMES BACK AS AN
 	// ERROR - askProbe turns that into the family's own row before it gets here.
