@@ -60,15 +60,9 @@ type linkedFinding map[string][]string
 // waysOutLinked adds to found the imports of packages outside this module and
 // the standard library that can open a connection or start a program, and to
 // broken the parse-only packages that import a network package after all.
-func waysOutLinked(program string, build string, packages []listedPackage, found linkedFinding, broken *[]string) {
+func waysOutLinked(program, build string, packages []listedPackage, found linkedFinding, broken *[]string) {
 	for _, p := range packages {
-		if _, parses := parseOnlyPackages[p.ImportPath]; parses {
-			for _, imp := range p.Imports {
-				if networkPackage(imp) {
-					*broken = append(*broken, fmt.Sprintf("%s is on parseOnlyPackages and imports %s in %s", p.ImportPath, imp, build))
-				}
-			}
-		}
+		*broken = append(*broken, parseOnlyBreaches(p, build)...)
 		if p.Standard || (p.Module != nil && p.Module.Main) {
 			continue
 		}
@@ -79,6 +73,21 @@ func waysOutLinked(program string, build string, packages []listedPackage, found
 			}
 		}
 	}
+}
+
+// parseOnlyBreaches are the network packages p imports in build although
+// parseOnlyPackages says it only parses, and nothing for a package not on it.
+func parseOnlyBreaches(p listedPackage, build string) []string {
+	if _, parses := parseOnlyPackages[p.ImportPath]; !parses {
+		return nil
+	}
+	var breaches []string
+	for _, imp := range p.Imports {
+		if networkPackage(imp) {
+			breaches = append(breaches, fmt.Sprintf("%s is on parseOnlyPackages and imports %s in %s", p.ImportPath, imp, build))
+		}
+	}
+	return breaches
 }
 
 // TestTheBinariesLinkNoWayOutOfSomebodyElsesNobodyNamed is the guard.

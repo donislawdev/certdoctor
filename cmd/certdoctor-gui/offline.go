@@ -27,7 +27,12 @@ type offline struct{}
 func (offline) Exists(fyne.URI) (bool, error)               { return false, errNoAddress }
 func (offline) Reader(fyne.URI) (fyne.URIReadCloser, error) { return nil, errNoAddress }
 func (offline) CanRead(fyne.URI) (bool, error)              { return false, errNoAddress }
-func (offline) Destroy(string)                              {}
+
+// Destroy is what the toolkit calls when another repository takes the scheme,
+// and offline holds nothing to let go of.
+func (offline) Destroy(string) {
+	// Nothing was opened, so nothing is closed.
+}
 
 // refuseAddresses puts offline behind both schemes. It has to run after the
 // application is made, because that is when the toolkit registers its own -

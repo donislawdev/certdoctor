@@ -269,28 +269,71 @@ func signedAt(goos string) string {
 func checkArchiveNames(files map[string]string) []Violation {
 	var violations []Violation
 	at := func(rel, detail string) { violations = append(violations, Violation{rel, 0, detail}) }
-	if script, ok := files[buildScript]; ok {
-		for _, line := range archiveNaming {
-			if !strings.Contains(script, line) {
-				at(buildScript, "has no line "+line+", which is how an archive gets the name the README gives it")
-			}
-		}
+	for _, line := range absentFrom(files, buildScript, archiveNaming, "%s") {
+		at(buildScript, "has no line "+line+", which is how an archive gets the name the README gives it")
 	}
-	if note, ok := files[releaseNotes]; ok {
-		for _, name := range releaseArchives("<version>") {
-			if !strings.Contains(note, name) {
-				at(releaseNotes, "never names "+name)
-			}
-		}
+	for _, name := range absentFrom(files, releaseNotes, releaseArchives("<version>"), "%s") {
+		at(releaseNotes, "never names "+name)
 	}
-	if verifier, ok := files[verifyWorkflow]; ok {
-		for _, name := range releaseArchives("${version}") {
-			if !strings.Contains(verifier, `"`+name+`"`) {
-				at(verifyWorkflow, "never asks for "+name+", so a release page without it would answer for itself")
-			}
-		}
+	for _, name := range absentFrom(files, verifyWorkflow, releaseArchives("${version}"), `"%s"`) {
+		at(verifyWorkflow, "never asks for "+name+", so a release page without it would answer for itself")
 	}
+	return append(violations, checkSigningTable(files[signingScript])...)
+}
 
+// absentFrom is every one of wanted that the file rel does not contain, written
+// the way format shows it, and nothing for a file that was not read.
+func absentFrom(files map[string]string, rel string, wanted []string, format string) []string {
+	text, ok := files[rel]
+	if !ok {
+		return nil
+	}
+	var absent []string
+	for _, w := range wanted {
+		if !strings.Contains(text, fmt.Sprintf(format, w)) {
+			absent = append(absent, w)
+		}
+	}
+	return absent
+}
+
+// checkSigningTable reports a signing table that lists an archive no target
+// makes, misses one, lists one twice, or signs one where its system is not
+// signed.
+func checkSigningTable(table string) []Violation {
+	var violations []Violation
+	at := func(detail string) { violations = append(violations, Violation{signingScript, 0, detail}) }
+	want, order := targetArchives()
+	rows := signingTable(table)
+	if len(rows) == 0 {
+		at("lists no archive to sign, so the names above were never compared with it")
+	}
+	seen := map[string]bool{}
+	for _, row := range rows {
+		key := row[0] + " " + row[1]
+		goos, known := want[key]
+		switch {
+		case seen[key]:
+			at("lists " + key + " twice")
+		case !known:
+			at("expects " + key + ", and no target is called that")
+		case row[2] != signedAt(goos):
+			at("signs " + key + " at " + row[2] + ", and an archive for " + goos + " is signed at " + signedAt(goos))
+		}
+		seen[key] = true
+	}
+	for _, key := range order {
+		if !seen[key] {
+			at("never lists " + key + ", so the release would refuse it at the card or carry it unsigned")
+		}
+	}
+	return violations
+}
+
+// targetArchives is every archive a target makes, as the program and the
+// archive's name, with the system it is built for, and those keys in the order
+// the targets stand.
+func targetArchives() (map[string]string, []string) {
 	want := map[string]string{}
 	var order []string
 	for _, group := range []struct {
@@ -303,30 +346,7 @@ func checkArchiveNames(files map[string]string) []Violation {
 			order = append(order, key)
 		}
 	}
-	rows := signingTable(files[signingScript])
-	if len(rows) == 0 {
-		at(signingScript, "lists no archive to sign, so the names above were never compared with it")
-	}
-	seen := map[string]bool{}
-	for _, row := range rows {
-		key := row[0] + " " + row[1]
-		goos, known := want[key]
-		switch {
-		case seen[key]:
-			at(signingScript, "lists "+key+" twice")
-		case !known:
-			at(signingScript, "expects "+key+", and no target is called that")
-		case row[2] != signedAt(goos):
-			at(signingScript, "signs "+key+" at "+row[2]+", and an archive for "+goos+" is signed at "+signedAt(goos))
-		}
-		seen[key] = true
-	}
-	for _, key := range order {
-		if !seen[key] {
-			at(signingScript, "never lists "+key+", so the release would refuse it at the card or carry it unsigned")
-		}
-	}
-	return violations
+	return want, order
 }
 
 // goDirectiveFrom is the version go.mod's go line asks for.
