@@ -78,7 +78,7 @@ module github.com/donislawdev/certdoctor
 go 1.27.5
 
 require (
-	fyne.io/fyne/v2 v2.8.4
+	fyne.io/fyne/v2 v2.8.5
 	github.com/dop251/goja v0.0.0-20261021125811-a6ef56644a78
 	golang.org/x/sys v0.51.0
 )
