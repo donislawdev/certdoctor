@@ -1232,7 +1232,7 @@ check_pac_route() {
 check_pac_file() {
   local name="$1"
   local file="$expected/$name.txt"
-  local target pac_url want_status want_reason want_result must_not_say forbidden
+  local target pac_url want_status want_reason want_result must_not_say
 
   target="$(value "$file" target)"
   pac_url="$(value "$file" pac_url)"

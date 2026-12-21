@@ -91,7 +91,9 @@ trap 'rm -rf "$fetched"' EXIT
 
 url="https://github.com/${project}/releases/download/${version}/${archive}"
 echo "fetching ${url}"
-curl --silent --show-error --fail --location --retry 3 --output "$fetched/$archive" "$url" ||
+# --proto holds the redirects to HTTPS too. GitHub answers with one, and the sum
+# below would refuse other bytes anyway, but only after they were fetched.
+curl --silent --show-error --fail --location --proto '=https' --retry 3 --output "$fetched/$archive" "$url" ||
   die "could not download $url"
 (cd "$fetched" && echo "${sha256}  ${archive}" | sha256sum -c - >/dev/null) ||
   die "$archive does not have the SHA-256 $pin names, so it was not unpacked"

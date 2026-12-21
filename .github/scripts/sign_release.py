@@ -170,6 +170,13 @@ CODE_SIGNING_OID = "1.3.6.1.5.5.7.3.3"
 # a rehearsal reads out of the archive names is held to the same shape.
 TAG_SHAPE = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$")
 
+# The address of the Mac is handed to ssh and scp the way it was given, and the
+# name of the notary profile goes into the command line the Mac runs. ssh reads
+# an address that starts with a hyphen as an option, and a name with a semicolon
+# in it is a second command over there, so both are held to a shape first.
+HOST_SHAPE = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*")
+PROFILE_SHAPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
 
 def is_candidate(version):
     """Whether a version is a release candidate: it has a hyphen. The same rule
@@ -396,6 +403,17 @@ def files_under(work):
 # --------------------------------------------------------------------------- #
 # the phases
 # --------------------------------------------------------------------------- #
+
+def check_the_mac(host, profile):
+    """Refuse an address or a profile name that could be read as anything else."""
+    if not HOST_SHAPE.fullmatch(host):
+        raise SystemExit("sign_release: %r is not the address of a Mac, which looks like "
+                         "user@host or the name ssh knows it by" % host)
+    if not PROFILE_SHAPE.fullmatch(profile):
+        raise SystemExit("sign_release: %r is not the name of a notarytool keychain profile "
+                         "this script can pass to the Mac. Use letters, digits, dots, hyphens "
+                         "and underscores" % profile)
+
 
 def reach_the_mac(host):
     """Ask the Mac for nothing at all, before the card signs anything.
@@ -937,6 +955,7 @@ def main(argv=None):
             "Pass --macos-host user@host, or set CERTDOCTOR_MACOS_HOST.\n"
             "A bare macOS binary cannot carry a notarisation ticket, so those\n"
             "archives are refused by Gatekeeper unless this step runs.")
+    check_the_mac(args.macos_host, args.notary_profile)
     windows_pin = pinned(WINDOWS_PIN)
     pinned(APPLE_PIN)
     renderer_files()

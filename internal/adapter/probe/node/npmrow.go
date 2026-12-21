@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
@@ -210,7 +211,7 @@ func falsy(value any) bool {
 	case bool:
 		return !v
 	case float64:
-		return v == 0 || v != v
+		return v == 0 || math.IsNaN(v)
 	}
 	return false
 }
