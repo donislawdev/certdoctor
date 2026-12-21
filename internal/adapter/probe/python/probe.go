@@ -46,7 +46,10 @@ func Probe(source file.Source, resolve file.Resolve, alias file.AppAlias, files 
 	return func(ctx context.Context, chain [][]byte) ([]report.TrustStore, error) {
 		host := machine{source: source, resolve: resolve, alias: alias, files: files, run: start(withheld...),
 			platform: platform, target: target}
-		found := host.interpreters(ctx, pathDirs)
+		found, err := host.interpreters(ctx, pathDirs)
+		if err != nil {
+			return nil, err
+		}
 		if len(found) == 0 {
 			// NOT AN ERROR - docs/20 rule 1. No Python is not a fact about trust.
 			return nil, nil

@@ -11,6 +11,7 @@ import (
 
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
+	"github.com/donislawdev/certdoctor/internal/core/fanout"
 )
 
 // interpreter is one Python this machine runs when a person types one of the
@@ -69,23 +70,23 @@ func commands(platform string) []string {
 // said which runtime that package starts. The same rule skips an alias met a
 // second time through a directory PATH lists twice.
 //
-// THE WALK STARTS NOTHING, AND THE FILES ARE ASKED BEFORE ANY ALIAS - OBS265.
-// Measured on Windows Server 2025 with this program's binary: the Python
-// install manager's alias hung in CreateProcess, and asked as the walk met it,
-// it held the probe past its time, so a Python 3.14 standing before it on PATH
-// was asked with no time left. So the interpreters found on disk are asked
-// first, in the order PATH reaches them, and the aliases after them. The price
-// is one start more where a file and an alias lead to one interpreter, as on
-// the owner's machine, since the alias says where it leads only when asked.
-func (m machine) interpreters(ctx context.Context, pathDirs []string) []interpreter {
+// THE WALK STARTS NOTHING, AND THEN EVERY INTERPRETER IS ASKED AT ONCE - OBS265
+// and OBS266. Measured on Windows Server 2025 with this program's binary: the
+// Python install manager's alias hung in CreateProcess, and asked as the walk
+// met it, it held the probe past its time, so a Python 3.14 standing before it
+// on PATH was asked with no time left. And measured with probe S44 on the
+// owner's machine 2026-12-21: one ask took 0.4 s at rest and about 4 s with
+// every core busy, so two Pythons asked in turn took 9.1 s of the layer's ten,
+// and 4.2 s asked together. Asked in turn, the last one got what the others
+// left. The price is one start more where a file and an alias lead to one
+// interpreter, as on the owner's machine, since the alias says where it leads
+// only when asked.
+func (m machine) interpreters(ctx context.Context, pathDirs []string) ([]interpreter, error) {
 	steps := m.walk(pathDirs)
-	m.askFiles(ctx, steps)
-	for i, s := range steps {
-		if s.alias {
-			steps[i].in, steps[i].key = m.appAlias(ctx, s.hit)
-		}
+	if err := m.askAll(ctx, steps); err != nil {
+		return nil, err
 	}
-	return gathered(steps)
+	return gathered(steps), nil
 }
 
 // walk is every hit on PATH that leads to an interpreter, or may once asked, in
@@ -115,21 +116,63 @@ func (m machine) walk(pathDirs []string) []step {
 	return steps
 }
 
-// askFiles asks every interpreter the walk found on disk, once each however
-// many hits lead to it, and hands its answer to every one of them.
-func (m machine) askFiles(ctx context.Context, steps []step) {
-	said := map[string]interpreter{}
-	for i := range steps {
-		if steps[i].alias {
-			continue
+// askAll asks every interpreter the walk found and hands each answer to the
+// steps it belongs to: one on disk once however many hits lead to it, and every
+// alias apart, since it says where it leads only when asked.
+//
+// SIDE BY SIDE THROUGH fanout.Within, AND IT WAITS FOR EVERY ASK. Each start is
+// bounded by the runner already, which stops waiting a little past the layer's
+// time (ADR171), so the stop handed to Within is never done and every slot is
+// answered. Within rather than Over for its window: a start that never returns
+// holds one of fanout.AtOnce places, not the start of every ask after it. What
+// comes back as an error is a panic in an ask, and the probe hands it to L5 as
+// its own.
+func (m machine) askAll(ctx context.Context, steps []step) error {
+	order := askOrder(steps)
+	answered, _, err := fanout.Within(context.WithoutCancel(ctx), len(order), func(j int) step {
+		s := steps[order[j]]
+		if s.alias {
+			s.in, s.key = m.appAlias(ctx, s.hit)
+		} else {
+			s.in.reply, s.in.why = ask(ctx, m.run, s.in.path)
 		}
-		answered, done := said[steps[i].key]
-		if !done {
-			answered.reply, answered.why = ask(ctx, m.run, steps[i].in.path)
-			said[steps[i].key] = answered
-		}
-		steps[i].in.reply, steps[i].in.why = answered.reply, answered.why
+		return s
+	})
+	if err != nil {
+		return err
 	}
+	said := map[string]interpreter{}
+	for j, i := range order {
+		steps[i] = answered[j]
+		if !steps[i].alias {
+			said[steps[i].key] = steps[i].in
+		}
+	}
+	for i := range steps {
+		if !steps[i].alias {
+			steps[i].in.reply, steps[i].in.why = said[steps[i].key].reply, said[steps[i].key].why
+		}
+	}
+	return nil
+}
+
+// askOrder is the steps to ask, by index: each interpreter on disk once, at the
+// first hit that leads to it, in the order PATH reaches them, and then every
+// alias - so past fanout.AtOnce an alias, which may never come back from the
+// system (OBS265), waits behind the files and not they behind it.
+func askOrder(steps []step) []int {
+	var files, aliases []int
+	asked := map[string]bool{}
+	for i, s := range steps {
+		switch {
+		case s.alias:
+			aliases = append(aliases, i)
+		case !asked[s.key]:
+			asked[s.key] = true
+			files = append(files, i)
+		}
+	}
+	return append(files, aliases...)
 }
 
 // gathered is one interpreter per key, in the order PATH first reaches each,
