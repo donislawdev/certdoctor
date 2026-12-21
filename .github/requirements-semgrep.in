@@ -9,8 +9,8 @@
 # Pinned rather than floating, because an unpinned analyser turns somebody
 # else's release into a red build on a commit that changed nothing.
 #
-# LGPL-2.1-or-later, read from the wheel metadata of 1.186.0 on PyPI on
-# 2026-12-01. It reads the tree in CI and is never part of anything this
+# LGPL-2.1-or-later, read from the wheel metadata of 1.189.0 on PyPI on
+# 2026-12-21. It reads the tree in CI and is never part of anything this
 # project ships, so its licence is recorded rather than sieved.
 #
 # This is the one line a person writes. requirements-semgrep.txt beside it is
@@ -27,9 +27,13 @@
 # To compile it by hand, from the root of the repository, with the Python the
 # job uses:
 #
-#   docker run --rm -v "$PWD/.github:/w" -w /w python:3.14-slim sh -c "pip install -q pip==26.1.1 pip-tools==7.5.3 && pip-compile --generate-hashes --strip-extras --no-emit-index-url --pip-args '--uploaded-prior-to=<a week ago, for example 2026-11-16T00:00:00Z>' --output-file=requirements-semgrep.txt requirements-semgrep.in"
+#   docker run --rm -v "$PWD/.github:/w" -w /w python:3.14-slim sh -c "pip install -q pip==26.1.1 pip-tools==7.5.3 && pip-compile --max-rounds=40 --generate-hashes --strip-extras --no-emit-index-url --pip-args '--uploaded-prior-to=<a week ago, for example 2026-12-14T00:00:00Z>' --output-file=requirements-semgrep.txt requirements-semgrep.in"
 #
 # The date holds back what is younger than a week, the way the cooldown in
 # .github/dependabot.yml does. A security fix is the exception, as it is for
 # Dependabot.
-semgrep==1.187.0
+#
+# --max-rounds because the default of 10 was not enough on 2026-12-21: pip-compile
+# starts from the pins already in the output file and gives them up one round at
+# a time, and semgrep had moved a whole family of packages at once.
+semgrep==1.189.0
