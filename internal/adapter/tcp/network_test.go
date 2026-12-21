@@ -148,10 +148,16 @@ func TestAResetIsToldFromEverythingElse(t *testing.T) {
 	defer listener.Close()
 	go func() {
 		conn, err := listener.Accept()
-		if err == nil {
-			_ = conn.(*net.TCPConn).SetLinger(0)
-			conn.Close()
+		if err != nil {
+			return
 		}
+		// THE RESET WAITS FOR A BYTE FROM THE CLIENT, so it cannot reach the
+		// client before its dial has finished. Go asks the socket for its error
+		// once the connection opens, and a reset already there turns the dial
+		// itself into the reset.
+		_, _ = conn.Read(make([]byte, 1))
+		_ = conn.(*net.TCPConn).SetLinger(0)
+		conn.Close()
 	}()
 
 	conn, err := net.Dial("tcp", listener.Addr().String())
@@ -159,6 +165,9 @@ func TestAResetIsToldFromEverythingElse(t *testing.T) {
 		t.Fatalf("a listening port refused the connection: %v", err)
 	}
 	defer conn.Close()
+	if _, err := conn.Write([]byte{0}); err != nil {
+		t.Fatalf("the byte the reset waits for could not be sent: %v", err)
+	}
 	_, readErr := conn.Read(make([]byte, 1))
 	if !Reset(readErr) {
 		t.Errorf("a connection the other end reset came back as %v, and Reset did not see it", readErr)
