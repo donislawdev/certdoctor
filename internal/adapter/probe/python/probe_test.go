@@ -22,6 +22,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -180,8 +181,13 @@ type world struct {
 	platform string
 	replies  map[string]probe.Output
 	errs     map[string]error
+	// calls are written by asks running side by side, so under mu, and their
+	// order is the order the asks happened to start in.
+	mu       sync.Mutex
 	calls    []call
 	withheld []string
+	// meet, when set, is waited on by every ask before it answers.
+	meet func() error
 	// aliases are app execution aliases, path to package. The disk does not
 	// hold them, as Windows does not let them be read.
 	aliases map[string]string
@@ -206,7 +212,14 @@ func (w *world) alias(path string) (string, error) {
 func (w *world) rows(t *testing.T, chain [][]byte) []report.TrustStore {
 	t.Helper()
 	run := func(_ context.Context, binary string, args ...string) (probe.Output, error) {
+		w.mu.Lock()
 		w.calls = append(w.calls, call{binary: binary, args: args})
+		w.mu.Unlock()
+		if w.meet != nil {
+			if err := w.meet(); err != nil {
+				return probe.Output{}, err
+			}
+		}
 		return w.replies[binary], w.errs[binary]
 	}
 	start := func(names ...string) probe.Runner {
@@ -451,8 +464,8 @@ func started(executable string, a answer) answer {
 // install manager's python.exe in WindowsApps started pythoncore-3.15-64, the
 // interpreter its own python.exe names in .__target__. So the aliases and the
 // manager's files are one row, the interpreter the files lead to is asked once,
-// before any alias (OBS265), and a pip alias - never started - still takes its
-// name from the pip behind it.
+// ahead of every alias in the queue (OBS265), and a pip alias - never started -
+// still takes its name from the pip behind it.
 func TestAnAppAliasIsAskedWhichInterpreterItIs(t *testing.T) {
 	b := newBench(t)
 	w := newWorld("windows")
@@ -483,7 +496,10 @@ func TestAnAppAliasIsAskedWhichInterpreterItIs(t *testing.T) {
 			t.Errorf("%s was started with %v", c.binary, c.args)
 		}
 	}
+	// The asks run side by side, so they start in no fixed order.
 	want := []string{managerCore, filepath.Join(windowsApps, "python.exe"), filepath.Join(windowsApps, "python3.exe")}
+	slices.Sort(ran)
+	slices.Sort(want)
 	if !slices.Equal(ran, want) {
 		t.Errorf("started %v, want %v", ran, want)
 	}
@@ -543,9 +559,9 @@ func aliasesStarted(calls []call) []string {
 	return started
 }
 
-// AN INTERPRETER FOUND ON DISK BEFORE ITS ALIAS IS ASKED ITSELF, FIRST, and the
-// alias only says where it leads - OBS265. The row is the file's, with the
-// file's answer, and both commands are credited to it.
+// AN INTERPRETER FOUND ON DISK BEFORE ITS ALIAS IS ASKED ITSELF, FIRST IN THE
+// QUEUE, and the alias only says where it leads - OBS265. The row is the
+// file's, with the file's answer, and both commands are credited to it.
 func TestAnInterpreterFoundBeforeItsAliasIsAskedFirst(t *testing.T) {
 	b := newBench(t)
 	w := newWorld("windows")
@@ -566,16 +582,36 @@ func TestAnInterpreterFoundBeforeItsAliasIsAskedFirst(t *testing.T) {
 	if got := trustOf(stores[0]); got != "trusted" {
 		t.Errorf("the row is %s (%q), not the file's own answer", got, stores[0].NotAssessed)
 	}
-	if len(w.calls) != 2 || w.calls[0].binary != managerCore || w.calls[1].binary != alias {
+	if got := queued(w); !slices.Equal(got, []string{managerCore, alias}) {
+		t.Errorf("queued %v, want the file and then the alias", got)
+	}
+	if len(w.calls) != 2 {
 		t.Errorf("started %+v", w.calls)
 	}
+}
+
+// queued are what the probe asks on this world, in the order it queues them.
+func queued(w *world) []string {
+	m := machine{source: w.disk.source, resolve: w.disk.resolve, alias: w.alias, files: w.disk.list, platform: w.platform}
+	steps := m.walk(w.path)
+	var asked []string
+	for _, i := range askOrder(steps) {
+		if steps[i].alias {
+			asked = append(asked, steps[i].hit.Path)
+		} else {
+			asked = append(asked, steps[i].in.path)
+		}
+	}
+	return asked
 }
 
 // THE FILES ARE ASKED BEFORE ANY ALIAS - OBS265. Measured on Windows Server
 // 2025: the Python install manager's alias hung in CreateProcess, and asked as
 // the walk met it, it held the probe past its time, so the Python 3.14 standing
 // before it on PATH was asked with no time left. Here the aliases never come
-// back, and that Python keeps its answer.
+// back, and that Python keeps its answer. The asks run side by side now
+// (OBS266), so before means ahead in the queue: past fanout.AtOnce an alias
+// waits behind the files, even where PATH lists it first.
 func TestTheFilesAreAskedBeforeAnyAlias(t *testing.T) {
 	b := newBench(t)
 	w := newWorld("windows")
@@ -597,32 +633,107 @@ func TestTheFilesAreAskedBeforeAnyAlias(t *testing.T) {
 		!slices.Equal(stores[1].SelectedBy, []string{"PATH", "python3"}) {
 		t.Errorf("the aliases gave %+v", stores[1])
 	}
-	if complaint := filesFirst(w.calls); complaint != "" {
+
+	// The queue, with the aliases first on PATH.
+	w.path = []string{windowsApps, filepath.Dir(real)}
+	if complaint := filesFirst(queued(w)); complaint != "" {
 		t.Error(complaint)
 	}
-	// The canary: the order the walk used to ask in, the alias first.
-	asWalked := []call{{binary: filepath.Join(windowsApps, "python.exe")}, {binary: real}}
+	// The canary: the order the walk meets them in, the alias first.
+	asWalked := []string{filepath.Join(windowsApps, "python.exe"), real}
 	if filesFirst(asWalked) == "" {
-		t.Errorf("the canary failed: %+v raised no complaint", asWalked)
+		t.Errorf("the canary failed: %v raised no complaint", asWalked)
 	}
 }
 
-// filesFirst is what is wrong with these calls, or the empty string: an alias
-// was asked, and no file after it.
-func filesFirst(calls []call) string {
+// filesFirst is what is wrong with this order of asks, or the empty string: an
+// alias came, and a file after it.
+func filesFirst(asked []string) string {
 	aliases := 0
-	for _, c := range calls {
+	for _, binary := range asked {
 		switch {
-		case filepath.Dir(c.binary) == windowsApps:
+		case filepath.Dir(binary) == windowsApps:
 			aliases++
 		case aliases > 0:
-			return fmt.Sprintf("the file %s was asked after an alias: %+v", c.binary, calls)
+			return fmt.Sprintf("the file %s comes after an alias: %v", binary, asked)
 		}
 	}
 	if aliases == 0 {
-		return fmt.Sprintf("no alias was asked: %+v", calls)
+		return fmt.Sprintf("no alias is asked: %v", asked)
 	}
 	return ""
+}
+
+// THE INTERPRETERS ARE ASKED SIDE BY SIDE - OBS266. Measured with probe S44 on
+// the owner's machine 2026-12-21: with every core busy one ask took about 4 s,
+// and two Pythons asked in turn took 9.1 s of the layer's ten, the second with
+// what the first left. Here each interpreter answers only once the other has
+// been started too, which a probe asking in turn never does.
+func TestTheInterpretersAreAskedSideBySide(t *testing.T) {
+	b := newBench(t)
+	w := newWorld("windows")
+	first := filepath.Join(abs("/Python314"), "python.exe")
+	second := filepath.Join(abs("/Python315"), "python.exe")
+	w.path = []string{filepath.Dir(first), filepath.Dir(second)}
+	for _, interpreter := range []string{first, second} {
+		w.disk.put(interpreter, "MZ")
+		w.replies[interpreter] = replyOf(t, listing(0x8000, b.root))
+	}
+	w.meet = together(2, 10*time.Second)
+
+	stores := w.rows(t, b.chain())
+	if len(stores) != 2 || stores[0].Instance != first || stores[1].Instance != second {
+		t.Fatalf("got %+v", stores)
+	}
+	for _, store := range stores {
+		if got := trustOf(store); got != "trusted" {
+			t.Errorf("%s is %s (%q)", store.Instance, got, store.NotAssessed)
+		}
+	}
+	// The canary: an ask alone never meets the other.
+	if err := together(2, 50*time.Millisecond)(); err == nil {
+		t.Error("the canary failed: one ask alone met the other")
+	}
+}
+
+// together is a meeting of n asks: each one returns once n have come, or with
+// an error after wait.
+func together(n int, wait time.Duration) func() error {
+	var mu sync.Mutex
+	came := 0
+	all := make(chan struct{})
+	return func() error {
+		mu.Lock()
+		came++
+		if came == n {
+			close(all)
+		}
+		mu.Unlock()
+		select {
+		case <-all:
+			return nil
+		case <-time.After(wait):
+			return errors.New("the other asks never came while this one waited")
+		}
+	}
+}
+
+// AN ASK THAT FALLS OVER IS THE PROBE'S ERROR, which L5 turns into the family's
+// row - a panic in a goroutine of fanout comes back as an error and never ends
+// the program.
+func TestAnAskThatFallsOverIsTheProbesError(t *testing.T) {
+	w := newWorld("linux")
+	interpreter := filepath.Join(abs("/usr/bin"), "python3")
+	w.path = []string{filepath.Dir(interpreter)}
+	w.disk.put(interpreter, "ELF")
+	start := func(...string) probe.Runner {
+		return func(context.Context, string, ...string) (probe.Output, error) { panic("the runner fell over") }
+	}
+	stores, err := Probe(w.disk.source, w.disk.resolve, w.alias, w.disk.list, start, w.path, w.platform, w.target,
+		atNoon)(context.Background(), nil)
+	if stores != nil || err == nil || !strings.Contains(err.Error(), "the runner fell over") {
+		t.Errorf("a fallen ask gave %+v and %v", stores, err)
+	}
 }
 
 // THE STORE'S STAND-IN IS NEVER STARTED, AND IT KEEPS ITS NAME - typing python
@@ -999,7 +1110,10 @@ func TestTheScriptRunsOnThePythonThisMachineHas(t *testing.T) {
 	defer cancel()
 	open := func(path string) (io.ReadCloser, error) { return os.Open(path) }
 	m := machine{source: open, alias: file.LiveAppAlias(), run: probe.Without(withheld...), platform: runtime.GOOS}
-	found := m.interpreters(ctx, filepath.SplitList(os.Getenv("PATH")))
+	found, err := m.interpreters(ctx, filepath.SplitList(os.Getenv("PATH")))
+	if err != nil {
+		t.Fatalf("asking fell over: %v", err)
+	}
 	if len(found) == 0 {
 		t.Skip("no python on PATH, so there is nothing to ask")
 	}
