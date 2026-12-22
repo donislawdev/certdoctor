@@ -12,6 +12,7 @@ import (
 
 	"fyne.io/fyne/v2/test"
 
+	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 )
@@ -48,6 +49,9 @@ func testWindow(t *testing.T) (*window, *held, *time.Time) {
 	win.wait = h.wait
 	win.now = func() time.Time { return now }
 	win.present = func(string) bool { return false }
+	win.ask = func(context.Context, chooser.Question, func(chooser.Answer)) {
+		t.Error("the system was asked for a folder in a test that hands it nothing to ask")
+	}
 	win.showStart()
 	return win, h, &now
 }

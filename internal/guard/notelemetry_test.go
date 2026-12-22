@@ -236,6 +236,10 @@ var proceduresAllowed = map[string]map[string]string{
 	"internal/adapter/render/capability_windows.go": {
 		"GetConsoleOutputCP": "the code page of the console the report is written to",
 	},
+	"internal/gui/chooser/dialog_windows.go": {
+		"CoCreateInstance":            "makes the folder dialog of Windows, by the class written beside it (ADR178)",
+		"SHCreateItemFromParsingName": "names the folder the dialog starts in, one the window has looked at already",
+	},
 }
 
 // fieldRule is what a literal of a type has to say about one of its fields.

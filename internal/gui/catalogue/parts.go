@@ -442,6 +442,7 @@ func saveDialogs() fyne.CanvasObject {
 		{words.CatAsking, func(v *screens.SaveView) { v.Asking() }},
 		{words.CatUnusable, func(v *screens.SaveView) { v.Unusable(words.T(words.SaveForbidden)) }},
 		{words.CatTaken, func(v *screens.SaveView) { v.Taken(name) }},
+		{words.CatChoosing, func(v *screens.SaveView) { v.Choosing() }},
 		{words.CatWriting, func(v *screens.SaveView) { v.Writing() }},
 		{words.CatFailed, func(v *screens.SaveView) {
 			v.Failed("moving the finished report to " + path + ": Access is denied.")

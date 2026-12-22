@@ -87,7 +87,11 @@ This file records only what a person would notice by running the program. Intern
   no longer fails the trust layer - that program would connect anyway. A git that checks none is
   no longer counted as a store that could not be assessed, so when it is the only program found,
   the run ends with exit code 0 rather than 5.
-
+- In the window, Choose opens your system's own folder window when you save a file: File
+  Explorer's on Windows, the usual open panel on macOS, and your desktop's on Linux. It starts in
+  the folder already typed, and the save dialog says it is waiting for your choice. On a Linux
+  desktop that offers no such window (it needs `xdg-desktop-portal`), the plainer one from earlier
+  versions opens instead.
 - The top line counts the layers that had nothing to check apart from those that could not be
   assessed, for example "1 of 6 diagnostic layers could not be assessed, and 3 had nothing to
   check." A layer has nothing to check when the target is an IP address and there is no name to

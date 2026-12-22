@@ -50,6 +50,14 @@ var externalImportAllowlist = map[string]bool{
 	// from the system directory only, never from beside the window (OBS214).
 	// The owner's decision (2026-11-17, ADR152).
 	"cmd/certdoctor-gui/libraries_windows.go": true,
+	// The system's own folder window, asked by the window when a person
+	// chooses where to save (ADR178, the owner's decision of 2026-12-22): on
+	// Windows through the same module's COM set-up and its lazy libraries from
+	// the system directory, on Linux through godbus, which the toolkit links
+	// already - a question to the desktop's portal over the session bus, held
+	// to sockets of this computer in the file.
+	"internal/gui/chooser/dialog_windows.go": true,
+	"internal/gui/chooser/portal_linux.go":   true,
 }
 
 // externalImportPlaces names the one module allowed under a directory rather

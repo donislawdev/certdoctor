@@ -31,3 +31,5 @@ Na Linuksie okno potrzebuje sesji pulpitu z OpenGL. Ładuje `libGL.so.1` i `libw
 ## Co zachowuje
 
 Jedno ustawienie: folder, do którego ostatnio zapisano raport, w `preferences.json` w folderze użytkownika - `AppData\Roaming\fyne\dev.donislaw.certdoctor` na Windowsie, `~/.config/fyne/dev.donislaw.certdoctor` na Linuksie i `~/Library/Preferences/fyne/dev.donislaw.certdoctor` na macOS. Fyne, biblioteka, w której zbudowano okno, tworzy ten folder, gdy okno startuje, a także pusty folder o tej samej nazwie w folderze pamięci podręcznej użytkownika. Usuń oba, gdy usuwasz okno.
+
+**Choose** w okienku zapisu pliku otwiera okno wyboru folderu Twojego systemu: okno Eksploratora na Windowsie, panel otwierania na macOS, okno pulpitu na Linuksie. System może coś o nim zapamiętać. Windows na przykład zapisuje w rejestrze, osobno dla każdego programu, ostatni folder i rozmiar tego okna. Cert Doctor tego zapisu ani nie czyta, ani nie zmienia.

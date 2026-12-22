@@ -333,3 +333,12 @@ github.com/donislawdev/certdoctor/internal/tool/noproxy 99
 # 97.8, derinput 100.0. Pure code, as above.
 github.com/donislawdev/certdoctor/internal/tool/csr 97
 github.com/donislawdev/certdoctor/internal/tool/derinput 100
+
+# internal/gui/chooser is the system's own folder window (ADR178). Each system
+# has a file of its own, so the two that are measured share question.go and
+# nothing else. Measured 2026-12-22: 88.1 on Windows, where the tests set the
+# real dialog up without showing it, and 95.5 on Linux, where a portal of the
+# test's own answers. The floor is the lower one rounded down. What is left on
+# Windows is each step of setting the dialog up that Windows never refused
+# here, and on Linux the listening the bus refuses after it answered the rest.
+github.com/donislawdev/certdoctor/internal/gui/chooser 88

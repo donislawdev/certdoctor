@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
@@ -208,14 +210,18 @@ func findButton(o fyne.CanvasObject, label string) fyne.CanvasObject {
 	return nil
 }
 
-// TestChooseOpensTheFolderDialogOverTheDialog - Choose stands the toolkit's
-// folder dialog over the save dialog, in the window's words rather than the
-// system's language (OBS206). Choosing a folder in it is not driven here: the
-// answer comes back through URI.Path, read in fyne v2.8.5.
+// TestChooseOpensTheFolderDialogOverTheDialog - on a system that shows no
+// folder window of its own, Choose stands the toolkit's folder dialog over the
+// save dialog, in the window's words rather than the system's language
+// (OBS206). Choosing a folder in it is not driven here: the answer comes back
+// through URI.Path, read in fyne v2.8.5.
 func TestChooseOpensTheFolderDialogOverTheDialog(t *testing.T) {
 	win, _ := reported(t)
 	win.prefs.SetString(lastFolder, t.TempDir())
 	win.saveAs(request.SaveFormats[0])
+	win.ask = func(_ context.Context, _ chooser.Question, done func(chooser.Answer)) {
+		done(chooser.Answer{Unanswered: true})
+	}
 	before := len(win.w.Canvas().Overlays().List())
 	win.saving.view.Choose.Tapped(nil)
 	if got := len(win.w.Canvas().Overlays().List()); got != before+1 {
