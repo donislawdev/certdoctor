@@ -52,12 +52,7 @@ func schannelRow(store report.TrustStore, source file.Source, settings Settings,
 	useFile, _ := boolean(settings.UseCAInfo)
 	named, path := caFile(settings, env)
 	if !useFile || named == "" {
-		// THE ANSWER BELONGS TO ANOTHER PROBE AND SAYING SO IS THE HONEST ROW.
-		// Reporting "trusted" here would mean this probe silently answered a
-		// question about the Windows store, which is system-store's job. Claiming
-		// failure would be worse.
-		store.NotAssessed = "this install is configured to use the platform store, which the system-store probe answers"
-		return store
+		return judgedByThisAccount(store, settings)
 	}
 	bundle, read := openBundle(&store, source, named, path)
 	if !read {
@@ -76,6 +71,30 @@ func schannelRow(store report.TrustStore, source file.Source, settings Settings,
 	if why := strictRevocation(settings); why != "" && store.TrustsPresentedChain != nil && *store.TrustsPresentedChain {
 		probe.Undetermined(&store, why)
 	}
+	return store
+}
+
+// judgedByThisAccount writes the row of a git that leaves the answer to Windows.
+//
+// IT IS THIS ACCOUNT'S STORE, NOT THE MACHINE'S - OBS176. Measured on 2026-12-22
+// with probe S47 on Windows Server 2025, git 2.56.0.windows.4: a root in the
+// machine's Root store was trusted, and with the same root in this account's
+// Disallowed store as well it was refused, which only an engine reading the
+// account's stores sees. The same answer curl gave to S25, from the same library,
+// so the row names the same store and takes its answer once every probe has been
+// asked.
+//
+// UNDER STRICT REVOCATION THE STORE'S ANSWER IS NOT GIT'S. A trust would have to
+// survive a question this program never asks, so the row says what it does not
+// know. Unset, best-effort and false let a chain through whose revocation nobody
+// could check, so there the store decides alone.
+func judgedByThisAccount(store report.TrustStore, settings Settings) report.TrustStore {
+	if why := strictRevocation(settings); why != "" {
+		store.NotAssessed = "it judges by system-store CurrentUser, and " + why
+		return store
+	}
+	store.DefersTo = &report.StoreRef{Runtime: report.RuntimeSystemStore, Instance: report.InstanceCurrentUser}
+	store.NotAssessed = "it judges by system-store CurrentUser"
 	return store
 }
 

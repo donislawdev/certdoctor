@@ -121,8 +121,8 @@ certdoctor https://expired.badssl.com/
 The second one is where the trust matrix earns its place. Every store it could read refuses, and
 every store that can be given the root carries the command that would add it there, with this
 machine's paths in it.
-curl built on Schannel judges by this account's Windows store, so its rows point at that store's
-command rather than carrying one of their own. An excerpt from a Windows machine, as printed:
+curl built on Schannel, and git set to use Schannel, judge by this account's Windows store, so their
+rows point at that store's command rather than carrying one of their own. An excerpt from a Windows machine, as printed:
 
 ```
       system-store LocalMachine does NOT trust the presented chain (90 anchors)  detected
