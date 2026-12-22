@@ -89,6 +89,10 @@ var layerMap = []layerRule{
 			"internal/gui/words/", "internal/tool/spec/"},
 	},
 	{location: "internal/gui/look/", mayImportBelow: []string{"internal/gui/fonts/"}},
+	// The system's own folder window (ADR178). It knows the system and neither
+	// the toolkit nor any other package of the window, so the program is what
+	// puts the two together.
+	{location: "internal/gui/chooser/"},
 	{
 		location:       "internal/gui/parts/",
 		mayImportBelow: []string{"internal/gui/look/", "internal/gui/words/", "internal/gui/model/"},

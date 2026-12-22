@@ -33,6 +33,7 @@ func TestTheSaveDialogFitsTheSmallestWindow(t *testing.T) {
 		"asking":   func(v *SaveView) { v.Asking() },
 		"unusable": func(v *SaveView) { v.Unusable(words.T(words.SaveForbidden)) },
 		"taken":    func(v *SaveView) { v.Taken(longName) },
+		"choosing": func(v *SaveView) { v.Choosing() },
 		"writing":  func(v *SaveView) { v.Writing() },
 		"failed":   func(v *SaveView) { v.Failed(longPrinted + ".") },
 		"done":     func(v *SaveView) { v.Done(longFolder + `\` + longName) },
@@ -75,6 +76,16 @@ func TestTheSaveDialogShowsTheStepItIsTold(t *testing.T) {
 	if v.Save.Label != words.T(words.SaveReplace) || v.Save.MinSize().Width != width || !v.said.Visible() {
 		t.Errorf("a file in the way shows %q at %v wide, was %v, with the message shown %v",
 			v.Save.Label, v.Save.MinSize().Width, width, v.said.Visible())
+	}
+	v.Choosing()
+	v.SetReady(true)
+	for name, d := range map[string]fyne.Disableable{"Folder": v.Folder, "Name": v.Name, "Choose": v.Choose, "Save": v.Save} {
+		if !d.Disabled() {
+			t.Errorf("%s can be used while the system's folder window is open", name)
+		}
+	}
+	if v.Cancel.Disabled() || !slices.Contains(texts(o), words.T(words.SaveChoosing)) {
+		t.Error("the dialog does not say it waits for a folder, or Cancel cannot stop it waiting")
 	}
 	v.Writing()
 	for name, d := range map[string]fyne.Disableable{"Folder": v.Folder, "Name": v.Name, "Choose": v.Choose, "Cancel": v.Cancel, "Save": v.Save} {

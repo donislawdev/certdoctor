@@ -9,15 +9,17 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 )
 
 // THIS FILE IS ON THE CONCURRENCY GUARD'S sandboxAllowlist, AND IT IS A FILE OF
 // ITS OWN FOR THAT REASON. The entry excuses go statements and nothing else:
-// no sync, no channel, no select. It counts them - three, each the owner's
-// decision: waitFor (2026-11-09, ADR121), openBeside (2026-11-10, ADR122) and
-// releaseBeside (2026-11-13, ADR145). A fourth goroutine here changes that
-// count in the guard first, and so is a question before it is code.
+// no sync, no channel, no select. It counts them - four, each the owner's
+// decision: waitFor (2026-11-09, ADR121), openBeside (2026-11-10, ADR122),
+// releaseBeside (2026-11-13, ADR145) and askBeside (2026-12-22, ADR178). A
+// fifth goroutine here changes that count in the guard first, and so is a
+// question before it is code.
 
 // waitFor runs args through port beside the toolkit's loop, with input on the
 // run's standard input, and hands what came of it to done on the toolkit's
@@ -54,6 +56,24 @@ func openBeside(u *url.URL, done func(error)) {
 	go func() {
 		err := open(u)
 		fyne.Do(func() { done(err) })
+	}()
+}
+
+// askBeside puts question to the system's own folder window beside the
+// toolkit's loop, and hands the answer to done on the toolkit's goroutine.
+//
+// Beside the loop because the answer takes as long as a person takes, and on
+// Linux a portal that is not running yet can take seconds to start. The folder
+// to start in is looked at here too, and not on the loop: one on a network that
+// does not answer would hold the window for as long as the system waits for it.
+// asked is how the window stops waiting. The goroutine ends when the folder
+// window closes - and on Windows the thread it ran on ends with it, by design
+// (chooser, dialog_windows.go), so nothing else belongs in it.
+func askBeside(asked context.Context, question chooser.Question, done func(chooser.Answer)) {
+	go func() {
+		question.In, _ = folderTyped(question.In)
+		answer := askSystem(asked, question)
+		fyne.Do(func() { done(answer) })
 	}()
 }
 

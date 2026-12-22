@@ -640,6 +640,10 @@ The window keeps one thing for itself: the folder you last saved a report to, in
 with, creates that folder when the window starts, and an empty one of the same name in your user cache
 folder. Delete both when you remove the window.
 
+The folder window that Choose opens belongs to your system, and the system may remember things about
+it. Windows, for one, notes the last folder and the size of that window for every program, in the
+registry. Cert Doctor neither reads nor writes that note.
+
 ### Why not just `openssl s_client` or `curl -v`?
 
 Both answer for themselves. `openssl s_client` tells you what OpenSSL's store thinks, and the Java

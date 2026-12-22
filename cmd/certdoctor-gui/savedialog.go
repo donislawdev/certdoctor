@@ -6,20 +6,15 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
-	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
-	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // lastFolder is the preference that keeps the folder a file was last saved
@@ -73,13 +68,15 @@ type saving interface {
 
 // saveDialog is one save dialog standing over the report: what it saves, the
 // view it is drawn with, and - while a run writes the file - the end of that
-// run and the clock that moves its time.
+// run and the clock that moves its time. leave is there while the system's
+// folder window is asked for a folder, and ends that question (choosing.go).
 type saveDialog struct {
 	win    *window
 	saving saving
 	view   *screens.SaveView
 	pop    *widget.PopUp
 	stop   context.CancelFunc
+	leave  context.CancelFunc
 	clock  *fyne.Animation
 	// current is the run writing the file now, so the late answer of one
 	// cancelled before it neither ends it nor is taken for its answer.
@@ -198,7 +195,19 @@ func (d *saveDialog) finish(id int, p flow.Process) {
 // show draws the step the file is on, and fits the dialog round it - from its
 // top, so the form a person is reading does not move.
 func (d *saveDialog) show() {
+	d.draw()
+	d.view.SetReady(flow.SaveReady(d.view.Folder.Text, d.view.Name.Text))
+	d.pop.Resize(d.pop.MinSize())
+}
+
+// draw is the dialog on its step - or waiting for the system's folder window,
+// which a person opens from any step the form can be used on.
+func (d *saveDialog) draw() {
 	v := d.view
+	if d.leave != nil {
+		v.Choosing()
+		return
+	}
 	switch d.saving.Step() {
 	case flow.SaveAsking:
 		v.Asking()
@@ -218,37 +227,17 @@ func (d *saveDialog) show() {
 		v.Done(d.saving.Path())
 		d.win.w.Canvas().Focus(v.Close)
 	}
-	v.SetReady(flow.SaveReady(v.Folder.Text, v.Name.Text))
-	d.pop.Resize(d.pop.MinSize())
 }
 
-// choose opens the toolkit's folder dialog over this one, in the folder typed
-// when it is a whole path, and puts the folder chosen into the field. The
-// toolkit takes the words of its dialog from the system's language, so its
-// title and its two buttons are given the window's.
-func (d *saveDialog) choose() {
-	fd := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
-		if err == nil && u != nil {
-			d.view.Folder.SetText(filepath.FromSlash(u.Path()))
-		}
-	}, d.win.w)
-	if folder := strings.TrimSpace(d.view.Folder.Text); filepath.IsAbs(folder) {
-		if at, err := storage.ListerForURI(storage.NewFileURI(folder)); err == nil {
-			fd.SetLocation(at)
-		}
-	}
-	fd.SetTitleText(d.view.ChooseTitle())
-	fd.SetConfirmText(words.T(words.SaveUseFolder))
-	fd.SetDismissText(words.T(words.Cancel))
-	// At the size look names. The toolkit opens its dialog at the least it
-	// can be drawn in, and takes a size asked for before it is shown.
-	fd.Resize(fyne.NewSize(look.ChooserWidth, look.ChooserHeight))
-	fd.Show()
-}
-
-// cancel is Cancel: while a run writes the file, it ends the run and the
-// dialog is back to its folder and name - otherwise the dialog is put away.
+// cancel is Cancel: while the system's folder window is asked, it stops waiting
+// for it, and while a run writes the file, it ends the run - each time the
+// dialog is back to its folder and name. Otherwise the dialog is put away.
 func (d *saveDialog) cancel() {
+	if d.leave != nil {
+		d.stopAsking()
+		d.show()
+		return
+	}
 	if d.saving.Step() == flow.SaveWriting {
 		d.end()
 		d.saving.cancel()
@@ -267,8 +256,10 @@ func (d *saveDialog) close() {
 }
 
 // end ends the run writing the file while there is one, releases its
-// deadline once it has ended, and stops its clock.
+// deadline once it has ended, and stops its clock. A question still put to the
+// system's folder window ends with it.
 func (d *saveDialog) end() {
+	d.stopAsking()
 	if d.clock != nil {
 		d.clock.Stop()
 		d.clock = nil

@@ -151,20 +151,22 @@ var sandboxAllowlist = map[string]int{
 	// reads the runtime's figures and the clock, and its answer is the
 	// process's exit code, which its parent reads.
 	"internal/adapter/pac/watchdog.go": 1,
-	// The window's three goroutines, each a decision of the owner. The wait for
+	// The window's four goroutines, each a decision of the owner. The wait for
 	// the command line it runs (2026-11-09, ADR121), the hand-off of a page to
 	// the browser, which the toolkit makes by waiting for a program to end on
-	// Windows and macOS (2026-11-10, ADR122), and the release of memory the
+	// Windows and macOS (2026-11-10, ADR122), the release of memory the
 	// window no longer uses, which once took 2.5 s on the window's thread of
-	// another program on this toolkit (2026-11-13, ADR145). The same shape as
+	// another program on this toolkit (2026-11-13, ADR145), and the question to
+	// the system's own folder window, which is answered when a person answers
+	// it (2026-12-22, ADR178). The same shape as
 	// the stopwatch: a go statement and nothing shared, because each answer
 	// goes back through the toolkit's own fyne.Do the way the stopwatch's goes
 	// back through goja's interrupt - and the release has no answer at all.
-	// Without the first two the window stops drawing while it waits, and
-	// Cancel cannot be pressed during a run. Neither the clock on the running
+	// Without the first two and the last the window stops drawing while it
+	// waits, and Cancel cannot be pressed. Neither the clock on the running
 	// screen nor the one that waits for quiet needs a goroutine: the toolkit
 	// ticks an animation from its own loop.
-	"cmd/certdoctor-gui/waiting.go": 3,
+	"cmd/certdoctor-gui/waiting.go": 4,
 }
 
 // listed is the files of a list that counts something per file.

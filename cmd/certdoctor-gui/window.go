@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
@@ -37,6 +38,10 @@ type window struct {
 	// browse hands a page to the browser beside the toolkit's loop and what
 	// came of it back on the loop - openBeside in the program.
 	browse func(u *url.URL, done func(error))
+	// ask puts a question to the system's own folder window beside the
+	// toolkit's loop and its answer back on the loop - askBeside in the
+	// program, an answer in place in a test.
+	ask func(asked context.Context, question chooser.Question, done func(chooser.Answer))
 	// links are the links on the bar of the screen the window shows, the
 	// ones a page that did not open is said under - and notice is what was
 	// said last, so a second page that did not open replaces it rather than
@@ -72,7 +77,7 @@ type window struct {
 // the software renderer shipped beside it (ADR125 point 2).
 func newWindow(w fyne.Window, icon fyne.Resource, version string, software bool, port flow.Port) *window {
 	win := &window{w: w, icon: icon, version: version, flow: flow.New(version), port: port, wait: waitFor, now: time.Now,
-		present: present, prefs: fyne.CurrentApp().Preferences(), browse: openBeside}
+		present: present, prefs: fyne.CurrentApp().Preferences(), browse: openBeside, ask: askBeside}
 	// The options put away: most runs need only the address, and the fold
 	// says in one line what is in it.
 	win.start, win.form = screens.Start(icon, version, false, software)

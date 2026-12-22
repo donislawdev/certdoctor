@@ -137,6 +137,15 @@ func (v *SaveView) Taken(name string) {
 		words.SaveReplace, true)
 }
 
+// Choosing is the form while the system's own folder window is open: what is
+// going on and where that window is when it does not show, and Cancel - the one
+// thing that can be pressed until the answer comes.
+func (v *SaveView) Choosing() {
+	v.answer(parts.Message(theme.FolderOpenIcon(), words.T(words.SaveChoosing), words.T(words.SaveChoosingWhat)),
+		words.SaveButton, false)
+	v.Cancel.Enable()
+}
+
 // Writing is the form while the command line writes the file: nothing in it
 // can be pressed or typed into until it is done.
 func (v *SaveView) Writing() {

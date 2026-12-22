@@ -40,6 +40,11 @@ var unsafeAllowlist = map[string]string{
 	// owner's decision of 2026-11-12, recorded with ADR143.
 	"cmd/certdoctor/paste_unix.go": "ioctl reads a terminal's settings into a termios of this program's own and " +
 		"sets them from one, by address",
+	// The seventh, the owner's decision of 2026-12-22, recorded with ADR178.
+	// COM hands out an object as a pointer to a pointer to its table of
+	// functions, and x/sys/windows has no typed call for either interface used.
+	"internal/gui/chooser/dialog_windows.go": "the folder dialog of Windows is asked through the table of methods " +
+		"COM hands out, and its answer is text COM allocated, copied out before it is freed",
 }
 
 // unsafePackages are the imports able to read memory by address.

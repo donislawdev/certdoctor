@@ -42,7 +42,8 @@ var linkedWaysOut = map[string]string{
 		"of Windows - the calls that use them are refused by notelemetry_test.go",
 	"./cmd/certdoctor-gui|github.com/godbus/dbus/v5 -> net": "the session bus the toolkit talks to on a Linux " +
 		"desktop, at the address DBUS_SESSION_BUS_ADDRESS names - a socket on this machine unless that variable " +
-		"says tcp",
+		"says tcp. The window's own question for a folder goes over a connection of its own, to sockets of this " +
+		"machine alone (systemchooser_test.go)",
 	"./cmd/certdoctor-gui|github.com/godbus/dbus/v5 -> os/exec": "dbus-launch when no session bus is named, and " +
 		"launchctl on macOS to find one (conn_other.go, conn_darwin.go)",
 	"./cmd/certdoctor-gui|fyne.io/fyne/v2/app -> os/exec": "OpenURL hands a page to the system's opener - " +

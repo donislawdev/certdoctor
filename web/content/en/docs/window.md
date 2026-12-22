@@ -30,3 +30,5 @@ On Linux, the window needs a desktop session with OpenGL. It loads `libGL.so.1` 
 ## What it keeps
 
 One setting: the folder you last saved a report to, in `preferences.json` in your user folder - `AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows, `~/.config/fyne/dev.donislaw.certdoctor` on Linux and `~/Library/Preferences/fyne/dev.donislaw.certdoctor` on macOS. Fyne, the toolkit the window is built with, creates that folder when the window starts, and an empty one of the same name in your user cache folder. Delete both when you remove the window.
+
+**Choose**, in the dialog that saves a file, opens your system's own folder window: File Explorer's on Windows, the open panel on macOS, your desktop's on Linux. The system may remember things about it. Windows, for one, notes the last folder and the size of that window for every program, in the registry. Cert Doctor neither reads nor writes that note.

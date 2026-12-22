@@ -53,6 +53,7 @@ const (
 	CatAsking     Key = "cat.save.asking"
 	CatUnusable   Key = "cat.save.unusable"
 	CatTaken      Key = "cat.save.taken"
+	CatChoosing   Key = "cat.save.choosing"
 	CatWriting    Key = "cat.save.writing"
 	CatFailed     Key = "cat.save.failed"
 	CatSaved      Key = "cat.save.saved"
@@ -136,6 +137,7 @@ var catalogue = map[Key]string{
 	CatAsking:     "asking, with the name chosen",
 	CatUnusable:   "a name that cannot be used",
 	CatTaken:      "a file of that name in the folder",
+	CatChoosing:   "waiting for the system's folder window, with Cancel",
 	CatWriting:    "saving",
 	CatFailed:     "not saved, in the command line's words",
 	CatSaved:      "saved",
