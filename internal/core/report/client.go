@@ -1,11 +1,6 @@
 package report
 
-import (
-	"strings"
-
-	"github.com/donislawdev/certdoctor/internal/core/layer"
-	"github.com/donislawdev/certdoctor/internal/core/status"
-)
+import "github.com/donislawdev/certdoctor/internal/core/layer"
 
 // ClientCertificateClose ends L4's line about a server that asked for a client
 // certificate and completed the handshake without one - ADR161. It lives here
@@ -28,10 +23,5 @@ const ClientCertificateClose = "a client that has no certificate the server acce
 // L4 writes it with, on a layer that warns. A server that refused fails L4,
 // and the cause rung quotes that line instead.
 func clientCertificateAsked(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, ClientCertificateClose) {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return tlsWarning(results, ClientCertificateClose)
 }

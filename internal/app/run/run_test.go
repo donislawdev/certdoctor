@@ -887,7 +887,7 @@ func TestATrustStoreFindingIsMaskedWhereItCarriesAPathAndNowhereElse(t *testing.
 	o := baseOptions(newClock())
 	// THE ACCOUNT NAME IS HANDED IN, because redact reads no environment by
 	// design - it masks the names it was given. Which is exactly why the
-	// PRODUCTION list matters: see the note on redactionFor in cli.go.
+	// PRODUCTION list matters: see the note on redactionFor in the entry point.
 	o.Redaction = redact.New(redact.Everything, redact.Name("jdoe"))
 	yes := true
 	o.Layers[layer.TrustMatrix] = func(context.Context) Answer {

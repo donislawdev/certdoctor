@@ -115,7 +115,40 @@ func (s Sandbox) inject(vm *goja.Runtime, expired func() bool) (func() helperRec
 	clock, clockUsed := s.pinnedClock()
 	ports.Now = clock
 
-	helpers := map[string]any{
+	helpers := s.helpers(vm, ports, expired, noteUnanswered)
+	for _, name := range helperNames {
+		helper, ok := helpers[name]
+		if !ok {
+			// The two lists have come apart. Refusing to build the sandbox is
+			// the only safe direction: a PAC file calling a name that silently
+			// went missing would fail as though the FILE were wrong.
+			return nil, errNoSuchHelper(name)
+		}
+		if err := vm.Set(name, helper); err != nil {
+			return nil, err
+		}
+	}
+
+	// THE ORDER IS helperNames' ORDER AND NOT THE ORDER THE FILE CALLED THEM.
+	// Two runs of one binary against one file have to produce one document -
+	// the determinism guard - and a map's range order is not stable even
+	// within a run.
+	return func() helperRecord {
+		var called []string
+		for _, name := range helperNames {
+			if unanswered[name] {
+				called = append(called, name)
+			}
+		}
+		asked, exhausted, failed := lookups()
+		return helperRecord{unanswered: called, asked: asked, exhausted: exhausted, failed: failed, usedClock: clockUsed()}
+	}, nil
+}
+
+// helpers are the twelve functions a PAC file may call, by the names it calls
+// them - over ports, the bounded and pinned copy inject made.
+func (s Sandbox) helpers(vm *goja.Runtime, ports corepac.Ports, expired func() bool, noteUnanswered func(string, bool)) map[string]any {
+	return map[string]any{
 		"isPlainHostName":     corepac.IsPlainHostName,
 		"dnsDomainIs":         corepac.DNSDomainIs,
 		"localHostOrDomainIs": corepac.LocalHostOrDomainIs,
@@ -172,34 +205,6 @@ func (s Sandbox) inject(vm *goja.Runtime, expired func() bool) (func() helperRec
 		"dateRange":    s.timeHelper(vm, "dateRange", ports.DateRange),
 		"timeRange":    s.timeHelper(vm, "timeRange", ports.TimeRange),
 	}
-
-	for _, name := range helperNames {
-		helper, ok := helpers[name]
-		if !ok {
-			// The two lists have come apart. Refusing to build the sandbox is
-			// the only safe direction: a PAC file calling a name that silently
-			// went missing would fail as though the FILE were wrong.
-			return nil, errNoSuchHelper(name)
-		}
-		if err := vm.Set(name, helper); err != nil {
-			return nil, err
-		}
-	}
-
-	// THE ORDER IS helperNames' ORDER AND NOT THE ORDER THE FILE CALLED THEM.
-	// Two runs of one binary against one file have to produce one document -
-	// the determinism guard - and a map's range order is not stable even
-	// within a run.
-	return func() helperRecord {
-		var called []string
-		for _, name := range helperNames {
-			if unanswered[name] {
-				called = append(called, name)
-			}
-		}
-		asked, exhausted, failed := lookups()
-		return helperRecord{unanswered: called, asked: asked, exhausted: exhausted, failed: failed, usedClock: clockUsed()}
-	}, nil
 }
 
 // helperRecord is what the injected helpers noticed while a file ran.
@@ -215,6 +220,20 @@ type helperRecord struct {
 	exhausted  bool
 	failed     bool
 	usedClock  bool
+}
+
+// onto attaches what the helpers noticed to a result.
+//
+// EITHER ROUTE TO THE CLOCK COUNTS. usedClock is our three helpers taking the
+// pinned instant, readClock is the file calling Date itself. The caveat is about
+// the ANSWER having a date on it, not about which door was used.
+func (seen helperRecord) onto(result corepac.Result, readClock bool) corepac.Result {
+	result.Unanswered = seen.unanswered
+	result.Asked = seen.asked
+	result.LookupsExhausted = seen.exhausted
+	result.LookupsFailed = seen.failed
+	result.UsedClock = seen.usedClock || readClock
+	return result
 }
 
 // errLookupsExhausted is the answer a name gets once the allowance is spent.

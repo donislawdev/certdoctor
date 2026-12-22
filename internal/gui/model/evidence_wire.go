@@ -3,7 +3,7 @@ package model
 import "strings"
 
 // The bodies of a finding the window reads, in the document's own names
-// (internal/adapter/render/json.go). Only the fields the window shows: a
+// (json.go and the json_ files beside it in internal/adapter/render). Only the fields the window shows: a
 // field the command line adds reaches nothing here.
 
 type wireVariable struct {

@@ -723,10 +723,10 @@ func literalFieldViolations(sf sourceFile, lit *ast.CompositeLit, typ string, ru
 // fixedWidenings are the widenings of the allowed set with something written
 // into the program rather than derived from the person's question.
 //
-// checkWidening in reach_test.go holds WHO widens the set - cli.go and nothing
+// checkWidening in reach_test.go holds WHO widens the set - permissions.go and nothing
 // else. It does not hold WITH WHAT, and that was the cheapest way to add an
 // update check this tree had: the transport of pac/fetch.go already dials, and
-// one targets.Allow("api.github.com", ...) in cli.go would have let it, past
+// one targets.Allow("api.github.com", ...) in permissions.go would have let it, past
 // every guard. Inviolable rule 16 permits only what the question derives.
 func fixedWidenings(sf sourceFile, paths map[string]string, values map[string]ast.Expr) []Violation {
 	if !importsAny(paths, allowedPackage) {

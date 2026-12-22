@@ -22,7 +22,6 @@ import (
 func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	findings := make([]report.Finding, 0, len(addresses))
 
-	completed := 0
 	// ONE ROW CARRIES THE CHAIN AND THE OTHERS DO NOT - ADR45. Four chains of
 	// four certificates is a page nobody reads, and the difference between them
 	// is visible from the fingerprint alone.
@@ -35,72 +34,23 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// handed to L5 came from the address after it - the mismatch firstShown's
 	// own comment promises cannot happen, and the measured shape of OBS50.
 	carrier := carrierIndex(outcomes)
-	var firstChain []Certificate
+	seen := tally{shape: shape{total: len(addresses), names: nameTally{host: in.ServerName}, times: timeTally{now: in.Now()}}}
 	if carrier >= 0 {
-		firstChain = outcomes[carrier].shown.Chain
+		seen.chain = outcomes[carrier].shown.Chain
 	}
-	// THE WHOLE CHAIN IS COMPARED, NOT THE LEAF ALONE - ADR114, B02, decided by
-	// the owner. Two addresses presenting one certificate under two different
-	// intermediates are two different answers to a client, and the leaf alone
-	// called them the same. others counts the completed addresses whose chain is
-	// not the one L5 judges, and travels to L5 so its sentence can say so.
-	others := 0
-
-	// THE OUTCOMES NO SERVER CAN BE BLAMED FOR, counted in the same walk as
-	// everything else here - ADR58, ADR129, ADR159 and NotOpened. And EVERY
-	// COMPLETED ADDRESS IS ASKED WHAT IT NEEDED FROM THE OLDER OFFER - ADR159,
-	// like the name: a client sent to the one that needed it is refused.
-	missed, older := unheard{}, olderTally{}
-	// AND EVERY ADDRESS WHOSE SIDE ARRIVED IS ASKED WHAT IT SAID ABOUT
-	// AUTHENTICATING US - ADR161, for the same reason.
-	client := clientTally{}
-
-	// EVERY LEAF IS ASKED ABOUT THE NAME, NOT ONLY THE CARRIER'S - ADR106. Each
-	// address presented its own, and one path handing out a certificate for a
-	// different name is exactly what a client on that path will refuse.
-	names := nameTally{host: in.ServerName}
-	// EVERY CERTIFICATE IS ALSO ASKED ABOUT THE CLOCK - ADR157. One reading for
-	// the whole layer, so the line and every row compare against the same second.
-	times := timeTally{now: in.Now()}
+	seen.complete = chainComplete(seen.chain)
 
 	for i, o := range outcomes {
-		// MatchesFirstAddress KEEPS ITS PUBLISHED MEANING, the same certificate,
-		// and the chain is compared beside it: a field consumers already read
-		// would otherwise change what it says under the same name.
-		matches := (*bool)(nil)
-		sameChain := true
-		switch {
-		// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE IS COUNTED
-		// HERE TOO - ADR161: its side arrived, so its name, its dates and its
-		// chain are judged like any other, and only its row says it did not
-		// complete.
-		case o.err == nil && o.shown.arrived():
-			completed++
-			names.count(o.shown)
-			older.count(o.shown)
-			client.count(o.shown)
-			times.count(o.shown, i == carrier)
-			if i != carrier {
-				same := leafOf(o.shown.Chain) == leafOf(firstChain)
-				matches = &same
-				sameChain = chainsEqual(o.shown.Chain, firstChain)
-				if !sameChain {
-					others++
-				}
-			}
-		default:
-			missed.count(o.err)
-		}
-		findings = append(findings, in.row(o, i == carrier, matches, sameChain, times.now))
+		matches, sameChain := seen.count(o, i == carrier)
+		findings = append(findings, in.row(o, i == carrier, matches, sameChain, seen.times.now))
 	}
+	seen.disagreed = seen.others > 0
 
-	complete := chainComplete(firstChain)
-	detail := shape{completed, len(addresses), firstChain, complete, others > 0, names, times, older, client}.detail()
 	// ChainWhole travels on EVERY outcome, including the failing ones, because
 	// L5 asks it in order to decide whether a store can be advised at all - and
 	// the case it most needs it for is the FAIL below.
-	graded := Result{Detail: detail, Findings: findings, ChainWhole: complete, OtherChains: others}
-	if completed == 0 && missed.settle(&graded, len(addresses)) {
+	graded := Result{Detail: seen.detail(), Findings: findings, ChainWhole: seen.complete, OtherChains: seen.others}
+	if seen.completed == 0 && seen.missed.settle(&graded, len(addresses)) {
 		return graded
 	}
 
@@ -129,7 +79,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// A SERVER REFUSING US FOR WANT OF A CLIENT CERTIFICATE - ADR161, decided by
 	// the owner. Every client without a certificate it accepts is refused, and
 	// on one address of several it fails for the reason a name does.
-	case completed == 0, len(firstChain) == 0, names.notCovered > 0, times.leafOutside(), older.fails(), client.refuses():
+	case seen.completed == 0, len(seen.chain) == 0, seen.names.notCovered > 0, seen.times.leafOutside(), seen.older.fails(), seen.client.refuses():
 		graded.Status = status.Fail
 	// THREE WARNINGS, ONE BRANCH, all decided by the owner.
 	//
@@ -159,12 +109,67 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// decided by the owner. Measured with probe S38: an optional request and a
 	// server refusing in HTTP finish the handshake alike, and the second turns
 	// every client without a certificate away.
-	case !complete, names.commonOnly > 0, others > 0, times.sentOutside(), times.isEnding(), older.warns(), client.asks():
+	case !seen.complete, seen.names.commonOnly > 0, seen.others > 0, seen.times.sentOutside(), seen.times.isEnding(), seen.older.warns(), seen.client.asks():
 		graded.Status = status.Warn
 	default:
 		graded.Status = status.Pass
 	}
 	return graded
+}
+
+// tally is what grade learns from the outcomes, counted in one walk: the shape
+// its sentence is written from, and the two counts that sentence does not name.
+//
+// EVERY ADDRESS IS ASKED EVERYTHING, NOT ONLY THE CARRIER - its leaf about the
+// name (ADR106), its certificates about the clock (ADR157), what it needed from
+// the older offer (ADR159) and what it said about authenticating us (ADR161).
+// Each presented its own answers, and a client sent to the one that differs is
+// the client that gets refused. The clock is read once for the whole layer, so
+// the line and every row compare against the same second.
+type tally struct {
+	shape
+	// others counts the completed addresses whose chain is not the one L5 judges,
+	// and travels to L5 so its sentence can say so.
+	//
+	// THE WHOLE CHAIN IS COMPARED, NOT THE LEAF ALONE - ADR114, B02, decided by
+	// the owner. Two addresses presenting one certificate under two different
+	// intermediates are two different answers to a client, and the leaf alone
+	// called them the same.
+	others int
+	// missed are the outcomes no server can be blamed for - ADR58, ADR129, ADR159
+	// and NotOpened.
+	missed unheard
+}
+
+// count takes in one address, and says how what it presented compares with the
+// carrier's: matches is about the leaf and sameChain about all of it.
+//
+// matches KEEPS ITS PUBLISHED MEANING, the same certificate, and the chain is
+// compared beside it: a field consumers already read would otherwise change what
+// it says under the same name. It is nil where there is nothing to compare.
+//
+// A SERVER THAT REFUSED US FOR WANT OF A CLIENT CERTIFICATE IS COUNTED AS
+// COMPLETED TOO - ADR161: its side arrived, so its name, its dates and its chain
+// are judged like any other, and only its row says it did not complete.
+func (t *tally) count(o outcome, carries bool) (matches *bool, sameChain bool) {
+	if o.err != nil || !o.shown.arrived() {
+		t.missed.count(o.err)
+		return nil, true
+	}
+	t.completed++
+	t.names.count(o.shown)
+	t.older.count(o.shown)
+	t.client.count(o.shown)
+	t.times.count(o.shown, carries)
+	if carries {
+		return nil, true
+	}
+	same := leafOf(o.shown.Chain) == leafOf(t.chain)
+	sameChain = chainsEqual(o.shown.Chain, t.chain)
+	if !sameChain {
+		t.others++
+	}
+	return &same, sameChain
 }
 
 // unheard counts, by reason, the addresses that gave this layer no answer it

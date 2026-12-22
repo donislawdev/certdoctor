@@ -145,18 +145,18 @@ func parseTool(tool spec.Tool, args []string) (*toolOptions, *fault) {
 // right, asking for something that cannot be done.
 func (o *toolOptions) check(given map[string]bool, asJSON bool) *fault {
 	switch o.format {
-	case "terminal", "json":
+	case "terminal", formatJSON:
 	case "md", "html":
 		return configFault("a tool writes its page for a terminal or its document with --json, and %s is a "+
 			"format of the diagnosis's report", o.format)
 	default:
 		return usageFault("--format takes terminal or json for a tool")
 	}
-	if asJSON && given["format"] && o.format != "json" {
+	if asJSON && given["format"] && o.format != formatJSON {
 		return configFault("--json and --format %s ask for two different formats. Use one of them", o.format)
 	}
 	if asJSON {
-		o.format = "json"
+		o.format = formatJSON
 	}
 	if given["request"] && len(o.files) > 0 {
 		return configFault("--request gives every input itself, and a switch naming a file gives one again. " +
@@ -176,7 +176,7 @@ func (o *toolOptions) check(given map[string]bool, asJSON bool) *fault {
 
 // renderTool is the page or the document for out.
 func renderTool(o *toolOptions, env environment, now time.Time, out spec.Outcome) ([]byte, *fault) {
-	if o.format == "json" {
+	if o.format == formatJSON {
 		// The view goes out safe to draw - the window draws it and interprets
 		// nothing - and the data as it came, for a script (render.Shown).
 		doc, err := spec.NewDocument(o.tool, certdoctor.Version, now.Format(time.RFC3339), render.Shown(out))

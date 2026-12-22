@@ -506,18 +506,37 @@ func failing(results []LayerResult, id layer.ID) (LayerResult, bool) {
 	return r, ok && r.Status == status.Fail
 }
 
+// unknownFor returns the line of the first row of id that could not judge for
+// this reason and says so in words, closed as a sentence, with the layer it
+// comes from. A row with no words has nothing to quote.
+func unknownFor(results []LayerResult, id layer.ID, reason status.Reason) (string, layer.ID, bool) {
+	for _, r := range results {
+		if r.ID == id && r.Status == status.Unknown && r.Reason == reason && r.Detail != "" {
+			return period(r.Detail), r.ID, true
+		}
+	}
+	return "", "", false
+}
+
+// tlsWarning returns L4's line when that layer warns with the line ending in
+// closing, closed as a sentence. L4 writes the ending and the clauses over its
+// warnings recognise it, both from one constant, so neither searches the other's
+// text for words.
+func tlsWarning(results []LayerResult, closing string) (string, layer.ID, bool) {
+	for _, r := range results {
+		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, closing) {
+			return period(r.Detail), r.ID, true
+		}
+	}
+	return "", "", false
+}
+
 // credentialsDemand returns the proxy layer's own account of a proxy that
 // asked for credentials, when that is the layer's reason for not knowing, and
 // that layer. The three "but" clauses return the row they quote, so the layer
 // the verdict points at is the one whose words it carries - ADR123.
 func credentialsDemand(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.Proxy && r.Status == status.Unknown &&
-			r.Reason == status.ReasonCredentialsRequired && r.Detail != "" {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return unknownFor(results, layer.Proxy, status.ReasonCredentialsRequired)
 }
 
 // handshakeEndedHere returns L4's own account of handshakes this program's TLS
@@ -536,13 +555,7 @@ func credentialsDemand(results []LayerResult) (string, layer.ID, bool) {
 // handshake this program could not complete where another client may: its own
 // library ending it, and a server refusing every offer it can make - ADR159.
 func handshakeEndedHere(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.TLS && r.Status == status.Unknown &&
-			r.Reason == status.ReasonUndetermined && r.Detail != "" {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return unknownFor(results, layer.TLS, status.ReasonUndetermined)
 }
 
 // handshakeNotOpened returns L4's own account of addresses L3 connected to and
@@ -563,13 +576,7 @@ func handshakeEndedHere(results []LayerResult) (string, layer.ID, bool) {
 // owner 2026-12-15. L4 gives it the same reason, because it is the same kind of
 // fact: the wire, not the server's TLS, and its line carries the same advice.
 func handshakeNotOpened(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.TLS && r.Status == status.Unknown &&
-			r.Reason == status.ReasonTransportError && r.Detail != "" {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return unknownFor(results, layer.TLS, status.ReasonTransportError)
 }
 
 // platformStoreUndetermined returns the summary of the first row for the
@@ -648,12 +655,7 @@ func silentAddress(results []LayerResult) (string, layer.ID, bool) {
 // that warns. L4 says that line only when nothing else on the layer is worth
 // saying, so a run whose L4 warns about a name or a chain never reaches it.
 func certificateEnding(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, EndingClose) {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return tlsWarning(results, EndingClose)
 }
 
 // uncheckedProgram returns the line of the first trust store row whose program

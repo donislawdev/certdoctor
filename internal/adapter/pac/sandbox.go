@@ -208,18 +208,7 @@ func (s Sandbox) Evaluate(ctx context.Context, source, rawURL, host string) (res
 	// after it would run BEFORE the recover replaced the result and would be
 	// overwritten on the path that matters least. Three call sites are cheaper
 	// than moving a guard whose position is written down as load-bearing.
-	finish := func(result corepac.Result) corepac.Result {
-		seen := record()
-		result.Unanswered = seen.unanswered
-		result.Asked = seen.asked
-		result.LookupsExhausted = seen.exhausted
-		result.LookupsFailed = seen.failed
-		// EITHER ROUTE COUNTS. seen.usedClock is our three helpers taking the
-		// pinned instant; readClock is the file calling Date itself. The caveat
-		// is about the ANSWER having a date on it, not about which door was used.
-		result.UsedClock = seen.usedClock || readClock()
-		return result
-	}
+	finish := func(result corepac.Result) corepac.Result { return record().onto(result, readClock()) }
 
 	watching, stop := context.WithCancel(context.Background())
 	defer stop()

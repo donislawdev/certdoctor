@@ -35,7 +35,7 @@ var remediationAllowlist = map[string]bool{
 	// three conditions again on what it read, and a document whose fix breaks
 	// one is refused. Without the line a page written from a saved report
 	// would carry no command where the run's page carried one.
-	"internal/adapter/render/decode.go": true,
+	"internal/adapter/render/decode_trust.go": true,
 }
 
 // TestNothingOutsideTheAllowlistBuildsARemediationCommand is the rule turned

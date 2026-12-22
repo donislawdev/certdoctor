@@ -2,6 +2,11 @@ package report
 
 import (
 	"fmt"
+	// time carries certificate validity bounds. They are REPORTED and never
+	// judged here: whether "expired" means anything depends on a clock this
+	// package does not own, and the layers take their clock as a port for
+	// exactly that reason.
+	"time"
 )
 
 // TLSHandshake is what one address presented when the connection was upgraded.
@@ -183,4 +188,78 @@ func (t *TLSHandshake) presentedBreach() string {
 		return "presented a certificate and does not say whether it covers the name this run asked for"
 	}
 	return ""
+}
+
+// findingBodies says, for each declared kind, whether that kind's body is
+// present in a finding.
+//
+// WHY A TABLE RATHER THAN AN if. The union has one member today and the whole
+// reason it is a union is the second one - a certificate in L4 is a record with
+// a dozen fields. A hand written condition would go on passing when that member
+// arrives, because it would simply not mention it. This is walked against the
+// declared list of kinds, so a kind added without an entry here is a red
+// registry test rather than a body nothing checks.
+// Certificate is one certificate exactly as a server presented it.
+//
+// NOTHING HERE SAYS WHETHER IT IS TRUSTED, and the absence is the contract
+// rather than a gap - ADR46. Trust is one answer per runtime, not one per
+// certificate, and it belongs to L5. A "trusted" field here would quietly claim
+// this machine has a single trust store, which is the claim the whole product
+// exists to disprove.
+type Certificate struct {
+	// Subject and Issuer are rendered by ONE function, on the adapter side, and
+	// that is what makes comparing them sound. Two spellings of one distinguished
+	// name would make a complete chain look broken - the same failure tcp.Target
+	// exists to prevent one layer down.
+	//
+	// SUBJECT MAY BE EMPTY AND THAT IS LEGAL RATHER THAN BROKEN - ADR47. RFC 5280
+	// section 4.1.2.6 REQUIRES an empty subject when the identity lives only in a
+	// critical subjectAltName, so a contract refusing it would refuse a correctly
+	// issued certificate - and, because a refused finding degrades the layer,
+	// certdoctor would answer "I could not assess this" about a server that is
+	// perfectly fine. Measured on 2026-08-18: crypto/x509 mints exactly that shape
+	// and marks the extension critical by itself.
+	Subject string
+	// Issuer is required, and it is the asymmetry that makes the rule above safe:
+	// RFC 5280 section 4.1.2.4 says the issuer field MUST contain a non-empty
+	// distinguished name. An empty one is therefore either a malformed certificate
+	// or a defect on our side, and it is also the value chain completeness is
+	// compared against.
+	Issuer string
+	// DNSNames is what the certificate says it is FOR - the subjectAltName DNS
+	// entries, in the order presented.
+	//
+	// IT IS THE FIELD A MODERN CLIENT ACTUALLY MATCHES ON, and leaving it out was
+	// the real defect ADR47 found while looking at something else. RFC 6125
+	// section 6.4.4: a client MUST NOT match on the common name when the
+	// certificate presents a DNS-ID. A report showing only the subject was
+	// therefore showing the deprecated field and hiding the authoritative one -
+	// in a product whose whole question is why somebody's client will not accept
+	// this server.
+	//
+	// EMPTY IS A STATEMENT, NEVER "we did not look": this is read off the
+	// certificate every time, so an empty list means the certificate presents no
+	// DNS name at all.
+	DNSNames []string
+	// NotBefore and NotAfter are reported, never judged. Whether "expired" means
+	// anything depends on a clock this program does not own.
+	NotBefore time.Time
+	NotAfter  time.Time
+	// FingerprintSHA256 identifies this certificate exactly, and is the evidence
+	// inviolable rule 21 requires beside any claim about interception. IT IS
+	// NEVER MASKED: it is the answer somebody came here for, and it names no
+	// person, host or network.
+	FingerprintSHA256 string
+	// IsCA is the basic constraint as presented.
+	IsCA bool
+	// SelfSigned says the certificate issued itself, decided on the adapter side
+	// from its own signature rather than from its two names matching - a
+	// certificate can name itself as issuer while carrying somebody else's
+	// signature.
+	//
+	// IT IS NOT IN --json, and schema 1.15 does not change for it - ADR107. It
+	// is here so L5 can say "signed this certificate itself" instead of naming
+	// the same distinguished name as though it were somebody else, and that
+	// sentence travels on every surface.
+	SelfSigned bool
 }

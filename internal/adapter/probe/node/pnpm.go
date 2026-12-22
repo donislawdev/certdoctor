@@ -71,10 +71,10 @@ func (r configReading) pnpm10(node string, target probe.Target) (trustSettings, 
 		return trustSettings{}, why
 	}
 	// ONLY THE WORD false TURNS IT OFF. 0 stays text, and an empty value is true.
-	if strict, _ := firstOf("strict-ssl", places...); strict.value == false || strict.value == "false" {
+	if strict, _ := firstOf(keyStrictSSL, places...); strict.value == false || strict.value == "false" {
 		return offBy(strict, "false"), ""
 	}
-	cafile, _ := firstOf("cafile", places[:len(places)-1]...)
+	cafile, _ := firstOf(keyCAFile, places[:len(places)-1]...)
 	ca, _ := firstOf("ca", places...)
 	return r.cafileThenCA(cafile, ca, missing)
 }
@@ -84,8 +84,8 @@ func (r configReading) pnpm10Files(node string, variables configLayer) ([]string
 	if r.home == "" {
 		return nil, r.homeless()
 	}
-	paths := map[string]string{"userconfig": filepath.Join(r.home, ".npmrc"), "prefix": r.globalPrefix(node)}
-	for _, key := range []string{"userconfig", "prefix", "globalconfig"} {
+	paths := map[string]string{keyUserConfig: filepath.Join(r.home, ".npmrc"), "prefix": r.globalPrefix(node)}
+	for _, key := range []string{keyUserConfig, "prefix", "globalconfig"} {
 		v, named := variables.own(key)
 		if !named {
 			continue
@@ -101,7 +101,7 @@ func (r configReading) pnpm10Files(node string, variables configLayer) ([]string
 		paths["globalconfig"] = filepath.Join(paths["prefix"], "etc", "npmrc")
 	}
 	dir, why := r.pnpmDirectory()
-	return []string{paths["userconfig"], paths["globalconfig"], filepath.Join(dir, "rc")}, why
+	return []string{paths[keyUserConfig], paths["globalconfig"], filepath.Join(dir, "rc")}, why
 }
 
 // pnpm10Variables is the npm_config_ variables that are not empty.
@@ -132,7 +132,7 @@ func (r configReading) cafileThenCA(cafile, ca configValue, passed passedOver) (
 	switch value := cafile.value.(type) {
 	case nil:
 	case string:
-		path, why := r.placed("cafile", value)
+		path, why := r.placed(keyCAFile, value)
 		if why != "" {
 			return trustSettings{}, why
 		}
@@ -170,7 +170,7 @@ func (r configReading) pnpmLayer(path string, lossy bool) (configLayer, string) 
 			var unsetToo bool
 			value, unsetToo, why = r.filled(text)
 			unset = unset || unsetToo
-			if key == "strict-ssl" && strings.Contains(text, "${") {
+			if key == keyStrictSSL && strings.Contains(text, "${") {
 				why = switchFromVariable
 			}
 		}
@@ -262,13 +262,13 @@ func (r configReading) pnpm11List(p pnpmPlaces) (*givenList, string) {
 	var read *givenList
 	in := -1
 	for i, layer := range layers {
-		v, _ := layer.own("cafile")
+		v, _ := layer.own(keyCAFile)
 		text, isText := v.value.(string)
 		if !isText {
 			continue
 		}
 		if text != "" {
-			path, why := r.under(filepath.Dir(v.from.file), "cafile", text)
+			path, why := r.under(filepath.Dir(v.from.file), keyCAFile, text)
 			if why != "" {
 				return nil, why
 			}
@@ -290,9 +290,9 @@ func (r configReading) pnpm11List(p pnpmPlaces) (*givenList, string) {
 			break
 		}
 	}
-	v, named := r.pnpmVariable("cafile")
+	v, named := r.pnpmVariable(keyCAFile)
 	if !named {
-		v, _ = p.settings.scalars.own("cafile")
+		v, _ = p.settings.scalars.own(keyCAFile)
 	}
 	text, _ := v.value.(string)
 	switch {
@@ -331,7 +331,7 @@ func (r configReading) pnpmPlaces(dir string, tilde bool, read func(string) (con
 	if why != "" {
 		return p, why
 	}
-	if p.settings, why = topOf(settings, text, "cafile", "strictSsl", "npmrcAuthFile"); why != "" {
+	if p.settings, why = topOf(settings, text, keyCAFile, "strictSsl", "npmrcAuthFile"); why != "" {
 		return p, why
 	}
 	user, why := r.pnpmUserFile(p.settings, tilde)
@@ -352,7 +352,7 @@ func (r configReading) pnpmPlaces(dir string, tilde bool, read func(string) (con
 func (r configReading) pnpmUserFile(settings yamlTop, tilde bool) (string, string) {
 	v, named := r.pnpmVariable("npmrc_auth_file")
 	if !named {
-		v, named = r.pnpmVariable("userconfig")
+		v, named = r.pnpmVariable(keyUserConfig)
 	}
 	if !named {
 		v, _ = settings.scalars.own("npmrcAuthFile")
@@ -409,7 +409,7 @@ func (r configReading) pnpmSwitch(p pnpmPlaces) (trustSettings, string) {
 		}
 		return trustSettings{}, ""
 	}
-	if v, _ := firstOf("strict-ssl", p.auth, p.user); v.value == false {
+	if v, _ := firstOf(keyStrictSSL, p.auth, p.user); v.value == false {
 		return offBy(v, "false"), ""
 	}
 	return trustSettings{}, ""

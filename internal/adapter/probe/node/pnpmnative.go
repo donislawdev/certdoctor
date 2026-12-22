@@ -193,7 +193,7 @@ func (r configReading) pnpm12(target probe.Target) (trustSettings, string) {
 	if inline != nil && !holdsCertificate(inline.pem) {
 		inline = nil
 	}
-	v, _ := firstOf("cafile", p.auth, p.user)
+	v, _ := firstOf(keyCAFile, p.auth, p.user)
 	path, _ := v.value.(string)
 	if path == "" {
 		return trustSettings{list: inline}, ""
@@ -301,7 +301,7 @@ func (r configReading) nativeFilled(rawKey, rawValue string) (key, value, why st
 		value, _, why = r.filled(rawValue)
 	}
 	key = strings.TrimSuffix(key, "[]")
-	if why == "" && key == "strict-ssl" && strings.Contains(rawValue, "${") {
+	if why == "" && key == keyStrictSSL && strings.Contains(rawValue, "${") {
 		why = switchFromVariable
 	}
 	if why != "" {
@@ -318,13 +318,13 @@ func (r configReading) nativeKeep(layer *configLayer, path, key, value string) s
 		held, _ := layer.own(key)
 		list, _ := held.value.([]any)
 		layer.set(key, append(list, value), from)
-	case key == "cafile" && value != "":
+	case key == keyCAFile && value != "":
 		leads, why := r.under(filepath.Dir(path), key, value)
 		if why != "" {
 			return why
 		}
 		layer.set(key, leads, from)
-	case key == "strict-ssl":
+	case key == keyStrictSSL:
 		// ANY OTHER WORD IS AS IF THE KEY WERE NOT THERE, so the file below is
 		// asked - which pnpm 11 does not do.
 		*layer = slices.DeleteFunc(*layer, func(v configValue) bool { return v.key == key })

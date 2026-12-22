@@ -168,14 +168,7 @@ func punycode(runes []rune) (string, error) {
 	bias := initialBias
 
 	for h < len(runes) {
-		// The smallest code point still to be dealt with.
-		m := rune(0)
-		found := false
-		for _, r := range runes {
-			if r >= n && (!found || r < m) {
-				m, found = r, true
-			}
-		}
+		m, found := smallestFrom(runes, n)
 		if !found {
 			// Unreachable while h < len(runes): something not yet encoded is by
 			// definition at or above n. Returning rather than panicking keeps the
@@ -192,21 +185,7 @@ func punycode(runes []rune) (string, error) {
 				delta++
 			}
 			if r == n {
-				q := delta
-				for k := base; ; k += base {
-					t := k - bias
-					if t < tmin {
-						t = tmin
-					} else if t > tmax {
-						t = tmax
-					}
-					if q < t {
-						break
-					}
-					out = append(out, digit(t+(q-t)%(base-t)))
-					q = (q - t) / (base - t)
-				}
-				out = append(out, digit(q))
+				out = appendInteger(out, delta, bias)
 				bias = adapt(delta, h+1, h == basic)
 				delta = 0
 				h++
@@ -216,6 +195,33 @@ func punycode(runes []rune) (string, error) {
 		n++
 	}
 	return string(out), nil
+}
+
+// smallestFrom is the procedure's "let m = the minimum code point >= n in the
+// input" - the smallest one still to be dealt with, or false when none is left.
+func smallestFrom(runes []rune, n rune) (rune, bool) {
+	m, found := rune(0), false
+	for _, r := range runes {
+		if r >= n && (!found || r < m) {
+			m, found = r, true
+		}
+	}
+	return m, found
+}
+
+// appendInteger writes delta as a generalized variable-length integer, the inner
+// loop of the same procedure - the threshold t is k - bias held between tmin and
+// tmax.
+func appendInteger(out []byte, delta, bias int) []byte {
+	q := delta
+	for k := base; ; k += base {
+		t := min(max(k-bias, tmin), tmax)
+		if q < t {
+			return append(out, digit(q))
+		}
+		out = append(out, digit(t+(q-t)%(base-t)))
+		q = (q - t) / (base - t)
+	}
 }
 
 // adapt is the bias adaptation function of RFC 3492 section 6.1, read

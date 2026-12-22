@@ -95,6 +95,12 @@ func configFault(format string, args ...any) *fault {
 	return &fault{code: exitcode.Config, message: fmt.Sprintf(format, args...)}
 }
 
+// unreadableStdin is standard input that something is piped into and that could
+// not be read.
+func unreadableStdin(err error) *fault {
+	return configFault("standard input could not be read: %v", err)
+}
+
 // numericSwitches is the set of switch names whose value has to be a number,
 // built from the one declaration rather than listed a second time.
 var numericSwitches = func() map[string]bool {
@@ -149,9 +155,13 @@ type formatDecl struct {
 	why   string
 }
 
+// formatJSON is the format for programs, and the one a switch of its own asks
+// for too.
+const formatJSON = "json"
+
 var formats = []formatDecl{
 	{name: "terminal", built: true},
-	{name: "json", built: true},
+	{name: formatJSON, built: true},
 	{name: "md", built: true},
 	{name: "html", built: true},
 }
@@ -427,14 +437,14 @@ func (o *options) checkFormat() *fault {
 	// alone could not tell "--format terminal" from the default, so --json
 	// quietly won and produced a document nobody on the command line had asked
 	// for in that form.
-	if o.jsonAlias && o.formatSet && o.format != "json" {
+	if o.jsonAlias && o.formatSet && o.format != formatJSON {
 		return configFault(
 			"--json and --format %s ask for two different formats. Use one of them, or --format json",
 			o.format)
 	}
 	if o.jsonAlias {
-		o.format = "json"
-		chosen, _ = formatFor("json")
+		o.format = formatJSON
+		chosen, _ = formatFor(formatJSON)
 	}
 	if !chosen.built {
 		return configFault(

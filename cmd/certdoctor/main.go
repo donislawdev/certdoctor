@@ -153,6 +153,14 @@ func livePlatform() report.Platform {
 	}
 }
 
+// liveFiles is this machine's files behind the guarded port, with the longest one
+// it will read. The limit is an argument because the files this program reads do
+// not share one honest number - ADR25.
+func liveFiles(limit int64) file.Source {
+	source, resolvePath := file.Live()
+	return file.Guarded(source, resolvePath, limit, nil)
+}
+
 // liveEnvironment is the real outside world. Every field here is a seam a test
 // fills with something inert.
 func liveEnvironment() environment {
@@ -169,10 +177,7 @@ func liveEnvironment() environment {
 		// tool's input the limit on the list of tools - a token is refused at
 		// 256 KiB, not at 32 MiB - so the limit stops a read before a parser
 		// holds it.
-		openFile: func(limit int64) file.Source {
-			source, resolvePath := file.Live()
-			return file.Guarded(source, resolvePath, limit, nil)
-		},
+		openFile: liveFiles,
 		stdin:    liveStandardInput,
 		keys:     liveKeys,
 		home:     homeDirectory(),
@@ -194,12 +199,10 @@ func liveEnvironment() environment {
 		// Where this machine records that it looks names up, which is the second
 		// half of what a derived answer has to say about itself - ADR28.
 		sources: func() (resolve.NameSources, error) {
-			source, resolvePath := file.Live()
-			return dns.NameSources(file.Guarded(source, resolvePath, resolverConfigLimit, nil))
+			return dns.NameSources(liveFiles(resolverConfigLimit))
 		},
 		nameservers: func() (dns.Nameservers, error) {
-			source, resolvePath := file.Live()
-			return dns.Enumerate(file.Guarded(source, resolvePath, resolverConfigLimit, nil))
+			return dns.Enumerate(liveFiles(resolverConfigLimit))
 		},
 		// The places this platform keeps proxy configuration in - liveSystemProxy.
 		systemProxy: liveSystemProxy,
@@ -208,101 +211,8 @@ func liveEnvironment() environment {
 		discover: liveDiscovery(),
 		// The L5 probes, built by a function of their own - liveTrustProbes.
 		trustProbes: liveTrustProbes,
-		// L2's automatic configuration script: fetched over the network and then
-		// run inside the sandbox. It is the FIFTH place in this program that can
-		// open a connection, and it asks the SAME rule as the four below -
-		// dial.Permission, consumed rather than copied - so a fifth way to reach
-		// the network still did not bring a fifth answer to "may we".
-		//
-		// THE SANDBOX NOW HAS A RESOLVER BEHIND ITS THREE ADDRESS HELPERS, and
-		// this comment used to say the opposite. It said the ports were left
-		// empty deliberately, for two reasons that were both true and only one
-		// of which has been answered by a bound.
-		//
-		// THE FIRST WAS TIME AND IT TURNED OUT TO BE HELD ALREADY. Probe S16
-		// measured this engine on 2026-09-07, three runs of three: the stopwatch
-		// does not interrupt a native call that is already running - ADR78 again
-		// - but it does stop the next one from starting. A file calling into a
-		// slow resolver ten times overran a 50ms budget by ONE call rather than
-		// ten. So pacLookupBudget below is the whole overshoot.
-		//
-		// THE SECOND WAS THE CHANNEL AND IT IS ANSWERED BY EVIDENCE, NOT BY A
-		// GUARD. The allowed set is a list of PLACES and a resolver is on it, so
-		// every query somebody else's file provokes is permitted by construction
-		// and nothing here can refuse it - what the file chooses is the QUESTION.
-		// The same probe measured how much that is worth to an attacker: in one
-		// 300ms budget a file got 214 to 222 questions away at a millisecond
-		// each. pacMaxLookups bounds that, and pac_script.asked prints what was
-		// asked, so the channel is visible in the report rather than invisible
-		// everywhere.
-		//
-		// IT IS THE FIFTH PLACE IN THIS PROGRAM THAT CAN OPEN A CONNECTION and
-		// it is STILL the fifth, which is the point of building the resolver out
-		// of dns.Exchange: the queries go through the same dial.Permission as the
-		// fetch beside them, so a PAC file gained a way to choose questions and
-		// gained no way to choose a destination.
-		evaluateScript: func(targets *allowed.Targets, resolvers []string, targetURL, targetHost string) proxy.Evaluate {
-			permitted := dial.Permission(targets, nil)
-			// THE FILE RUNS IN A PROCESS OF ITS OWN - ADR150, closing OBS199.
-			// One line of a PAC file could end this whole run with no report,
-			// through a built-in the stopwatch cannot interrupt; now it ends
-			// only the process it runs in. The resolver and the clock below stay
-			// in this process: the child asks for them over the pipe.
-			return pac.Resolver(
-				pac.Fetch(permitted, scriptRoots(), pacSourceLimit),
-				pac.Isolated{Start: startPACSandbox, Program: toolVersion, Allowance: pacStartAllowance, Sandbox: pac.Sandbox{
-					Ports: corepac.Ports{
-						// THE SAME PAIR L1 IS BUILT FROM: dial.Guarded around
-						// dns.Socket, so a query provoked by somebody else's PAC
-						// file is checked against the allowed set before a packet
-						// exists - exactly as L1's own queries are. The fetch
-						// beside this one takes dial.Permission instead because
-						// it dials through net/http and only needs the rule.
-						Resolve: dns.Lookup(
-							dns.Exchange(dial.Guarded(dns.Socket, targets, nil)),
-							resolvers, queryID, pacLookupBudget),
-						// LocalAddress STAYS NIL AND myIpAddress STAYS
-						// UNANSWERED. Learning which address this machine would
-						// use means opening a socket, which needs a reason from
-						// the closed list in internal/core/allowed, and that is a
-						// question of its own rather than a line in this one.
-						//
-						// Now IS WIRED, AND WHAT IT REPLACED WAS MEASURED
-						// RATHER THAN READ. Until 2026-09-08 this was nil, so
-						// weekdayRange, dateRange and timeRange came back "not
-						// understood", timeHelper threw, and the layer graded the
-						// whole thing OutcomeMalformed with the reason it keeps
-						// for a file that will not parse. Measured against the
-						// binary on a PAC file whose only sin was
-						// weekdayRange("MON","FRI"): L2 UNKNOWN
-						// unrecognized_output, and a sentence on both surfaces
-						// saying the PAC file failed. A legal file, called broken,
-						// in this product's own vocabulary for somebody else's
-						// mistake - inviolable rule 15 pointed one way only.
-						//
-						// THE SAME RUN MEASURED THE ASYMMETRY THAT SETTLED IT: a
-						// file calling new Date() was answered correctly all
-						// along, because goja's default time source is the real
-						// clock. The sandbox was not withholding the clock at
-						// all - it was withholding it from our own twelve
-						// helpers while the file's own JavaScript read it freely.
-						//
-						// The instant is pinned per evaluation and the report
-						// carries a caveat saying the answer has a date on it -
-						// pac.Sandbox.pinnedClock and pac.Result.UsedClock each
-						// say why in full.
-						Now: time.Now,
-					},
-					Budget:        pacEvaluationBudget,
-					Ceiling:       pacCeiling,
-					MaxSource:     pacSourceLimit,
-					MaxStack:      pacStackLimit,
-					MaxLookups:    pacMaxLookups,
-					MaxAnswer:     pacAnswerLimit,
-					MaxDirectives: pacDirectiveLimit,
-				}},
-				targetURL, targetHost)
-		},
+		// L2's automatic configuration script - liveScriptEvaluation.
+		evaluateScript: liveScriptEvaluation,
 		// L2's question to a proxy, and the SIXTH place in this program that can
 		// open a connection. It asks the SAME rule as the five below -
 		// dial.Permission, consumed rather than copied - so a sixth way to reach
@@ -347,6 +257,102 @@ func liveEnvironment() environment {
 		},
 		queryID: queryID,
 	}
+}
+
+// liveScriptEvaluation is L2's automatic configuration script: fetched over the
+// network and then run inside the sandbox. It is the FIFTH place in this program that can
+// open a connection, and it asks the SAME rule as the four below -
+// dial.Permission, consumed rather than copied - so a fifth way to reach
+// the network still did not bring a fifth answer to "may we".
+//
+// THE SANDBOX NOW HAS A RESOLVER BEHIND ITS THREE ADDRESS HELPERS, and
+// this comment used to say the opposite. It said the ports were left
+// empty deliberately, for two reasons that were both true and only one
+// of which has been answered by a bound.
+//
+// THE FIRST WAS TIME AND IT TURNED OUT TO BE HELD ALREADY. Probe S16
+// measured this engine on 2026-09-07, three runs of three: the stopwatch
+// does not interrupt a native call that is already running - ADR78 again
+// - but it does stop the next one from starting. A file calling into a
+// slow resolver ten times overran a 50ms budget by ONE call rather than
+// ten. So pacLookupBudget below is the whole overshoot.
+//
+// THE SECOND WAS THE CHANNEL AND IT IS ANSWERED BY EVIDENCE, NOT BY A
+// GUARD. The allowed set is a list of PLACES and a resolver is on it, so
+// every query somebody else's file provokes is permitted by construction
+// and nothing here can refuse it - what the file chooses is the QUESTION.
+// The same probe measured how much that is worth to an attacker: in one
+// 300ms budget a file got 214 to 222 questions away at a millisecond
+// each. pacMaxLookups bounds that, and pac_script.asked prints what was
+// asked, so the channel is visible in the report rather than invisible
+// everywhere.
+//
+// IT IS THE FIFTH PLACE IN THIS PROGRAM THAT CAN OPEN A CONNECTION and
+// it is STILL the fifth, which is the point of building the resolver out
+// of dns.Exchange: the queries go through the same dial.Permission as the
+// fetch beside them, so a PAC file gained a way to choose questions and
+// gained no way to choose a destination.
+func liveScriptEvaluation(targets *allowed.Targets, resolvers []string, targetURL, targetHost string) proxy.Evaluate {
+	permitted := dial.Permission(targets, nil)
+	// THE FILE RUNS IN A PROCESS OF ITS OWN - ADR150, closing OBS199.
+	// One line of a PAC file could end this whole run with no report,
+	// through a built-in the stopwatch cannot interrupt; now it ends
+	// only the process it runs in. The resolver and the clock below stay
+	// in this process: the child asks for them over the pipe.
+	return pac.Resolver(
+		pac.Fetch(permitted, scriptRoots(), pacSourceLimit),
+		pac.Isolated{Start: startPACSandbox, Program: toolVersion, Allowance: pacStartAllowance, Sandbox: pac.Sandbox{
+			Ports: corepac.Ports{
+				// THE SAME PAIR L1 IS BUILT FROM: dial.Guarded around
+				// dns.Socket, so a query provoked by somebody else's PAC
+				// file is checked against the allowed set before a packet
+				// exists - exactly as L1's own queries are. The fetch
+				// beside this one takes dial.Permission instead because
+				// it dials through net/http and only needs the rule.
+				Resolve: dns.Lookup(
+					dns.Exchange(dial.Guarded(dns.Socket, targets, nil)),
+					resolvers, queryID, pacLookupBudget),
+				// LocalAddress STAYS NIL AND myIpAddress STAYS
+				// UNANSWERED. Learning which address this machine would
+				// use means opening a socket, which needs a reason from
+				// the closed list in internal/core/allowed, and that is a
+				// question of its own rather than a line in this one.
+				//
+				// Now IS WIRED, AND WHAT IT REPLACED WAS MEASURED
+				// RATHER THAN READ. Until 2026-09-08 this was nil, so
+				// weekdayRange, dateRange and timeRange came back "not
+				// understood", timeHelper threw, and the layer graded the
+				// whole thing OutcomeMalformed with the reason it keeps
+				// for a file that will not parse. Measured against the
+				// binary on a PAC file whose only sin was
+				// weekdayRange("MON","FRI"): L2 UNKNOWN
+				// unrecognized_output, and a sentence on both surfaces
+				// saying the PAC file failed. A legal file, called broken,
+				// in this product's own vocabulary for somebody else's
+				// mistake - inviolable rule 15 pointed one way only.
+				//
+				// THE SAME RUN MEASURED THE ASYMMETRY THAT SETTLED IT: a
+				// file calling new Date() was answered correctly all
+				// along, because goja's default time source is the real
+				// clock. The sandbox was not withholding the clock at
+				// all - it was withholding it from our own twelve
+				// helpers while the file's own JavaScript read it freely.
+				//
+				// The instant is pinned per evaluation and the report
+				// carries a caveat saying the answer has a date on it -
+				// pac.Sandbox.pinnedClock and pac.Result.UsedClock each
+				// say why in full.
+				Now: time.Now,
+			},
+			Budget:        pacEvaluationBudget,
+			Ceiling:       pacCeiling,
+			MaxSource:     pacSourceLimit,
+			MaxStack:      pacStackLimit,
+			MaxLookups:    pacMaxLookups,
+			MaxAnswer:     pacAnswerLimit,
+			MaxDirectives: pacDirectiveLimit,
+		}},
+		targetURL, targetHost)
 }
 
 // The four numbers the PAC sandbox runs under. Every one of them is a ceiling

@@ -309,7 +309,7 @@ var wideningAllowlist = map[string]bool{
 	// before L3 exists as a possibility - a layer that adds its own targets is a
 	// layer permitting itself, which would make the set a description of what
 	// happened rather than a rule about what may.
-	"cmd/certdoctor/cli.go": true,
+	"cmd/certdoctor/permissions.go": true,
 }
 
 // TestNothingOutsideTheAllowlistReachesTheNetwork is inviolable rule 16 turned
@@ -457,7 +457,7 @@ func TestTheReachAllowlistsNameFilesThatExist(t *testing.T) {
 // WHAT IT DOES NOT SEE, said here rather than discovered later: a widening
 // reached through a function value or an interface, where the name Allow never
 // appears at the call site. The entry point hands Wire an Authorise callback
-// doing exactly that, which is why cli.go is on the list and Wire is not - the
+// doing exactly that, which is why permissions.go is on the list and Wire is not - the
 // decision is still taken in the one allowed place, and this scanner would not
 // have caught it if it were not.
 func checkWidening(tr tree) []Violation {

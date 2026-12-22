@@ -24,6 +24,17 @@ import (
 // ONE PLACE IS NOT FOLLOWED BY ANY OF THEM, AND THE DESCRIPTORS SAY SO: the
 // files of the project, found from the directory a command is started in.
 
+// The keys of npm's configuration read in more than one file here. yarn and pnpm
+// read .npmrc under the same names.
+const (
+	// keyCAFile names the file of certificates that replaces Node's own list.
+	keyCAFile = "cafile"
+	// keyStrictSSL switches the check of the server's certificate off when false.
+	keyStrictSSL = "strict-ssl"
+	// keyUserConfig names the user's own .npmrc.
+	keyUserConfig = "userconfig"
+)
+
 // as is the same machine read for yarn or pnpm. Their ~ is os.homedir(), where
 // npm's is HOME first on every platform.
 func (r configReading) as(program string) configReading {
