@@ -217,7 +217,10 @@ func TestTheFilesTheStoresReadAreHandedOverToBeLeftAlone(t *testing.T) {
 	platform := holding(report.RuntimeSystemStore, "", anAnchor("Root", "aaaaaaaa", true))
 	platform.store.StoreForm = report.StoreSystem
 	platform.store.StorePath = ""
-	got := filesRead([]row{file, platform}, Machine{NodeExtraCACerts: "/etc/node-extra.pem"})
+	// The path in a distribution is not a path on this machine.
+	distribution := holding(report.RuntimeWSL, "Ubuntu", anAnchor("Root", "aaaaaaaa", true))
+	distribution.store.StorePath = "/etc/ssl/certs/ca-certificates.crt"
+	got := filesRead([]row{file, platform, distribution}, Machine{NodeExtraCACerts: "/etc/node-extra.pem"})
 	want := []string{"/etc/ssl/curl.crt", "/etc/node-extra.pem"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("files read %v, want %v", got, want)

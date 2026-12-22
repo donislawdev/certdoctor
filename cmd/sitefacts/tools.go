@@ -90,6 +90,7 @@ var noProxyExamples = []struct{ list, address string }{
 	{"*", "https://api.example.com/"},
 	{"example.com:8443", "https://example.com:8443/"},
 	{"10.0.0.0/8", "https://10.1.2.3/"},
+	{"0.0.0.0/0", "https://10.1.2.3/"},
 	{"10.*", "https://10.1.2.3/"},
 	{"169.254.169.254", "http://169.254.169.254/"},
 	{"localhost", "http://127.0.0.1:8080/"},

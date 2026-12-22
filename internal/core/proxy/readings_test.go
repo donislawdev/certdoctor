@@ -7,6 +7,7 @@ import (
 
 // Groups of readings, so that a row below names who goes direct in a line.
 var (
+	curlBoth     = []Rule{RuleNoProxyCurl, RuleNoProxyCurlZeroBits}
 	requestsBoth = []Rule{RuleNoProxyRequests, RuleNoProxyRequestsDotBoundary}
 	nodeHTTPBoth = []Rule{RuleNoProxyNodeHTTP, RuleNoProxyNodeHTTPDotBoundary}
 	dotNetBoth   = []Rule{RuleNoProxyDotNet, RuleNoProxyDotNetNetworks}
@@ -30,7 +31,7 @@ func https(name string) Target { return Target{Scheme: "https", Host: name} }
 // throughEveryProgram asks every NO_PROXY reading about one list and one place,
 // and wants exactly the readings in direct to go without the proxy.
 //
-// EVERY ROW NAMES ALL FOURTEEN, by naming who goes direct and leaving the rest
+// EVERY ROW NAMES ALL FIFTEEN, by naming who goes direct and leaving the rest
 // to go through the proxy - so a reading added later and forgotten here fails
 // every row it disagrees with instead of passing unseen.
 func throughEveryProgram(t *testing.T, cases []noProxyCase) {
@@ -64,16 +65,16 @@ type noProxyCase struct {
 }
 
 // TestOneNoProxyNameThroughEveryProgram is the noproxy tool's reason to exist,
-// for names: one value, fourteen readings, and no row holds a mistake by
+// for names: one value, fifteen readings, and no row holds a mistake by
 // anybody. Every answer is the program's code as read at the sources beside
 // each reading.
 func TestOneNoProxyNameThroughEveryProgram(t *testing.T) {
 	throughEveryProgram(t, []noProxyCase{
 		{name: "a bare name and a subdomain", list: "example.com", target: https("www.example.com"),
-			direct: readers(one(RuleNoProxyCurl, RuleNoProxyGo, RuleNoProxyPython), requestsBoth, fetchApex),
+			direct: readers(curlBoth, one(RuleNoProxyGo, RuleNoProxyPython), requestsBoth, fetchApex),
 			why:    ".NET, Node.js http and the first fetch match a bare name only exactly"},
 		{name: "a leading dot and the domain", list: ".example.com", target: https("example.com"),
-			direct: readers(one(RuleNoProxyCurl, RuleNoProxyPython), dotNetBoth, requestsBoth, nodeHTTPBoth, fetchApex),
+			direct: readers(curlBoth, one(RuleNoProxyPython), dotNetBoth, requestsBoth, nodeHTTPBoth, fetchApex),
 			why:    "Go and the first fetch read a leading dot as subdomains only"},
 		{name: "a leading dot and a longer name", list: ".example.com", target: https("badexample.com"),
 			direct: one(RuleNoProxyNodeHTTP),
@@ -91,7 +92,7 @@ func TestOneNoProxyNameThroughEveryProgram(t *testing.T) {
 			direct: readers(one(RuleNoProxyGo, RuleNoProxyNodeFetch, RuleNoProxyNodeFetchWildcard), nodeHTTPBoth),
 			why:    "curl, Python and fetch from 24.14.1 to 26.10 read \"*\" only as the whole value"},
 		{name: "the whole value is an asterisk", list: "*", target: https("other.example"),
-			direct: readers(one(RuleNoProxyCurl, RuleNoProxyGo, RuleNoProxyPython), requestsBoth, nodeHTTPBoth, fetchAll),
+			direct: readers(curlBoth, one(RuleNoProxyGo, RuleNoProxyPython), requestsBoth, nodeHTTPBoth, fetchAll),
 			why:    ".NET has no wildcard at all"},
 		{name: "a space instead of a comma", list: "a.example b.example", target: https("b.example"),
 			direct: fetchAll,
@@ -104,7 +105,7 @@ func TestOneNoProxyNameThroughEveryProgram(t *testing.T) {
 			direct: readers(one(RuleNoProxyGo), nodeHTTPBoth, fetchAll),
 			why:    "Python and requests compare with the port only when the URL wrote one"},
 		{name: "a trailing dot on the host", list: "example.com", target: https("example.com."),
-			direct: one(RuleNoProxyCurl, RuleNoProxyNodeFetchTrailingDot, RuleNoProxyNodeFetchWildcard),
+			direct: readers(curlBoth, one(RuleNoProxyNodeFetchTrailingDot, RuleNoProxyNodeFetchWildcard)),
 			why:    "curl drops it, undici from 8.10.2 does, and the rest keep it on the name - .NET's Uri included"},
 		{name: "a lone dot", list: ".", target: https("example.com"),
 			direct: one(RuleNoProxyNodeHTTP),
@@ -117,8 +118,11 @@ func TestOneNoProxyNameThroughEveryProgram(t *testing.T) {
 func TestOneNoProxyAddressThroughEveryProgram(t *testing.T) {
 	throughEveryProgram(t, []noProxyCase{
 		{name: "a network", list: "10.0.0.0/8", target: https("10.0.0.1"),
-			direct: readers(one(RuleNoProxyCurl, RuleNoProxyDotNetNetworks, RuleNoProxyGo), requestsBoth),
+			direct: readers(curlBoth, one(RuleNoProxyDotNetNetworks, RuleNoProxyGo), requestsBoth),
 			why:    ".NET up to 10, Python and Node.js read no networks"},
+		{name: "a network of zero bits", list: "0.0.0.0/0", target: https("10.0.0.1"),
+			direct: one(RuleNoProxyCurlZeroBits, RuleNoProxyDotNetNetworks, RuleNoProxyGo),
+			why:    "curl up to 8.23 read \"/0\" as the address itself"},
 		{name: "the end of an address", list: "0.0.1", target: https("10.0.0.1"),
 			direct: readers(one(RuleNoProxyPython), requestsBoth, fetchApex),
 			why:    "Python and undici compare an address as text, curl and Go as an address (curl measured, OBS234)"},
@@ -129,7 +133,7 @@ func TestOneNoProxyAddressThroughEveryProgram(t *testing.T) {
 			direct: readers(dotNetBoth, one(RuleNoProxyGo, RuleNoProxyPython), fetchAll),
 			why:    "curl reads no brackets (measured), Go never proxies a loopback address"},
 		{name: "an IPv6 address without brackets", list: "::1", target: https("::1"),
-			direct: readers(one(RuleNoProxyCurl, RuleNoProxyGo), requestsBoth, nodeHTTPBoth,
+			direct: readers(curlBoth, one(RuleNoProxyGo), requestsBoth, nodeHTTPBoth,
 				one(RuleNoProxyNodeFetchBareIPv6, RuleNoProxyNodeFetchTrailingDot, RuleNoProxyNodeFetchWildcard)),
 			why: ".NET compares the bracketed spelling (measured), and undici before 8.10 read \":1\" as a port"},
 		{name: "localhost with nothing in the list", list: "", target: https("localhost"),

@@ -20,8 +20,8 @@ func ask(t *testing.T, r Rule, list string, target Target) bool {
 func host(name string) Target { return Target{Scheme: "https", Host: name, Port: "443"} }
 
 func TestTheRuleListIsClosed(t *testing.T) {
-	if len(AllRules) != 18 || len(NoProxyRules) != 14 {
-		t.Fatalf("AllRules has %d entries and NoProxyRules %d, and the vocabulary is eighteen, fourteen of them "+
+	if len(AllRules) != 19 || len(NoProxyRules) != 15 {
+		t.Fatalf("AllRules has %d entries and NoProxyRules %d, and the vocabulary is nineteen, fifteen of them "+
 			"NO_PROXY. Another reading needs TWO things: the program's code, read, AND a consumer - a probe or "+
 			"the noproxy tool (ADR147)", len(AllRules), len(NoProxyRules))
 	}
@@ -261,9 +261,8 @@ func TestNoProxyUnderstandsCIDR(t *testing.T) {
 		{"0.0.1", "10.0.0.1", false},
 		{"10.0.0.1", "10.0.0.1", true},
 		{"10.0.0.1/32", "10.0.0.1", true},
-		// "/0" is the address itself in curl 8.23 - a later curl excuses
-		// everything for 0.0.0.0/0 (be652f3), and this rule reads the curl
-		// people have.
+		// "/0" is the address itself up to curl 8.23, and every address from
+		// 8.24 - TestCurlFrom824ReadsZeroBitsAsEveryAddress.
 		{"0.0.0.0/0", "10.0.0.1", false},
 		{"10.0.0.1/0", "10.0.0.1", true},
 		{"::/0", "::1", false},
@@ -282,6 +281,39 @@ func TestNoProxyUnderstandsCIDR(t *testing.T) {
 	for _, c := range cases {
 		if got := ask(t, RuleNoProxyCurl, c.list, host(c.target)); got != c.want {
 			t.Errorf("NO_PROXY %q against %q gave %v, want %v", c.list, c.target, got, c.want)
+		}
+	}
+}
+
+// TestCurlFrom824ReadsZeroBitsAsEveryAddress holds the one difference between
+// the two readings of curl - measured with curl 8.24.0 and with 8.18 to 8.23 on
+// 2026-12-22 - and that everything else stayed.
+func TestCurlFrom824ReadsZeroBitsAsEveryAddress(t *testing.T) {
+	cases := []struct {
+		list, target   string
+		earlier, later bool
+	}{
+		{"0.0.0.0/0", "10.0.0.1", false, true},
+		{"10.9.9.9/0", "10.0.0.1", false, true},
+		{"10.9.9.9/00", "10.0.0.1", false, true},
+		{"10.0.0.1/0", "10.0.0.1", true, true},
+		{"::/0", "fd00::1", false, true},
+		{"0.0.0.0/0", "fd00::1", false, false},
+		{"::/0", "10.0.0.1", false, false},
+		{"0.0.0.0/0", "www.example.com", false, false},
+		{"0.0.0.0", "10.0.0.1", false, false},
+		{"::", "fd00::1", false, false},
+		{"0.0.0.0/", "10.0.0.1", false, false},
+		{"10.0.0.0/8", "10.0.0.1", true, true},
+		{"10.0.0.1/32", "10.0.0.2", false, false},
+		{"10.0.0.0/33", "10.0.0.1", false, false},
+	}
+	for _, c := range cases {
+		if got := ask(t, RuleNoProxyCurl, c.list, host(c.target)); got != c.earlier {
+			t.Errorf("up to 8.23: %q against %q gave %v, want %v", c.list, c.target, got, c.earlier)
+		}
+		if got := ask(t, RuleNoProxyCurlZeroBits, c.list, host(c.target)); got != c.later {
+			t.Errorf("from 8.24: %q against %q gave %v, want %v", c.list, c.target, got, c.later)
 		}
 	}
 }

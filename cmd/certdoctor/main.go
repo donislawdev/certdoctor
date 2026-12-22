@@ -579,6 +579,10 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	if platform := systemstore.Probe(guarded, files, time.Now); platform != nil {
 		probes[report.RuntimeSystemStore] = platform
 	}
+	// A distribution in WSL keeps a store of its own, asked from Windows - ADR179.
+	if distributions := systemstore.WSL(probe.Without, time.Now); distributions != nil {
+		probes[report.RuntimeWSL] = distributions
+	}
 	// .NET and both PowerShells take the answer of this account's store, and only
 	// on Windows - ADR170. Elsewhere there is no probe, as above.
 	if programs := dotnet.Probe(guarded, resolvePath, file.GuardedAppAlias(file.LiveAppAlias(), resolvePath, nil),

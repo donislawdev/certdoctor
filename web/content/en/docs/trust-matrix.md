@@ -1,7 +1,7 @@
 ---
 title: The trust matrix
 seoTitle: Trust matrix - which trust stores on this machine refuse
-description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, npm, Python, pip, .NET, PowerShell - and prints the fix for each."
+description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, npm, Python, pip, .NET, WSL - and prints the fix for each."
 lead: "The browser works, curl works, the application does not. That is several trust stores disagreeing, and the trust matrix shows which."
 ---
 
@@ -19,6 +19,7 @@ One row per store, not per runtime:
 |---|---|
 | `system-store` on Windows | the Windows certificate store, twice: as your account sees it (`CurrentUser`) and as services see it (`LocalMachine`) |
 | `system-store` on Linux | the CA bundle of the distribution |
+| `wsl` | on Windows, the CA bundle of each WSL distribution that is running, one row for each |
 | `java` | the `cacerts` of every JDK and JRE it finds, each as its own row |
 | `git` | every `git` it finds, and the bundle each one reads |
 | `curl` | every `curl` it finds, and which store each one reads |
@@ -41,6 +42,7 @@ A store that refuses because it does not know the authority gets the command tha
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, after which Windows asks you to confirm |
 | a JDK or JRE | that installation's own `keytool -importcert` into its own `cacerts`, with the real paths |
 | git, curl, a Linux bundle, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
+| a WSL distribution | one line you run in Windows, which adds the certificate to the distribution's bundle and leaves a copy in the folder that bundle is rebuilt from |
 | node | `NODE_USE_SYSTEM_CA=1` when the system's own list would close the chain, otherwise an append to the file `NODE_EXTRA_CA_CERTS` names, or setting that variable |
 | Python on Windows | this account's Windows store, because that is where its list comes from |
 
@@ -61,6 +63,16 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 ## When a row points at another
 
 A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row. An `npm`, `yarn` or `pnpm` given no list of its own trusts what the node it runs on trusts, so its row points at that node's row and command. pnpm 12 trusts this machine's own store instead, and its row points there.
+
+## How a WSL distribution is read
+
+A WSL distribution is a Linux of its own. Its `curl` and `git` read the CA bundle inside it and take nothing from the Windows stores, so a company root installed in Windows does not reach them. On Windows, Cert Doctor reads that bundle through `wsl.exe` and changes nothing in the distribution.
+
+A distribution that is not running is not started, because looking into it would start it. Its row says so: start the distribution, for example by opening its terminal, and run Cert Doctor again. Docker Desktop's own distributions have no row, because no program of yours runs in them.
+
+The command is run in Windows, in the Command Prompt or in PowerShell, and needs no administrator rights. It works as root inside the distribution, which WSL allows your account without a password. The programs that read the bundle trust the certificate the next time they start. In Fedora and the distributions made from Red Hat's, OpenSSL and Python see it only after `update-ca-trust` is run there, and the row says so.
+
+One row covers one bundle. Java, Node.js and pip inside the distribution can have lists of their own, and those are not asked from Windows. To have them judged, run the Linux Cert Doctor inside the distribution.
 
 ## How npm's configuration is read
 

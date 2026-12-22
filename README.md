@@ -43,9 +43,9 @@ staring at `PKIX path building failed` finds out it exists.
   intermediate certificate is named as the server's fault, with the evidence to paste into a ticket.
 - **One row per trust store, not per runtime** - the Windows store as your account sees it and as
   services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `node`,
-  `npm`, `yarn`, `pnpm`, Python and `pip` it finds, and on Windows .NET, PowerShell 7 and Windows
-  PowerShell. On the machine it was built on, one run in November 2026 read seventeen stores, eight
-  of them Java runtimes.
+  `npm`, `yarn`, `pnpm`, Python and `pip` it finds, and on Windows .NET, PowerShell 7, Windows
+  PowerShell and each WSL distribution that is running. On the machine it was built on, one run in
+  November 2026 read seventeen stores, eight of them Java runtimes.
 - **Print the command that fixes each store** - `certutil`, `keytool` with the real `cacerts` path of
   that JDK, an append to git's own bundle - and say when it needs administrator rights. It prints
   them. It never runs them.
@@ -563,10 +563,13 @@ what it was given is not something it can read.
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
 
-- **The trust matrix knows thirteen families today** - the platform store on Windows and Linux, Java,
-  `git`, `curl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, and .NET, PowerShell 7 and Windows
-  PowerShell on Windows. OpenSSL comes next, then .NET and PowerShell on Linux and macOS, Docker,
-  Maven and Gradle, and apt. The rows of npm, yarn and pnpm read this machine's settings and your own,
+- **The trust matrix knows fourteen families today** - the platform store on Windows and Linux, Java,
+  `git`, `curl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, and .NET, PowerShell 7, Windows
+  PowerShell and WSL distributions on Windows. OpenSSL comes next, then .NET and PowerShell on Linux
+  and macOS, Docker, Maven and Gradle, and apt. A WSL distribution gets one row, for its CA bundle,
+  and only while it is running, because looking into a stopped one would start it. To have the Java,
+  Node.js or Python inside it judged, run the Linux Cert Doctor there.
+  The rows of npm, yarn and pnpm read this machine's settings and your own,
   not a project's, because which project's they use depends on the directory they are started in.
   yarn 2 and 3, and a pnpm started through Corepack, get a row that says why they were not judged. A
   Python started through

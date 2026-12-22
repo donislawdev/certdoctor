@@ -99,6 +99,7 @@ ADDRESS = "certdoctor.donislawdev.com"
 # report gives the family, which is what the facts file lists.
 LABELS = {
     "system-store": "system store",
+    "wsl": "WSL",
     "git": "git",
     "java": "JDKs and JREs",
     "curl": "curl",

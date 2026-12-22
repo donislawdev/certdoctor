@@ -88,7 +88,7 @@ func TestTheDataMarshalsAsTheContractSays(t *testing.T) {
 	text := string(raw)
 	for _, want := range []string{
 		`"address":{"scheme":"https","host":"API.corp.example","port":8443}`,
-		`{"program":"curl","name":"curl and git","versions":"8.23.0","condition":null,"direct":true,` +
+		`{"program":"curl","name":"curl and git","versions":"libcurl 8.18 to 8.23","condition":null,"direct":true,` +
 			`"entry":".corp.example","basis":"entry"}`,
 		`"program":"node_fetch","name":"Node.js fetch","versions":"26.11 and later",` +
 			`"condition":"NODE_USE_ENV_PROXY=1"`,
