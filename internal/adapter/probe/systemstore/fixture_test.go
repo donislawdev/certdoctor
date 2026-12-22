@@ -164,7 +164,7 @@ type listOptions struct {
 }
 
 // encodeList builds the bytes the registry would hold.
-func encodeList(t *testing.T, entries []listEntry, o listOptions) []byte {
+func encodeList(t testing.TB, entries []listEntry, o listOptions) []byte {
 	t.Helper()
 	if o.outer == nil {
 		o.outer = signedData
@@ -198,7 +198,7 @@ func encodeList(t *testing.T, entries []listEntry, o listOptions) []byte {
 }
 
 // subjects encodes the entries.
-func subjects(t *testing.T, entries []listEntry) []asn1.RawValue {
+func subjects(t testing.TB, entries []listEntry) []asn1.RawValue {
 	t.Helper()
 	var out []asn1.RawValue
 	for _, e := range entries {
@@ -223,7 +223,7 @@ func subjects(t *testing.T, entries []listEntry) []asn1.RawValue {
 }
 
 // envelope wraps the list in PKCS #7 SignedData.
-func envelope(t *testing.T, list asn1.RawValue, o listOptions) []byte {
+func envelope(t testing.TB, list asn1.RawValue, o listOptions) []byte {
 	t.Helper()
 	listDER := encoded(t, list)
 	content, err := asn1.Marshal(o.content)
@@ -241,7 +241,7 @@ func envelope(t *testing.T, list asn1.RawValue, o listOptions) []byte {
 	return encoded(t, raw(t, asn1.TagSequence, asn1.RawValue{FullBytes: outer}, explicit(encoded(t, signed))))
 }
 
-func raw(t *testing.T, tag int, children ...asn1.RawValue) asn1.RawValue {
+func raw(t testing.TB, tag int, children ...asn1.RawValue) asn1.RawValue {
 	t.Helper()
 	var body []byte
 	for _, child := range children {
@@ -254,7 +254,7 @@ func explicit(inner []byte) asn1.RawValue {
 	return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: inner}
 }
 
-func encoded(t *testing.T, v asn1.RawValue) []byte {
+func encoded(t testing.TB, v asn1.RawValue) []byte {
 	t.Helper()
 	if v.FullBytes != nil {
 		return v.FullBytes
@@ -262,7 +262,7 @@ func encoded(t *testing.T, v asn1.RawValue) []byte {
 	return mustMarshal(t, v)
 }
 
-func mustMarshal(t *testing.T, v any) []byte {
+func mustMarshal(t testing.TB, v any) []byte {
 	t.Helper()
 	der, err := asn1.Marshal(v)
 	if err != nil {
@@ -271,7 +271,7 @@ func mustMarshal(t *testing.T, v any) []byte {
 	return der
 }
 
-func oid(t *testing.T, dotted string) asn1.ObjectIdentifier {
+func oid(t testing.TB, dotted string) asn1.ObjectIdentifier {
 	t.Helper()
 	var out asn1.ObjectIdentifier
 	value := 0

@@ -313,10 +313,12 @@ func holdsOneCertificate(path string) error {
 
 // isOneCertificate reports whether content is one PEM block of type
 // CERTIFICATE with nothing but white space around it. pem.Decode skips
-// whatever comes before a block, so the start is checked on its own.
+// whatever comes before a block, so the start is checked on its own - and a
+// block it cannot read counts as something to skip, so a file with a damaged
+// certificate and a whole one after it is told apart by its two beginnings.
 func isOneCertificate(content []byte) bool {
 	trimmed := bytes.TrimSpace(content)
-	if !bytes.HasPrefix(trimmed, []byte("-----BEGIN CERTIFICATE-----")) {
+	if !bytes.HasPrefix(trimmed, []byte("-----BEGIN CERTIFICATE-----")) || bytes.Count(trimmed, []byte("-----BEGIN")) != 1 {
 		return false
 	}
 	block, rest := pem.Decode(trimmed)

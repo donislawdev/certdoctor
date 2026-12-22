@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/report"
+	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
 
 // SchemaVersion is the version of the machine readable contract.
@@ -465,7 +466,7 @@ func Encode(r report.Report) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-// decodeSafely applies decodable to every string reachable from v.
+// decodeSafely applies spec.AsText to every string reachable from v.
 //
 // IT ONLY EVER WALKS THIS PACKAGE'S OWN DOCUMENT TYPES, which is what makes the
 // shape below complete rather than optimistic: strings, pointers to them, slices
@@ -481,7 +482,7 @@ func decodeSafely(v reflect.Value) {
 		// document today; asking is what keeps that from becoming a panic if one
 		// ever appears.
 		if v.CanSet() {
-			if fixed := decodable(v.String()); fixed != v.String() {
+			if fixed := spec.AsText(v.String()); fixed != v.String() {
 				v.SetString(fixed)
 			}
 		}

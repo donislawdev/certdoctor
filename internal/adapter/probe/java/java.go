@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
@@ -134,6 +135,19 @@ func readable(source file.Source, path string) bool {
 	return true
 }
 
+// leavesNothing keeps the Java behind keytool from leaving files in the
+// temporary directory, which each of the two families does by default.
+//
+// HOTSPOT MAKES hsperfdata_<account> THERE: "Disabling it suppresses the creation
+// of the hsperfdata_userid directories", -XX:-UsePerfData in
+// https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html. OPENJ9 MAKES
+// .com_ibm_tools_attach, the directory of its Attach API, which
+// https://eclipse.dev/openj9/docs/dcomibmtoolsattachenable/ turns off. Both read
+// 2026-12-22, and measured the same day: with the two switches neither
+// directory appeared in Debian's OpenJDK 21 and in IBM Semeru 21. Each family
+// takes the other's switch without a word.
+var leavesNothing = []string{"-J-XX:-UsePerfData", "-J-Dcom.ibm.tools.attach.enable=no"}
+
 // anchorsOf asks keytool for every anchor in one store, as PEM.
 //
 // -rfc IS THE WHOLE REASON THIS WORKS WITHOUT A SECOND PARSER. Without it keytool
@@ -141,9 +155,12 @@ func readable(source file.Source, path string) bool {
 // rule 19 forbids for exactly the reason it exists: that listing is translated on
 // a machine whose language we do not choose. With it the output is PEM, which is
 // a format rather than a message.
+//
+// leavesNothing COMES FIRST, because a listing is a read and this program
+// promises to write nothing - inviolable rule 14.
 func anchorsOf(ctx context.Context, run probe.Runner, install Install) ([]byte, error) {
 	out, err := run(ctx, install.Keytool,
-		"-list", "-rfc", "-keystore", install.Store, "-storepass", storePassword)
+		append(slices.Clone(leavesNothing), "-list", "-rfc", "-keystore", install.Store, "-storepass", storePassword)...)
 	if err != nil {
 		return nil, err
 	}

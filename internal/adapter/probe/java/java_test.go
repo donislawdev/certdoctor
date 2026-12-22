@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -313,5 +314,23 @@ func TestJavaHomeAloneFindsNothing(t *testing.T) {
 	stores, err := Probe(source, noLinks, nil, nil, jdk25, nil, atNoon)(context.Background(), [][]byte{{0x30}})
 	if err != nil || len(stores) != 0 {
 		t.Errorf("JAVA_HOME alone produced %d rows (err %v) - it may enrich a row and never find one", len(stores), err)
+	}
+}
+
+// A LISTING LEAVES NO FILE BEHIND - inviolable rule 14. Every Java makes a
+// directory of its own in the temporary directory unless it is told not to, and
+// the two switches have to stand before the command they are for.
+func TestKeytoolIsToldToLeaveNothingBehind(t *testing.T) {
+	var given []string
+	run := func(_ context.Context, _ string, args ...string) (probe.Output, error) {
+		given = args
+		return probe.Output{}, nil
+	}
+	if _, err := anchorsOf(t.Context(), run, Install{Store: "store"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-J-XX:-UsePerfData", "-J-Dcom.ibm.tools.attach.enable=no", "-list"}
+	if len(given) < len(want) || !slices.Equal(given[:len(want)], want) {
+		t.Errorf("keytool was started with %q, want it to begin with %q", given, want)
 	}
 }

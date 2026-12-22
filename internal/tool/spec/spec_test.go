@@ -48,6 +48,21 @@ func TestEveryToolIsDescribedCompletely(t *testing.T) {
 	}
 }
 
+// A byte that is not text is spelled out and never swapped, and text - an escape
+// sequence and the replacement character included - is left as it is.
+func TestOnlyBytesThatAreNotTextAreSpelledOut(t *testing.T) {
+	for in, want := range map[string]string{
+		"http://ca.example/\x80\x00a": `http://ca.example/\x80` + "\x00a",
+		"\xff":                        `\xff`,
+		"za\u017c \x1b[31m \ufffd":    "za\u017c \x1b[31m \ufffd",
+		"":                            "",
+	} {
+		if got := AsText(in); got != want {
+			t.Errorf("AsText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // A token is a credential: a terminal on Linux and macOS does not show it as it
 // is pasted (ADR143), and only an input its tool says is no credential is shown
 // there (OBS238).

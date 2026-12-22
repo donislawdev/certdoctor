@@ -218,7 +218,7 @@ func places(e entry) []spec.Field {
 		urls  []string
 	}{{"Issuer's certificate", c.IssuingCertificateURL}, {"OCSP", c.OCSPServer}, {"CRL", c.CRLDistributionPoints}} {
 		if len(p.urls) > 0 {
-			fields = append(fields, spec.Field{Label: p.label, Value: strings.Join(p.urls, ", ")})
+			fields = append(fields, spec.Field{Label: p.label, Value: strings.Join(texts(p.urls), ", ")})
 		}
 	}
 	return fields
