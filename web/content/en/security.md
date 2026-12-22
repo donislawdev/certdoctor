@@ -21,7 +21,7 @@ A run connects to the URL you gave, the addresses it resolves to, your configure
 
 ## Credentials never reach a report
 
-Proxy user names and passwords in proxy addresses, authorization headers and cookies are masked always, with or without `--redact`. `--redact` additionally masks host names, file system paths and user names, for a report that leaves the company.
+Proxy user names and passwords in proxy addresses, authorization headers and cookies are masked always, with or without `--redact`. `--redact` additionally masks host names, and the account name in file system paths, for a report that leaves the company.
 
 ## It needs no administrator rights
 

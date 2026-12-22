@@ -24,7 +24,7 @@ faq:
   - question: Can I use it in CI?
     answer: "Yes. Every ending has its own exit code, and `--json` writes a report checked against its schema. [Using it in CI](/docs/ci/) shows a step."
   - question: Is it safe to share a report?
-    answer: "Read it first. A report holds internal host names, paths and user names, and `--redact` masks them. Credentials are masked always. Masking is a filter, not a guarantee."
+    answer: "Read it first. A report holds internal host names and file paths, and a path can have your account name in it. `--redact` masks the host names, and the account name in paths. The rest of a path stays. Credentials are masked always. Masking is a filter, not a guarantee."
   - question: Is it free? Can I use it at work?
     answer: "Yes to both. It is GPL-3.0 and costs nothing. The reports you generate belong to you."
   - question: Which systems does it run on?

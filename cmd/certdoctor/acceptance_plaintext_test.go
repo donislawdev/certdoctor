@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -60,6 +63,31 @@ func TestTheShippedBinarySendsNoTLSToATargetWithoutIt(t *testing.T) {
 		if row.Status != "UNKNOWN" || row.Reason != "nothing_to_check" {
 			t.Errorf("%s answered %s/%s about a target without TLS: %s", row.ID, row.Status, row.Reason, row.Detail)
 		}
+	}
+}
+
+// TestTheShippedBinaryNamesPlainHTTPBehindAnHTTPSAddress is ADR181 through the
+// program itself: until 2026-12-22 this run said the server had refused every
+// TLS version, and ended with the code of a run that could not tell.
+func TestTheShippedBinaryNamesPlainHTTPBehindAnHTTPSAddress(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+
+	r := runProgram(t, strings.Replace(server.URL, "http://", "https://", 1), "--json")
+	if r.code != exitcode.Diagnosis.Int() {
+		t.Errorf("the run ended with %d, and the answer is a diagnosis: %s", r.code, r.stderr)
+	}
+	var document struct {
+		Verdict struct {
+			Sentence string `json:"sentence"`
+			Layer    string `json:"layer"`
+		} `json:"verdict"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &document); err != nil {
+		t.Fatalf("decoding: %v", err)
+	}
+	if document.Verdict.Layer != string(layer.TLS) || !strings.Contains(document.Verdict.Sentence, "looks like plain HTTP") {
+		t.Errorf("the top line is about %s and says %q", document.Verdict.Layer, document.Verdict.Sentence)
 	}
 }
 

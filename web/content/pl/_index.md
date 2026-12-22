@@ -98,7 +98,7 @@ tools:
 pipeline:
   eyebrow: Zgłoszenia i pipeline'y
   title: Raport do zgłoszenia, kod wyjścia dla CI
-  text: "Markdown, jedna samodzielna strona HTML albo JSON sprawdzony ze schematem, zanim zostanie wypisany. `--redact` maskuje nazwy hostów, ścieżki i nazwy użytkowników, a poświadczenia są maskowane zawsze. Każde zakończenie ma własny kod wyjścia, a samo ostrzeżenie nie zatrzymuje budowania."
+  text: "Markdown, jedna samodzielna strona HTML albo JSON sprawdzony ze schematem, zanim zostanie wypisany. `--redact` maskuje nazwy hostów i nazwę konta w ścieżkach plików. Poświadczenia są maskowane zawsze. Każde zakończenie ma własny kod wyjścia, a samo ostrzeżenie nie zatrzymuje budowania."
   caption: cztery sposoby na zachowanie raportu
   output: |-
     # raport do załączenia w zgłoszeniu

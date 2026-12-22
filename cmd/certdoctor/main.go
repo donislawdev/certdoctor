@@ -603,9 +603,9 @@ func scriptRoots() pac.Roots {
 }
 
 // homeDirectory is where this account's own files are, asked once and only
-// ever compared against a store path. An error is not fatal and is not
-// reported as one: an empty answer makes L5 assume a store is shared, which is
-// the safe direction for a command somebody is about to run.
+// ever compared against a path. An error is not fatal and is not reported as
+// one: an empty answer makes L5 assume a store is shared, which is the safe
+// direction for a command somebody is about to run.
 func homeDirectory() string {
 	dir, err := os.UserHomeDir()
 	if err != nil {

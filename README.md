@@ -61,7 +61,8 @@ staring at `PKIX path building failed` finds out it exists.
 - **Try every address** - a TCP connection to each address the name resolves to, and the full
   certificate chain from each one, with fingerprints and validity dates.
 - **Write a report for the ticket** - terminal, Markdown, one self-contained HTML page, or JSON with a
-  schema for CI. `--redact` masks host names, paths and user names. Credentials are masked always.
+  schema for CI. `--redact` masks host names, and the account name in file paths. Credentials are
+  masked always.
 - **Change nothing and call nobody** - it writes only what you ask for, at a path you name: the
   report, and with `--save-ca` the certificate of an authority this machine already trusts. The
   window keeps one setting of its own. It connects only where you pointed it: no telemetry, no
@@ -301,7 +302,7 @@ docker exec my-container /tmp/certdoctor https://api.example.com/
 # The question this tool exists for: why does this URL fail here?
 certdoctor https://api.example.com/
 
-# A report to attach to a ticket, with host names, paths and user names masked
+# A report to attach to a ticket, with host names and the account name in paths masked
 certdoctor https://api.example.com/ --redact --format md --out report.md
 
 # One HTML page with no script in it and nothing fetched from anywhere
@@ -617,8 +618,10 @@ There is no telemetry, no update check and no reporting of any kind.
 
 ## Your report contains internal data
 
-The report includes internal host names, file system paths and user names, because that is what makes
-it useful in a ticket. `--redact` masks them.
+The report includes internal host names and file system paths, and a path to somebody's home directory
+has their account name in it. That is what makes the report useful in a ticket. `--redact` replaces each
+host name, and the account name in each path, with a label such as `[host-1]` or `[name-1]`. The rest of
+a path stays, because it says which file a program reads.
 
 Credentials are different: proxy user info, authorization headers and cookies are **always** masked,
 with or without `--redact`, because a masking that depends on a flag is one forgotten flag away from a

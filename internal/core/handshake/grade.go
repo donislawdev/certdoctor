@@ -34,7 +34,7 @@ func (in Input) grade(addresses []string, outcomes []outcome) Result {
 	// handed to L5 came from the address after it - the mismatch firstShown's
 	// own comment promises cannot happen, and the measured shape of OBS50.
 	carrier := carrierIndex(outcomes)
-	seen := tally{shape: shape{total: len(addresses), names: nameTally{host: in.ServerName}, times: timeTally{now: in.Now()}}}
+	seen := tally{shape: shape{total: len(addresses), port: in.Port, names: nameTally{host: in.ServerName}, times: timeTally{now: in.Now()}}}
 	if carrier >= 0 {
 		seen.chain = outcomes[carrier].shown.Chain
 	}
@@ -154,6 +154,7 @@ type tally struct {
 func (t *tally) count(o outcome, carries bool) (matches *bool, sameChain bool) {
 	if o.err != nil || !o.shown.arrived() {
 		t.missed.count(o.err)
+		t.blamed.count(o.err)
 		return nil, true
 	}
 	t.completed++
@@ -202,8 +203,9 @@ type unheard struct {
 
 // count records one address that did not complete a handshake.
 //
-// ErrRejected and ErrTimeout are NOT counted: they are what the server, or the
-// network in front of it, answered to a handshake this layer started.
+// ErrRejected, ErrTimeout, NotTLS and Silent are NOT counted: they are what the
+// server, or the network in front of it, answered to a handshake this layer
+// started. The last two have a cause to name, and blamed counts them.
 func (u *unheard) count(err error) {
 	var ended EndedHere
 	var unopened NotOpened
@@ -535,6 +537,8 @@ func certificatesFor(chain []Certificate) []report.Certificate {
 // "the server did not complete a handshake" rather than as one of the specific
 // diagnoses, because each of those sends a person somewhere particular.
 func reasonFor(err error) string {
+	var silent Silent
+	var other NotTLS
 	var ended EndedHere
 	var unopened NotOpened
 	var dropped Dropped
@@ -549,8 +553,8 @@ func reasonFor(err error) string {
 		return "layer L3 connected to this address, and " + unopened.Error()
 	case errors.As(err, &dropped):
 		return dropped.Error() + noAlert
-	case errors.Is(err, ErrTimeout):
-		return "nothing answered before the deadline"
+	case errors.Is(err, ErrTimeout), errors.As(err, &silent), errors.As(err, &other):
+		return err.Error()
 	case errors.As(err, &ended):
 		return ended.Error() + undecided
 	case errors.Is(err, ErrRefusedEveryOffer):

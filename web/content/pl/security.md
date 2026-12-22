@@ -22,7 +22,7 @@ Przebieg łączy się z podanym adresem, adresami IP, na które się rozwiązuje
 
 ## Poświadczenia nigdy nie trafiają do raportu
 
-Nazwy użytkowników i hasła w adresach proxy, nagłówki autoryzacji i ciasteczka są maskowane zawsze, z `--redact` i bez. `--redact` maskuje dodatkowo nazwy hostów, ścieżki w systemie plików i nazwy użytkowników, dla raportu, który wychodzi poza firmę.
+Nazwy użytkowników i hasła w adresach proxy, nagłówki autoryzacji i ciasteczka są maskowane zawsze, z `--redact` i bez. `--redact` maskuje dodatkowo nazwy hostów i nazwę konta w ścieżkach w systemie plików, dla raportu, który wychodzi poza firmę.
 
 ## Nie wymaga uprawnień administratora
 

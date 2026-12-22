@@ -133,6 +133,14 @@ This file records only what a person would notice by running the program. Intern
   because RFC 8996 and RFC 7465 forbid them. Another old suite, such as 3DES or RSA key exchange,
   is a warning, because programs written in Go leave it out while other clients may still connect.
   The certificates from that handshake are judged by the trust matrix as usual.
+- An https:// address whose port answers with something other than TLS is now named. The top line
+  says so, and when the answer looks like plain HTTP it says the URL may need http:// or another
+  port, for example "1 of 1 address(es) answered the TLS handshake on port 8080 with something that
+  is not TLS and looks like plain HTTP". Until now it said only that no handshake completed. The
+  exit code stays 4.
+- A server that accepts the connection and then sends nothing is now told apart from one that
+  refuses. The top line says how long Cert Doctor waited, and that a server that is stuck and a
+  firewall that drops the handshake look the same from here. The exit code stays 4.
 - A server that refuses both offers before sending a certificate is now reported as undetermined
   (exit code 5) rather than failed (exit code 4): it may want a cipher suite Cert Doctor cannot
   speak, such as finite-field Diffie-Hellman, which other clients connect with.
@@ -224,6 +232,10 @@ This file records only what a person would notice by running the program. Intern
 
 ### Fixed
 
+- `--redact` now hides the account name in file paths, such as the one after `C:\Users\`, `/home/`
+  or `/Users/`, in every format. Until now a redacted report still showed it, for example in the
+  path of a trust store or a configuration file. The rest of the path stays, because it says which
+  file a program reads, and the help, the window and the website now say so.
 - `certdoctor tool jwt`, `cert`, `csr` and `noproxy` read a file or piped text that starts with a
   byte order mark. Windows PowerShell 5.1 writes one with `Out-File -Encoding utf8`, and the tools
   refused such a file. A certificate or a request saved as UTF-16, which `>` writes there, is now

@@ -48,7 +48,7 @@ Raport można zapisać do pliku: w Markdownie do zgłoszenia, jako jedną stron�
 certdoctor https://api.example.com/ --redact --format md --out report.md
 ```
 
-`--redact` maskuje nazwy hostów, ścieżki i nazwy użytkowników. [Raporty](/docs/reports/) mówią, co zawiera każdy format.
+`--redact` maskuje nazwy hostów i nazwę konta w ścieżkach plików. [Raporty](/docs/reports/) mówią, co zawiera każdy format.
 
 ## Albo użyj okna
 

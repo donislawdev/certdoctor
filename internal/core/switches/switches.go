@@ -132,7 +132,7 @@ var All = []Switch{
 	},
 	{
 		Name: "redact", Group: "output",
-		Summary: "mask host names, paths and user names. Credentials are masked with or without it",
+		Summary: "mask host names, and the account name in file paths. Credentials are masked with or without it",
 	},
 	{
 		// ADR166, decided by the owner 2026-12-14.
