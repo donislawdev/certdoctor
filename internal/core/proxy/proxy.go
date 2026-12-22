@@ -89,6 +89,9 @@ const (
 	// runtimes it was never checked against is exactly what inviolable rule 18
 	// exists to stop.
 	RuleNoProxyCurl Rule = "no_proxy_curl"
+	// RuleNoProxyCurlZeroBits is curl from 8.24, where "/0" is every address of
+	// that family instead of the address before it.
+	RuleNoProxyCurlZeroBits Rule = "no_proxy_curl_8_24"
 	// RuleNoProxyDotNet is the same variable read the way .NET reads it, which
 	// is the strictest of the three: a bare name excuses only itself.
 	//
@@ -177,7 +180,9 @@ const (
 // history of the file holding the code - Node.js's changelogs and the undici
 // tags that carry each change, the requests and pip release notes - read
 // 2026-11-13 (ADR147). A single release names the one the code was read in,
-// because nothing older was read.
+// because nothing older was read. curl's ranges are measured: 51 lists on
+// thirteen releases, 2026-12-22. Its releases up to 8.17 read a network of IPv6
+// addresses in another way and have no reading here (OBS273).
 //
 // THE KEY IS A NAME A SCRIPT READS, the program's and not the reading's: the
 // noproxy tool writes it into its document (ADR147), so it never changes. A
@@ -199,7 +204,9 @@ const nodeCondition = "NODE_USE_ENV_PROXY=1"
 
 var ruleTexts = map[Rule]ruleText{
 	RuleNoProxyCurl: {meaning: "the NO_PROXY environment variable, as curl reads it",
-		program: "curl and git", key: "curl", versions: "8.23.0"},
+		program: "curl and git", key: "curl", versions: "libcurl 8.18 to 8.23"},
+	RuleNoProxyCurlZeroBits: {meaning: "the NO_PROXY environment variable, as curl from 8.24 reads it",
+		program: "curl and git", key: "curl", versions: "libcurl 8.24 and later"},
 	RuleNoProxyDotNet: {meaning: "the NO_PROXY environment variable, as .NET reads it",
 		program: ".NET", key: "dotnet", versions: "10 and earlier"},
 	RuleNoProxyDotNetNetworks: {meaning: "the NO_PROXY environment variable, as .NET 11 reads it",
@@ -240,8 +247,8 @@ var ruleTexts = map[Rule]ruleText{
 // range of releases, in the order a person looks for them: the command line
 // tools first, then the runtimes, each program's oldest reading first.
 var NoProxyRules = []Rule{
-	RuleNoProxyCurl, RuleNoProxyDotNet, RuleNoProxyDotNetNetworks, RuleNoProxyGo, RuleNoProxyPython,
-	RuleNoProxyRequests, RuleNoProxyRequestsDotBoundary, RuleNoProxyNodeHTTP, RuleNoProxyNodeHTTPDotBoundary,
+	RuleNoProxyCurl, RuleNoProxyCurlZeroBits, RuleNoProxyDotNet, RuleNoProxyDotNetNetworks, RuleNoProxyGo,
+	RuleNoProxyPython, RuleNoProxyRequests, RuleNoProxyRequestsDotBoundary, RuleNoProxyNodeHTTP, RuleNoProxyNodeHTTPDotBoundary,
 	RuleNoProxyNodeFetch, RuleNoProxyNodeFetchApex, RuleNoProxyNodeFetchBareIPv6,
 	RuleNoProxyNodeFetchTrailingDot, RuleNoProxyNodeFetchWildcard,
 }

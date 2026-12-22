@@ -345,22 +345,18 @@ const listCeiling = 16 << 20
 // written, and every question only the list could settle comes back
 // undetermined.
 func readProgramList() programList {
-	path, err := syscall.UTF16PtrFromString(autoUpdateKey)
+	key, err := openKey(syscall.HKEY_LOCAL_MACHINE, autoUpdateKey)
 	if err != nil {
-		return unavailableList(fmt.Sprintf("could not be located (%v)", err))
-	}
-	var key syscall.Handle
-	if err := syscall.RegOpenKeyEx(syscall.HKEY_LOCAL_MACHINE, path, 0, syscall.KEY_READ, &key); err != nil {
 		return unavailableList(fmt.Sprintf("could not be opened in the registry (%v)", err))
 	}
 	defer func() { _ = syscall.RegCloseKey(key) }()
 
-	der, err := registryValue(key, encodedList)
+	der, err := registryValue(key, encodedList, registryBinary)
 	if err != nil {
 		return unavailableList(fmt.Sprintf("could not be read from the registry (%v)", err))
 	}
 	var synced time.Time
-	if raw, err := registryValue(key, lastSynced); err == nil && len(raw) == 8 {
+	if raw, err := registryValue(key, lastSynced, registryBinary); err == nil && len(raw) == 8 {
 		filetime := syscall.Filetime{
 			LowDateTime:  binary.LittleEndian.Uint32(raw[0:4]),
 			HighDateTime: binary.LittleEndian.Uint32(raw[4:8]),
@@ -374,9 +370,9 @@ func readProgramList() programList {
 	return list
 }
 
-// registryValue reads one binary value, refusing any other kind and any size
-// past the ceiling.
-func registryValue(key syscall.Handle, name string) ([]byte, error) {
+// registryValue reads the bytes of one value, refusing any other kind than the
+// one asked for and any size past the ceiling.
+func registryValue(key syscall.Handle, name string, want uint32) ([]byte, error) {
 	value, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, err
@@ -385,8 +381,8 @@ func registryValue(key syscall.Handle, name string) ([]byte, error) {
 	if err := syscall.RegQueryValueEx(key, value, nil, &kind, nil, &size); err != nil {
 		return nil, err
 	}
-	if kind != registryBinary {
-		return nil, fmt.Errorf("the value %s is of registry type %d rather than binary", name, kind)
+	if kind != want {
+		return nil, fmt.Errorf("the value %s is of registry type %d rather than %d", name, kind, want)
 	}
 	if size == 0 || size > listCeiling {
 		return nil, fmt.Errorf("the value %s holds %d bytes", name, size)

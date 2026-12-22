@@ -2,7 +2,7 @@
 title: Macierz zaufania
 slug: macierz-zaufania
 seoTitle: Macierz zaufania - które magazyny na tej maszynie odmawiają
-description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, Linux, JDK, git, curl, node, npm, Python, pip, .NET, PowerShell - i wypisuje naprawę dla każdego."
+description: "Cert Doctor pyta każdy magazyn zaufania na maszynie - Windows, Linux, JDK, git, curl, node, npm, Python, pip, .NET, WSL - i wypisuje naprawę dla każdego."
 lead: "Przeglądarka działa, curl działa, aplikacja nie. To kilka magazynów zaufania, które się nie zgadzają, a macierz zaufania pokazuje które."
 ---
 
@@ -20,6 +20,7 @@ Jeden wiersz na magazyn, a nie na środowisko:
 |---|---|
 | `system-store` na Windowsie | magazyn certyfikatów Windows, dwa razy: tak, jak widzi go twoje konto (`CurrentUser`), i tak, jak widzą go usługi (`LocalMachine`) |
 | `system-store` na Linuksie | pakiet certyfikatów CA dystrybucji |
+| `wsl` | na Windowsie pakiet certyfikatów CA każdej uruchomionej dystrybucji WSL, po jednym wierszu na dystrybucję |
 | `java` | `cacerts` każdego JDK i JRE, jakie znajdzie, każdy jako osobny wiersz |
 | `git` | każdy `git`, jaki znajdzie, i pakiet, który czyta każdy z nich |
 | `curl` | każdy `curl`, jaki znajdzie, i magazyn, który czyta każdy z nich |
@@ -42,6 +43,7 @@ Magazyn, który odmawia, bo nie zna urzędu certyfikacji, dostaje polecenie, kt�
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, po którym Windows prosi o potwierdzenie |
 | JDK albo JRE | `keytool -importcert` tej samej instalacji do jej własnego `cacerts`, z prawdziwymi ścieżkami |
 | git, curl, pakiet Linuksa, plik CA czytany przez Pythona, pipa, npm, yarna albo pnpm | dopisanie certyfikatu na koniec dokładnie tego pliku: `cat` na Linuksie i macOS, `cmd /c copy /b` na Windowsie |
+| dystrybucja WSL | jedna linia uruchamiana w Windowsie, która dodaje certyfikat do pakietu dystrybucji i zostawia kopię w folderze, z którego ten pakiet jest odbudowywany |
 | node | `NODE_USE_SYSTEM_CA=1`, gdy własna lista systemu domknęłaby łańcuch, w przeciwnym razie dopisanie do pliku wskazanego przez `NODE_EXTRA_CA_CERTS` albo ustawienie tej zmiennej |
 | Python na Windowsie | magazyn Windows tego konta, bo stamtąd pochodzi jego lista |
 
@@ -62,6 +64,16 @@ Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`
 ## Gdy wiersz wskazuje inny
 
 Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Tak samo robią .NET, PowerShell 7 i Windows PowerShell na Windowsie. W odróżnieniu od curla nie sprawdzają, czy certyfikat unieważniono, dlatego `Invoke-WebRequest` potrafi się połączyć tam, gdzie curl zatrzymuje się na sprawdzaniu unieważnienia. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu. `npm`, `yarn` albo `pnpm` bez własnej listy ufa temu, czemu ufa node, na którym działa, więc jego wiersz wskazuje wiersz tego node'a i jego polecenie. pnpm 12 ufa zamiast tego magazynowi tej maszyny i tam wskazuje jego wiersz.
+
+## Jak czytana jest dystrybucja WSL
+
+Dystrybucja WSL to osobny Linux. Jej `curl` i `git` czytają pakiet certyfikatów CA, który jest w niej, i niczego nie biorą z magazynów Windows, więc korzeń firmy zainstalowany w Windowsie do nich nie trafia. Na Windowsie Cert Doctor czyta ten pakiet przez `wsl.exe` i niczego w dystrybucji nie zmienia.
+
+Dystrybucja, która nie działa, nie jest uruchamiana, bo samo zajrzenie do niej by ją uruchomiło. Jej wiersz to mówi: uruchom dystrybucję, na przykład otwierając jej terminal, i uruchom Cert Doctora jeszcze raz. Dystrybucje samego Docker Desktop nie mają wiersza, bo nie działa w nich żaden twój program.
+
+Polecenie uruchamia się w Windowsie, w Wierszu polecenia albo w PowerShellu, i nie wymaga uprawnień administratora. Działa jako root wewnątrz dystrybucji, na co WSL pozwala twojemu kontu bez hasła. Programy, które czytają ten pakiet, ufają certyfikatowi od następnego uruchomienia. W Fedorze i dystrybucjach zbudowanych z Red Hata OpenSSL i Python widzą go dopiero po uruchomieniu tam `update-ca-trust`, i wiersz to mówi.
+
+Jeden wiersz obejmuje jeden pakiet. Java, Node.js i pip wewnątrz dystrybucji mogą mieć własne listy, a o nie z Windowsa nikt nie pyta. Żeby je ocenić, uruchom w dystrybucji Cert Doctora dla Linuksa.
 
 ## Jak czytana jest konfiguracja npm
 

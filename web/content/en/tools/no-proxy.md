@@ -58,6 +58,8 @@ Without the dot, `example.com` covers `example.com` itself everywhere, and the n
 
 A range in CIDR form covers the addresses in it in curl, Go, `requests` and .NET from release 11 on. Python's `urllib`, Node.js and .NET 10 and earlier do not read ranges, so for them `10.0.0.0/8` covers no address at all - list each address those programs reach.
 
+`0.0.0.0/0` and `::/0` cover every address of their kind in Go, .NET from release 11 on and curl from 8.24 on. Earlier releases of curl read `0.0.0.0/0` as the single address `0.0.0.0`, and `requests` does not read it as a range, so it does not turn the proxy off for every program. Before curl 8.18, a range of IPv6 addresses such as `fd00::/8` covered no address at all.
+
 ## localhost, 127.0.0.1 and ::1
 
 `localhost` and `127.0.0.1` are not the same entry: each covers only itself. Go is the exception - it never sends `localhost` or a loopback address to a proxy, whatever the list says, and even when there is no list. Every other program sends a request for `localhost` to the proxy unless the list names it.

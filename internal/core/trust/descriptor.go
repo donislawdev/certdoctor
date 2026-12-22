@@ -124,6 +124,7 @@ var descriptors = []Descriptor{
 			"caveat promises was measured by the owner: aimed at this account's Root store, the command opened " +
 			"Windows' security warning, it was declined, and nothing was added.",
 	},
+	wslDescriptor,
 	{
 		ID:      "git",
 		Runtime: "git",

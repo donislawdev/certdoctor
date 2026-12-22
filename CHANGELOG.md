@@ -71,6 +71,14 @@ This file records only what a person would notice by running the program. Intern
 - pnpm 12 refuses a server whose own certificate says it is a certificate authority, as a
   self-signed certificate made for a development server often does, whatever list it is given. Its
   row names that rule and gives no command, because no certificate added to a store would help.
+- On Windows, the trust matrix has a `wsl` row for every WSL distribution, which answers whether
+  `curl`, `git` and other programs that read the distribution's own CA bundle will trust the server.
+  A distribution takes nothing from the Windows stores, so a company root installed in Windows does
+  not reach it. A row that refuses gives one line to run in Windows, in the Command Prompt or in
+  PowerShell, with no administrator rights: it adds the certificate to the distribution's bundle and
+  leaves a copy in the folder that bundle is rebuilt from, so an update of the distribution's
+  certificates keeps it. A distribution that is not running is not started: its row says so, and
+  asks you to start it and run Cert Doctor again. Docker Desktop's own distributions have no row.
 
 ### Changed
 
@@ -87,6 +95,9 @@ This file records only what a person would notice by running the program. Intern
   no longer fails the trust layer - that program would connect anyway. A git that checks none is
   no longer counted as a store that could not be assessed, so when it is the only program found,
   the run ends with exit code 0 rather than 5.
+- The NO_PROXY tester answers for curl and git by the release of libcurl they use. From libcurl 8.24
+  the entries `0.0.0.0/0` and `::/0` cover every address, while in 8.18 to 8.23 such an entry
+  covers only the address written in it. Until now the tester had one answer, for 8.23.0.
 - In the window, Choose opens your system's own folder window when you save a file: File
   Explorer's on Windows, the usual open panel on macOS, and your desktop's on Linux. It starts in
   the folder already typed, and the save dialog says it is waiting for your choice. On a Linux

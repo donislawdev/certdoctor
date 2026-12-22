@@ -216,7 +216,14 @@ func seen(counted map[string]bool, keys map[report.StoreRef]string, store report
 // THE PRICE, NAMED: when the two judge one store differently - Python 3.13 takes
 // an intermediate in the CA store as an anchor and Windows does not - the row
 // met first is the one counted.
+//
+// A DISTRIBUTION IN WSL IS COUNTED BY ITS NAME AND NEVER BY ITS PATH - ADR179.
+// The path is one inside the distribution, so Ubuntu and Debian spell two files
+// the same way, and counted by it they would be one store.
 func keyOf(store report.TrustStore) string {
+	if store.Runtime == report.RuntimeWSL {
+		return refKey(report.StoreRef{Runtime: store.Runtime, Instance: store.Instance})
+	}
 	if store.StorePath != "" {
 		return store.StorePath
 	}

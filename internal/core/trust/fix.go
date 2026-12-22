@@ -3,116 +3,9 @@ package trust
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
-
-// This file is the only place in the program that builds a remediation command,
-// and the remediation guard is what keeps it that way.
-//
-// WHY ONE PLACE, AND THE REASON IS MEASURED RATHER THAN TIDY. A fix is safe to
-// offer only when THREE facts hold together, and each one alone looks sufficient:
-//
-//  1. the chain the server sent is structurally COMPLETE, or some other store on
-//     this machine closed it anyway. Measured on the bench 2026-08-19: a server
-//     withholding its intermediate turns every trust row on the machine red, and
-//     the fault is the server's - a command there sends somebody to edit a store
-//     that is perfectly fine. The second arm arrived with ADR55 for the case
-//     that looks identical and is the opposite: a middlebox signing straight
-//     from its own root, where another store having closed the chain is proof
-//     that an anchor closing it exists.
-//  2. this store refused because it holds no signer - never because something
-//     expired. Importing a certificate does not move a clock.
-//  3. the store is a FILE this program opened and can name. Measured 2026-08-02:
-//     Schannel ignores CURL_CA_BUNDLE, so a file-shaped fix aimed at a platform
-//     store is a command that does nothing while a person waits for it. The ONE
-//     exception is the platform's own store asked directly - ADR103 - whose
-//     command names that store by the platform's constant and no file at all.
-//
-// A second copy of this function would be a second place where two of the three
-// could be checked, and the row it produced would look identical. That is the
-// shape OBS50 has now taken four times in this tree.
-//
-// WHAT EVERY COMMAND HERE HAS IN COMMON: IT ADDS. None of them points a runtime
-// at a different store. Redirecting a runtime to another file grants the trust
-// somebody asked for and silently WITHDRAWS every other trust that runtime had,
-// so one broken site is traded for all the working ones - and the person finds
-// out days later, somewhere else. Adding to the store already in use cannot do
-// that.
-
-// Machine is the little this generator needs to know about where it is running.
-//
-// BOTH FIELDS ARE HANDED IN AND NEITHER IS READ HERE, the same rule the probes
-// follow: an assessment has to be reproducible from its input, and a core that
-// can ask the environment is a core whose output depends on where it ran.
-type Machine struct {
-	// OS is the platform identifier, because appending bytes to a file is
-	// spelled differently on Windows than everywhere else.
-	OS string
-	// Home is this account's own directory, used for ONE question: is this store
-	// shared with every other account. Empty is allowed and answers "assume it
-	// is", which is the safe direction - see elevationFor.
-	Home string
-	// NodeExtraCACerts is the value of NODE_EXTRA_CA_CERTS, because the command
-	// for a node row adds to the file it names rather than naming another -
-	// nodeFix. Empty is unset.
-	NodeExtraCACerts string
-	// Certificate is the absolute path --save-ca wrote the authority's
-	// certificate to, and empty when nothing was written - ADR166. Only a write
-	// that succeeded sets it, so a command never names a file that is not there.
-	// The layer sets it, never the entry point: the file exists only after
-	// the stores have been asked.
-	Certificate string
-	// Authority is the certificate written there, nil exactly when Certificate
-	// is empty. A keytool command names it in the keystore by AliasOf.
-	Authority *report.Anchor
-}
-
-// The two things this program cannot know without --save-ca, spelled the same
-// way in every command so that a reader meets one vocabulary rather than three.
-const (
-	// certificatePlaceholder is the CA to import. IT IS NOT ON THE WIRE and
-	// never will be: a middlebox does not send its own root, measured on the
-	// bench 2026-08-18. It is filled only from a store on this machine that
-	// already trusts the chain (ADR166), so without that it stays a named gap
-	// rather than an invented path.
-	certificatePlaceholder = "<certificate.pem>"
-	// aliasPlaceholder is the name the certificate takes inside a Java keystore.
-	// Every entry needs one, and a name made up without the certificate would
-	// mean nothing to the person whose store it is.
-	aliasPlaceholder = "<alias>"
-)
-
-// certificate is what a command names as the certificate to import.
-func (m Machine) certificate() string {
-	if m.Certificate != "" {
-		return m.Certificate
-	}
-	return certificatePlaceholder
-}
-
-// alias is what a keytool command names the certificate in the keystore.
-func (m Machine) alias() string {
-	if m.Authority != nil {
-		return AliasOf(m.Authority.CommonName, m.Authority.FingerprintSHA256)
-	}
-	return aliasPlaceholder
-}
-
-// placeholders lists what is still left for a person to fill in a command
-// built for m - the alias only where the command has one. Never nil: an empty
-// list says the command is ready to paste.
-func (m Machine) placeholders(withAlias bool) []string {
-	left := []string{}
-	if withAlias && m.Authority == nil {
-		left = append(left, aliasPlaceholder)
-	}
-	if m.Certificate == "" {
-		left = append(left, certificatePlaceholder)
-	}
-	return left
-}
 
 // fixFor returns the command that would make this store accept this chain, or
 // nil when there is nothing honest to say.
@@ -144,35 +37,8 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 	if store.TrustFailure != report.UnknownAuthority {
 		return nil, ""
 	}
-	if store.Runtime == report.RuntimeSystemStore {
-		// ASKED BEFORE THE FILE GATE, AND ONLY FOR THIS RUNTIME. The file gate
-		// stays shut for every other row on a platform store, which is the
-		// measured trap it exists for - ADR103. On Linux this store IS a file,
-		// and the function asks for its path itself - ADR104.
-		return platformStoreFix(store, m)
-	}
-	if store.Runtime == report.RuntimeNode {
-		// ASKED BEFORE THE FILE GATE TOO - ADR111 part 7. Node's list lives in
-		// the binary, so its commands name the variable Node reads, never a store.
-		return nodeFix(store, m)
-	}
-	if store.Runtime == report.RuntimePython {
-		// AND BEFORE IT FOR PYTHON - ADR112 part 4. On Windows its list is the
-		// platform's stores, which have no path, and on Linux the probe names
-		// the file only when Python reads one.
-		return pythonFix(store, m)
-	}
-	if report.RunsOnNode(store.Runtime) && store.StoreForm != report.StoreFile {
-		// A PACKAGE MANAGER ON ITS NODE'S LIST - ADR173 and ADR177. One that
-		// points at a row takes that row's command, written there once. One that
-		// judged the node's lists itself, because its node checks nothing by
-		// default, gets the node's commands: NODE_EXTRA_CA_CERTS and
-		// NODE_USE_SYSTEM_CA reach one with no list of its own - measured with
-		// probe S43 for npm and S45 for yarn and pnpm.
-		if store.DefersTo != nil {
-			return nil, ""
-		}
-		return nodeFix(store, m)
+	if fix, why, answered := fixBeforeTheFileGate(store, m); answered {
+		return fix, why
 	}
 	if store.StoreForm != report.StoreFile || store.StorePath == "" {
 		return nil, ""
@@ -204,6 +70,44 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 	// A runtime with a probe and no template gets NO command rather than a
 	// guessed one. The registry test refuses to let that state ship.
 	return nil, ""
+}
+
+// fixBeforeTheFileGate answers for the runtimes whose command is not decided by
+// a file on this machine, and says whether this row is one of them. The gate
+// after it stays shut for every other row without a file, which is the measured
+// trap it exists for - ADR103.
+func fixBeforeTheFileGate(store report.TrustStore, m Machine) (fix *report.Fix, why string, answered bool) {
+	switch {
+	case store.Runtime == report.RuntimeSystemStore:
+		// On Linux this store IS a file, and the function asks for its path
+		// itself - ADR104.
+		fix, why = platformStoreFix(store, m)
+	case store.Runtime == report.RuntimeWSL:
+		// THE FILE IS INSIDE A DISTRIBUTION, so nothing this machine's own paths
+		// answer - whose files they are, how they are quoted - is asked of it.
+		fix, why = wslFix(store, m)
+	case store.Runtime == report.RuntimeNode:
+		// Node's list lives in the binary, so its commands name the variable Node
+		// reads, never a store - ADR111 part 7.
+		fix, why = nodeFix(store, m)
+	case store.Runtime == report.RuntimePython:
+		// On Windows its list is the platform's stores, which have no path, and on
+		// Linux the probe names the file only when Python reads one - ADR112 part 4.
+		fix, why = pythonFix(store, m)
+	case report.RunsOnNode(store.Runtime) && store.StoreForm != report.StoreFile:
+		// A PACKAGE MANAGER ON ITS NODE'S LIST - ADR173 and ADR177. One that
+		// points at a row takes that row's command, written there once. One that
+		// judged the node's lists itself, because its node checks nothing by
+		// default, gets the node's commands: NODE_EXTRA_CA_CERTS and
+		// NODE_USE_SYSTEM_CA reach one with no list of its own - measured with
+		// probe S43 for npm and S45 for yarn and pnpm.
+		if store.DefersTo == nil {
+			fix, why = nodeFix(store, m)
+		}
+	default:
+		return nil, "", false
+	}
+	return fix, why, true
 }
 
 // managerFix adds the certificate to the file a package manager reads its list
@@ -505,6 +409,67 @@ func distributionBundleFix(store report.TrustStore, m Machine) (*report.Fix, str
 	}, ""
 }
 
+// appendPEM is the command that adds one certificate to a PEM bundle without
+// disturbing what is already in it.
+//
+// THE WINDOWS FORM IS MEASURED, NOT REASONED - 2026-08-19, on this machine.
+// "copy /b a+b a" appended byte for byte: 59 plus 59 came out 118, with no byte
+// order mark, no end of file marker and no newline translation. The obvious
+// alternative, a ">>" redirection, is written by whichever shell the person
+// happens to be in - and Windows PowerShell 5.1 writes UTF-16, which turns a
+// certificate bundle into a file no TLS library will read.
+//
+// THE FILE'S END IS ASKED HERE, SO NO CALLER CAN SKIP IT - ADR114 B13. Both forms
+// join bytes and nothing else, so a file whose last line has no line break
+// would come out with one line ending the old block and beginning the new, and
+// the store would lose its last certificate along with the one added. The
+// templates stay as they are - a form adding the line break itself would change
+// every command for a rare file, and needs the five shells of probe S18
+// measured again. The second answer is the sentence a withheld command leaves
+// on the row, and is empty when there is a command.
+//
+// A FILE --save-ca WROTE ENDS WITH A LINE BREAK, as every PEM block encoding/pem
+// writes does, so the store it is appended to still ends with one afterwards.
+func appendPEM(storePath string, end report.FileEnd, m Machine) (string, string) {
+	platform := m.OS
+	path, pathOK := quoteFor(platform, storePath)
+	certificate, certificateOK := quoteFor(platform, m.certificate())
+	if !pathOK || !certificateOK {
+		return "", unwritablePath
+	}
+	if withheld := notAppendable(end); withheld != "" {
+		return "", withheld
+	}
+	if platform == "windows" {
+		return fmt.Sprintf(`cmd /c copy /b %s+%s %s`, path, certificate, path), ""
+	}
+	return fmt.Sprintf(`cat %s >> %s`, certificate, path), ""
+}
+
+// notAppendable is the sentence for a file whose end an append cannot be trusted
+// with, and empty when it can - appendPEM says why.
+func notAppendable(end report.FileEnd) string {
+	switch {
+	case end == report.FileEndMidLine:
+		return endsMidLine
+	case end != report.FileEndLineBreak:
+		return endUnseen
+	}
+	return ""
+}
+
+// endsMidLine and endUnseen are the sentences for a file an append cannot be
+// trusted with - ADR114 B13. The first is a fact about the file, and says what
+// a person can do about it. The second says this program did not see the end,
+// which is not the same as the file being wrong.
+const (
+	endsMidLine = "no command is offered for it: the file does not end with a line break, so a certificate appended " +
+		"to it would continue its last line, and neither the certificate ending there nor the one appended would be " +
+		"read - end the file with a line break and run this again"
+	endUnseen = "no command is offered for it: a certificate appended to the file starts a line of its own only when " +
+		"the file ends with a line break, and this program could not read the file to see whether it does"
+)
+
 // nodeFix is the command for a node row - ADR111 part 7, decided by the owner
 // 2026-10-20. Three commands, asked in this order: turning on NODE_USE_SYSTEM_CA
 // where the platform's list would close the chain, adding to the file
@@ -626,200 +591,43 @@ func nodeExtraFileFix(store report.TrustStore, m Machine) (*report.Fix, string) 
 	}, ""
 }
 
-// absoluteOn reports whether a path names one file wherever it is used from:
-// a drive and a separator, or a UNC name, on Windows, and a leading slash
-// elsewhere.
-func absoluteOn(platform, path string) bool {
-	if platform == "windows" {
-		drive := len(path) >= 3 && path[1] == ':' && (path[2] == '\\' || path[2] == '/')
-		return drive || strings.HasPrefix(path, `\\`)
+// wslFix is the command for the store of a distribution in WSL, run in Windows -
+// ADR179, decided by the owner 2026-12-22: append the certificate to the bundle,
+// and leave a copy in the folder the distribution rebuilds that bundle from.
+//
+// BOTH, BECAUSE EACH ALONE FALLS SHORT. The append alone works at once and is gone
+// after the next rebuild, and the copy alone does nothing until one. Measured
+// with probe S46 the same day in Ubuntu 26.04, Fedora 44 and Arch: with both,
+// curl and Go trusted the authority at once and after a rebuild.
+//
+// THE PIPE IS READ BY WHICHEVER SHELL THE PERSON IS IN, and the three hand over
+// different bytes - measured by S46: the Command Prompt the file as it is,
+// PowerShell 7 with its line ends changed, Windows PowerShell 5.1 with a byte
+// order mark in front as well, which would hide the BEGIN line. sed takes off
+// whatever stands before it on that line, and nothing in the line of sh is
+// special to any of the three between double quotes.
+//
+// NO WINDOWS ADMINISTRATOR IS NEEDED. wsl.exe -u root is root inside this
+// account's own distribution and asks for no password.
+func wslFix(store report.TrustStore, m Machine) (*report.Fix, string) {
+	if store.StoreForm != report.StoreFile || store.StorePath == "" || m.OS != "windows" {
+		return nil, ""
 	}
-	return strings.HasPrefix(path, "/")
-}
-
-// appendPEM is the command that adds one certificate to a PEM bundle without
-// disturbing what is already in it.
-//
-// THE WINDOWS FORM IS MEASURED, NOT REASONED - 2026-08-19, on this machine.
-// "copy /b a+b a" appended byte for byte: 59 plus 59 came out 118, with no byte
-// order mark, no end of file marker and no newline translation. The obvious
-// alternative, a ">>" redirection, is written by whichever shell the person
-// happens to be in - and Windows PowerShell 5.1 writes UTF-16, which turns a
-// certificate bundle into a file no TLS library will read.
-//
-// THE FILE'S END IS ASKED HERE, SO NO CALLER CAN SKIP IT - ADR114 B13. Both forms
-// join bytes and nothing else, so a file whose last line has no line break
-// would come out with one line ending the old block and beginning the new, and
-// the store would lose its last certificate along with the one added. The
-// templates stay as they are - a form adding the line break itself would change
-// every command for a rare file, and needs the five shells of probe S18
-// measured again. The second answer is the sentence a withheld command leaves
-// on the row, and is empty when there is a command.
-//
-// A FILE --save-ca WROTE ENDS WITH A LINE BREAK, as every PEM block encoding/pem
-// writes does, so the store it is appended to still ends with one afterwards.
-func appendPEM(storePath string, end report.FileEnd, m Machine) (string, string) {
-	platform := m.OS
-	path, pathOK := quoteFor(platform, storePath)
-	certificate, certificateOK := quoteFor(platform, m.certificate())
+	certificate, ok := quoteFor(m.OS, m.certificate())
 	switch {
-	case !pathOK || !certificateOK:
-		return "", unwritablePath
-	case end == report.FileEndMidLine:
-		return "", endsMidLine
-	case end != report.FileEndLineBreak:
-		return "", endUnseen
+	case !ok || !distributionName(store.Instance):
+		return nil, unwritablePath
+	case store.SourceFolder == "":
+		return nil, noSourceFolder
 	}
-	if platform == "windows" {
-		return fmt.Sprintf(`cmd /c copy /b %s+%s %s`, path, certificate, path), ""
+	if withheld := notAppendable(store.FileEnd); withheld != "" {
+		return nil, withheld
 	}
-	return fmt.Sprintf(`cat %s >> %s`, certificate, path), ""
-}
-
-// keytoolBeside names the keytool belonging to THIS installation rather than
-// whichever one a typed command would find.
-//
-// ADR50 IS THE REASON. Letting PATH pick the tool is naming a favourite, and on
-// this machine PATH names one Java install out of six - so a command built that
-// way would look right and, on five rows out of six, run the wrong binary
-// against the right file.
-//
-// THE SEPARATOR COMES FROM THE PATH ITSELF rather than from the platform. The
-// store path is real, read off this machine, so it already carries whichever
-// separator this machine uses - and taking it from there means this function has
-// no opinion about the operating system at all.
-//
-// It relies on one property of the java probe: for that runtime the instance IS
-// the installation root. That coupling is named here rather than left to be
-// rediscovered, and the java probe has a test that pins it.
-func keytoolBeside(store report.TrustStore) string {
-	separator := "/"
-	if strings.Contains(store.StorePath, `\`) {
-		separator = `\`
-	}
-	return strings.Join([]string{strings.TrimRight(store.Instance, `/\`), "bin", "keytool"}, separator)
-}
-
-// elevationFor answers whether an ordinary account can edit this store, and says
-// why in one sentence.
-//
-// THE UNKNOWN CASE ANSWERS "YES, ELEVATED" AND THAT DIRECTION IS THE DECISION.
-// Being told a command may need administrator rights when it does not costs a
-// moment. Being told it does not when it does costs a failed command, a
-// permission error somebody has to interpret, and the suspicion that the tool
-// was wrong about everything else too - docs/20 rule 5 exists for the second
-// case.
-//
-// WHAT IT DOES NOT DO, SAID HERE RATHER THAN IMPLIED: it does not read the
-// file's permissions. This program never asks the filesystem whether it could
-// write somewhere, because the honest way to ask is to try. The question it
-// answers instead - is this store inside this account's own files - is a
-// different question with the same answer nearly always, and the sentence it
-// produces says which question was asked.
-func elevationFor(storePath string, m Machine) (bool, string) {
-	if m.Home == "" {
-		return true, "this program could not establish where this account's own files are, so it assumes the store is shared with every other account"
-	}
-	if within(storePath, m.Home, m.OS) {
-		return false, ""
-	}
-	return true, "this store is outside this account's own files, so it belongs to every account on the machine"
-}
-
-// within reports whether a path lies inside a directory.
-//
-// IT COMPARES WHOLE SEGMENTS AND THAT IS THE POINT - the same measured trap the
-// git and java probes carry a test for. "C:\Users\bobby" begins with
-// "C:\Users\bob" as TEXT, so a prefix comparison would hand one account's files
-// to another account's name and answer the elevation question backwards.
-func within(path, directory, os string) bool {
-	if os == "windows" {
-		path, directory = strings.ToLower(path), strings.ToLower(directory)
-	}
-	path, directory = strings.ReplaceAll(path, `\`, "/"), strings.ReplaceAll(directory, `\`, "/")
-	directory = strings.TrimRight(directory, "/")
-	return path == directory || strings.HasPrefix(path, directory+"/")
-}
-
-// unwritablePath is the sentence a row carries when a command exists in
-// principle and this program will not write it - ADR59. It is not the ordinary
-// nil answer, which needs no explanation, so it says which of the two happened.
-const unwritablePath = "no command is offered for it: the path holds a character that a shell would read as an " +
-	"instruction rather than as part of a name, and a line this program cannot write safely is not written at all"
-
-// endsMidLine and endUnseen are the sentences for a file an append cannot be
-// trusted with - ADR114 B13. The first is a fact about the file, and says what
-// a person can do about it. The second says this program did not see the end,
-// which is not the same as the file being wrong.
-const (
-	endsMidLine = "no command is offered for it: the file does not end with a line break, so a certificate appended " +
-		"to it would continue its last line, and neither the certificate ending there nor the one appended would be " +
-		"read - end the file with a line break and run this again"
-	endUnseen = "no command is offered for it: a certificate appended to the file starts a line of its own only when " +
-		"the file ends with a line break, and this program could not read the file to see whether it does"
-)
-
-// windowsMetacharacters are the characters that quoting on Windows does NOT
-// make literal, so a path carrying one gets no command at all - ADR59.
-//
-// EACH ONE IS MEASURED ON THIS MACHINE AND HAS AN OFFICIAL SOURCE, because the
-// whole point of this list is that it is a claim about somebody else's shell -
-// inviolable rule 18. Measured 2026-08-26:
-//
-//   - "%": cmd /c echo "a%USERNAME%b" printed "aTestttb". Documented at
-//     https://learn.microsoft.com/windows-server/administration/windows-commands/cmd
-//     (read 2026-08-26): "To substitute variable values in the command line or
-//     scripts, enclose the variable name in percent signs".
-//   - "$" and the backquote: this command begins with "cmd /c" and is pasted
-//     into whatever shell the person is using, which on Windows is as likely to
-//     be PowerShell. Measured: "z$(1+1)z" printed z2z. Documented at
-//     https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_quoting_rules
-//     (read 2026-08-26): a double-quoted string is an expandable string and the
-//     backquote is the escape character.
-//   - the double quote itself ends the quoting and cannot be escaped in a way
-//     both shells agree on.
-//
-// WHAT IS DELIBERATELY NOT HERE, AND IT IS A DECISION RATHER THAN AN OVERSIGHT.
-// "&", "|", "<", ">" and "^" ARE made literal by the quotes - measured, cmd /c
-// echo "a&b|c^d<e>f" printed the lot unchanged - so refusing them would take the
-// command away from paths that are perfectly ordinary. "!" is expanded only when
-// delayed expansion has been turned on, which the same Microsoft page says is
-// off by default, so it stays out too and stands named in ADR59 as the residual.
-const windowsMetacharacters = "%\"$`"
-
-// quoteFor writes one path so that a shell reads it as a single literal word,
-// and answers false when this program cannot write it safely at all.
-//
-// THIS IS THE ONLY LINE THIS PROGRAM HANDS A PERSON TO RUN, and the path in it
-// comes from somebody else's configuration - http.sslCAInfo out of a gitconfig,
-// CURL_CA_BUNDLE out of the environment. The double quotes that used to stand
-// here stop a space from becoming two arguments and stop nothing else: a POSIX
-// shell still expands $(...) inside them.
-//
-// THE POSIX FORM IS THE APOSTROPHE, and the escape looks strange because the
-// standard leaves no other way. IEEE Std 1003.1-2024, Shell Command Language
-// section 2.2.2 (read 2026-08-26,
-// https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html):
-// "Enclosing characters in single-quotes shall preserve the literal value of
-// each character within the single-quotes. A single-quote cannot occur within
-// single-quotes." So an apostrophe is written by leaving the quoting, escaping
-// one apostrophe, and going back in. Measured in WSL the same day, from a file
-// rather than a one-liner: single quotes left $(...) and ${...} untouched.
-//
-// A CONTROL CHARACTER IS REFUSED ON BOTH PLATFORMS, and the reason is the report
-// rather than the shell: a newline inside apostrophes is legal and would turn one
-// printed line into two, which is a command nobody can paste.
-func quoteFor(platform, s string) (string, bool) {
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f {
-			return "", false
-		}
-	}
-	if platform == "windows" {
-		if strings.ContainsAny(s, windowsMetacharacters) {
-			return "", false
-		}
-		return `"` + s + `"`, true
-	}
-	return `'` + strings.ReplaceAll(s, `'`, `'\''`) + `'`, true
+	return &report.Fix{
+		Command: fmt.Sprintf(`type %s | wsl.exe -d %s -u root --exec sh -c "sed 's/^.*-----BEGIN/-----BEGIN/' | tee -a '%s' > '%s/%s.crt'"`,
+			certificate, store.Instance, store.StorePath, store.SourceFolder, m.alias()),
+		Placeholders: m.placeholders(true),
+		Caveat:       wslCaveat(store.SourceFolder),
+		AliasFrom:    m.Authority,
+	}, ""
 }

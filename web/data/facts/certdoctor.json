@@ -265,6 +265,7 @@
   ],
   "stores": [
     "system-store",
+    "wsl",
     "git",
     "java",
     "curl",
@@ -878,6 +879,67 @@
           "key": "requests",
           "name": "requests and pip",
           "answer": "direct",
+          "condition": ""
+        },
+        {
+          "key": "node_http",
+          "name": "Node.js http and https",
+          "answer": "proxy",
+          "condition": "NODE_USE_ENV_PROXY=1"
+        },
+        {
+          "key": "node_fetch",
+          "name": "Node.js fetch",
+          "answer": "proxy",
+          "condition": "NODE_USE_ENV_PROXY=1"
+        }
+      ]
+    },
+    {
+      "list": "0.0.0.0/0",
+      "address": "https://10.1.2.3/",
+      "agreement": "WARN",
+      "programs": [
+        {
+          "key": "curl",
+          "name": "curl and git",
+          "answer": "releases",
+          "condition": "",
+          "directIn": [
+            "libcurl 8.24 and later"
+          ],
+          "proxyIn": [
+            "libcurl 8.18 to 8.23"
+          ]
+        },
+        {
+          "key": "dotnet",
+          "name": ".NET",
+          "answer": "releases",
+          "condition": "",
+          "directIn": [
+            "11 and later"
+          ],
+          "proxyIn": [
+            "10 and earlier"
+          ]
+        },
+        {
+          "key": "go",
+          "name": "Go",
+          "answer": "direct",
+          "condition": ""
+        },
+        {
+          "key": "python",
+          "name": "Python urllib",
+          "answer": "proxy",
+          "condition": ""
+        },
+        {
+          "key": "requests",
+          "name": "requests and pip",
+          "answer": "proxy",
           "condition": ""
         },
         {

@@ -57,6 +57,9 @@ func aRefusedRowFor(descriptor Descriptor) report.TrustStore {
 	if descriptor.Runtime == report.RuntimeSystemStore {
 		return aPlatformStore(report.InstanceLocalMachine)
 	}
+	if descriptor.Runtime == report.RuntimeWSL {
+		return aDistribution("Ubuntu")
+	}
 	if descriptor.Runtime == report.RuntimeNode {
 		return aNodeStore()
 	}

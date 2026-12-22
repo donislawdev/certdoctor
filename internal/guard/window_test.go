@@ -83,7 +83,7 @@ func TestTheWindowSetsApartTheVariablesTheReportSetsApart(t *testing.T) {
 // stand-in renamed in the report would leave the button off every report that
 // needs it, and a reworded note would leave a failed save said as saved.
 var authoritySides = [][2]struct{ file, name string }{
-	{{"internal/core/trust/fix.go", "certificatePlaceholder"}, {"internal/gui/model/model.go", "certificatePlaceholder"}},
+	{{"internal/core/trust/machine.go", "certificatePlaceholder"}, {"internal/gui/model/model.go", "certificatePlaceholder"}},
 	{{"internal/core/trust/savedca.go", "UnsavedPrefix"}, {"internal/gui/model/model.go", "unsavedPrefix"}},
 	{{"internal/core/layer/layer.go", "TrustMatrix"}, {"internal/gui/model/model.go", "trustLayer"}},
 }

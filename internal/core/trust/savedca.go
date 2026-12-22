@@ -170,10 +170,13 @@ func storeName(store report.TrustStore) string {
 
 // filesRead lists every file a store in this report reads, for the port to
 // refuse to write over - SaveAuthority says why.
+//
+// A DISTRIBUTION'S BUNDLE IS NOT ONE OF THEM. Its path is inside the
+// distribution, and read on this machine it would name another file - ADR179.
 func filesRead(rows []row, m Machine) []string {
 	files := []string{}
 	for _, r := range rows {
-		if r.store.StoreForm == report.StoreFile && r.store.StorePath != "" {
+		if r.store.StoreForm == report.StoreFile && r.store.StorePath != "" && r.store.Runtime != report.RuntimeWSL {
 			files = append(files, r.store.StorePath)
 		}
 	}

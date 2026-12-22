@@ -59,6 +59,8 @@ Sama `*`, jako cała wartość, wyłącza proxy dla każdego hosta w każdym pro
 
 Zakres w postaci CIDR obejmuje adresy w nim w curlu, Go, `requests` i .NET od wydania 11. `urllib` Pythona, Node.js oraz .NET 10 i starsze nie czytają zakresów, więc dla nich `10.0.0.0/8` nie obejmuje żadnego adresu - wpisz każdy adres, do którego te programy się łączą.
 
+`0.0.0.0/0` i `::/0` obejmują każdy adres swojego rodzaju w Go, .NET od wydania 11 i curlu od 8.24. Starsze wydania curla czytają `0.0.0.0/0` jako jeden adres `0.0.0.0`, a `requests` nie czyta tego wpisu jako zakresu, więc nie wyłącza on proxy dla każdego programu. Przed curlem 8.18 zakres adresów IPv6, na przykład `fd00::/8`, nie obejmował żadnego adresu.
+
 ## localhost, 127.0.0.1 i ::1
 
 `localhost` i `127.0.0.1` to nie ten sam wpis: każdy obejmuje tylko siebie. Wyjątkiem jest Go - nigdy nie wysyła `localhost` ani adresu pętli zwrotnej do proxy, cokolwiek mówi lista, a nawet gdy listy nie ma. Każdy inny program wysyła żądanie do `localhost` przez proxy, chyba że lista go wymienia.

@@ -120,7 +120,12 @@ func asWritten(read func(string, Target) Decision) reading {
 }
 
 var readings = map[Rule]reading{
-	RuleNoProxyCurl:   normalised(bypassNoProxyCurl),
+	RuleNoProxyCurl: normalised(func(list string, t Target) Decision { return bypassNoProxyCurl(list, t, false) }),
+	// ASCII only, because L2 does not ask this one: it is the noproxy tool's,
+	// decided by the owner 2026-12-22 (ADR147).
+	RuleNoProxyCurlZeroBits: {asciiOnly: true, decide: func(list string, t Target) Decision {
+		return bypassNoProxyCurl(list, t.normalise(), true)
+	}},
 	RuleNoProxyDotNet: caseFolded(func(list string, t Target) Decision { return bypassNoProxyDotNet(list, t, false) }),
 	RuleNoProxyDotNetNetworks: caseFolded(func(list string, t Target) Decision {
 		return bypassNoProxyDotNet(list, t, true)
@@ -183,14 +188,17 @@ func printableASCII(s string) bool {
 // THE LONE ASTERISK IS THE WHOLE VALUE, BYTE FOR BYTE. curl compares the value
 // with "*" before reading any entry, so " *" is not it and "a.com,*" holds an
 // entry named "*" that matches nothing - both measured.
-func bypassNoProxyCurl(list string, t Target) Decision {
+//
+// zeroIsEveryAddress is curl from 8.24, the one difference between the two
+// readings: see curlAddressMatches.
+func bypassNoProxyCurl(list string, t Target, zeroIsEveryAddress bool) Decision {
 	if list == "*" {
 		return byWholeValue()
 	}
 	addr, isAddr := curlHostAddr(t.Host)
 	for _, entry := range curlEntries(list) {
 		if isAddr {
-			if curlAddressMatches(entry, addr) {
+			if curlAddressMatches(entry, addr, zeroIsEveryAddress) {
 				return byEntry(entry)
 			}
 			continue
@@ -261,7 +269,7 @@ func curlHostAddr(host string) (netip.Addr, bool) {
 }
 
 // curlAddressMatches holds one entry against an address host, by match_ip and
-// the two cidr functions of curl 8.23.
+// the two cidr functions of lib/proxy.c.
 //
 // The entry is a full address with an optional "/bits" in decimal, read by
 // inet_pton of the host's own family - so an IPv4 entry never matches an IPv6
@@ -269,46 +277,39 @@ func curlHostAddr(host string) (netip.Addr, bool) {
 // through the proxy, ::1 did not), and the abbreviated "169.254/16" macOS ships
 // is not an address here.
 //
-// "/0" IS NOT EVERYTHING IN CURL 8.23, and that is measured too: "0.0.0.0/0"
-// did not excuse 10.0.0.1. Absent bits, "/0" and "/32" all mean the address
-// itself for IPv4, and absent bits and "/0" mean all 128 bits for IPv6. curl
-// changed that two days after 8.23 shipped (be652f3, "proxy: fix 0.0.0.0/0 and
-// ::/0 CIDR matching", 2026-10-16), so a later curl excuses everything for
-// those two entries. THIS RULE READS THE CURL PEOPLE HAVE: it cannot tell which
-// curl a machine runs, and of the two answers it keeps the one that claims no
-// bypass.
-func curlAddressMatches(entry string, host netip.Addr) bool {
+// "/0" IS NOT EVERY ADDRESS UP TO CURL 8.23, and that is measured: "0.0.0.0/0"
+// did not excuse 10.0.0.1, because "/0" there means the address itself, like no
+// bits at all. From 8.24 it is every address of that family - be652f3, "proxy:
+// fix 0.0.0.0/0 and ::/0 CIDR matching" - measured with curl 8.24.0 on
+// 2026-12-22, "10.9.9.9/0" included. L2 KEEPS THE EARLIER READING: it cannot tell
+// which curl a machine runs, and of the two answers it gives the one that claims
+// no bypass.
+func curlAddressMatches(entry string, host netip.Addr, zeroIsEveryAddress bool) bool {
 	network, bits, ok := curlNetwork(entry)
-	if !ok || network.Is4() != host.Is4() {
+	if !ok || network.Is4() != host.Is4() || bits > host.BitLen() {
 		return false
 	}
-	if host.Is4() {
-		if bits > 32 {
-			return false
-		}
-		if bits > 0 && bits != 32 {
-			return netip.PrefixFrom(network, bits).Masked().Contains(host)
-		}
-		return network == host
-	}
-	// curlNetwork has refused more than 128 bits already.
-	if bits == 0 {
-		bits = 128
+	if bits == noBits || (bits == 0 && !zeroIsEveryAddress) {
+		bits = host.BitLen()
 	}
 	return netip.PrefixFrom(network, bits).Masked().Contains(host)
 }
 
-// curlNetwork splits an entry into its address and its bits, 0 when it has no
-// slash. The bits are read the way curlx_str_number reads them with a ceiling
+// noBits is an entry without "/bits", which is a single address.
+const noBits = -1
+
+// curlNetwork splits an entry into its address and its bits, noBits when it has
+// no slash. The bits are read the way curlx_str_number reads them with a ceiling
 // of 128: decimal digits, leading zeros allowed ("0128" is 128), and a value
 // over the ceiling makes the entry unreadable as a network.
 func curlNetwork(entry string) (netip.Addr, int, bool) {
 	text, bitsText, slash := strings.Cut(entry, "/")
-	bits := 0
+	bits := noBits
 	if slash {
 		if !isDigits(bitsText) {
 			return netip.Addr{}, 0, false
 		}
+		bits = 0
 		for _, c := range bitsText {
 			if bits = bits*10 + int(c-'0'); bits > 128 {
 				return netip.Addr{}, 0, false

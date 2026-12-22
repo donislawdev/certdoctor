@@ -157,6 +157,14 @@ type TrustStore struct {
 	// PlatformListCloses is not. The sentence a withheld command leaves on the
 	// row carries the fact to every surface.
 	FileEnd FileEnd
+	// SourceFolder is the folder a distribution rebuilds StorePath from, where a
+	// copy of a certificate has to stand to survive that rebuild. Only a wsl row
+	// carries it - ADR179 - and it is empty where the distribution has none of the
+	// folders this program knows.
+	//
+	// IT IS AN INPUT TO THE COMMAND AND NOT PART OF THE JSON, as FileEnd is not.
+	// The command names it on every surface.
+	SourceFolder string
 	// Anchor is the certificate this store's path through the presented chain
 	// ends at - ADR166, decided by the owner 2026-12-14. --save-ca writes it out
 	// so that the commands of the stores that refused can name a file that
@@ -348,6 +356,14 @@ const (
 // and the generator that writes the command read the same constant, so the
 // three places cannot disagree about which runtime the exception is for.
 const RuntimeSystemStore = "system-store"
+
+// RuntimeWSL is the runtime of a row judging the store of one Linux distribution
+// in WSL, asked from Windows - ADR179, decided by the owner 2026-12-22. Its
+// instance is the distribution's name. It is a runtime of its own and not a
+// platform store: a distribution keeps a bundle beside the Windows stores and
+// takes nothing from them, no other row defers to it, and the path it names is
+// inside the distribution.
+const RuntimeWSL = "wsl"
 
 // RuntimeNode is the runtime of a row judging the list compiled into a node
 // binary - ADR111. It is declared here for the same reason as the one above:
