@@ -65,11 +65,12 @@ var (
 	rpm  = packageDatabase{name: "rpm", owns: rpmOwns}
 )
 
-// debianBundle and redHatBundles are the files the two families build libcurl
-// to read - the sources are on distributionBuilds.
+// debianBundle, redHatBundles and fedoraBundle are the files the distributions
+// build libcurl to read - the sources are on LibcurlBuilds.
 var (
 	debianBundle  = []string{"/etc/ssl/certs/ca-certificates.crt"}
 	redHatBundles = []string{"/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"}
+	fedoraBundle  = []string{"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"}
 )
 
 // LibcurlBuilds are the distributions whose packages this program knows the
@@ -102,11 +103,16 @@ var (
 //
 // THE RED HAT FAMILY BUILDS TO TWO NAMES, and which one depends on the release -
 // ca-bundle.crt in CentOS Stream 9, Rocky 10 and AlmaLinux c10, tls-ca-bundle.pem
-// in CentOS Stream 10 and Fedora. Both are listed, so both have to be the
-// platform store's file. The ca-certificates package links the first to the
+// in CentOS Stream 10. Both are listed, so both have to be the platform store's
+// file. The ca-certificates package links the first to the
 // second - measured in RHEL 9.7 - so on an ordinary machine they are one file,
 // and where somebody broke that link nothing here can say which one this release
 // reads.
+//
+// FEDORA HAS ONE NAME, because every release of it still supported has a curl
+// newer than 8.10.1-2, and Fedora 44 no longer has the other: measured there on
+// 2026-12-22, /etc/pki/tls/certs/ca-bundle.crt does not exist, curl -v names
+// tls-ca-bundle.pem, and a root appended to it was trusted by curl and by git.
 var LibcurlBuilds = Builds{
 	"debian":    {bundles: debianBundle, packages: dpkg},
 	"ubuntu":    {bundles: debianBundle, packages: dpkg},
@@ -115,7 +121,7 @@ var LibcurlBuilds = Builds{
 	"centos":    {bundles: redHatBundles, packages: rpm},
 	"rocky":     {bundles: redHatBundles, packages: rpm},
 	"almalinux": {bundles: redHatBundles, packages: rpm},
-	"fedora":    {bundles: redHatBundles, packages: rpm},
+	"fedora":    {bundles: fedoraBundle, packages: rpm},
 }
 
 // OpenSSLBuilds are the distributions whose packages this program knows the

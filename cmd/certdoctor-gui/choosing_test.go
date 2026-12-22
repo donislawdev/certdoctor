@@ -137,7 +137,7 @@ func TestAnAnswerNobodyWaitsForIsDropped(t *testing.T) {
 	}
 	before := len(win.w.Canvas().Overlays().List())
 	s.done(chooser.Answer{Unanswered: true})
-	if got := len(win.w.Canvas().Overlays().List()); got != before {
+	if len(win.w.Canvas().Overlays().List()) != before {
 		t.Error("a question left opened the toolkit's folder dialog")
 	}
 

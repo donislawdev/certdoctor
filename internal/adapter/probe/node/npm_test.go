@@ -217,6 +217,29 @@ func TestAnNpmToldNothingPointsAtItsNode(t *testing.T) {
 	}
 }
 
+// A NODE NAMED BY ITS RELEASE IS THE NODE IT REALLY IS. Fedora 44's npm starts
+// with #!/usr/bin/node-22, and the node on PATH is a link to that file, so the
+// row points at the node found on PATH. Another program whose name only starts
+// like node is not followed.
+func TestAnNpmNamingItsNodeByReleasePointsAtTheNodeOnPath(t *testing.T) {
+	const byRelease = "/usr/bin/node-22"
+	m := unixMachine()
+	m.links[unixNode] = byRelease
+	m.files[unixCLI] = "#!" + byRelease + "\nrequire('../lib/cli.js')(process)\n"
+	nodes := []report.TrustStore{aNodeRow(unixNode)}
+	row := npmRowsOf(t, m, unixEnv(), unixDirs, nodes, nil)[0]
+	if row.DefersTo == nil || row.DefersTo.Instance != unixNode {
+		t.Errorf("the row points at %+v (%q), want %s", row.DefersTo, row.NotAssessed, unixNode)
+	}
+	for _, other := range []string{"/usr/bin/node-sass", "/usr/bin/nodemon", "/usr/bin/node-", "node-22"} {
+		m.files[unixCLI] = "#!" + other + "\n"
+		row := npmRowsOf(t, m, unixEnv(), unixDirs, nodes, nil)[0]
+		if !strings.Contains(row.NotAssessed, "does not name node") {
+			t.Errorf("%s was followed: %+v", other, row)
+		}
+	}
+}
+
 // TWO LAUNCHERS STARTING ONE npm ON ONE node ARE ONE ROW - the owner's
 // machine: Node's installer's npm.cmd asks the npm beside it for the prefix
 // and starts the npm npm installed there, which is the one its own npm.cmd

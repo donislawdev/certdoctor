@@ -211,6 +211,20 @@ This file records only what a person would notice by running the program. Intern
 - On macOS a PAC script at an https:// address is not fetched for now, and the proxy layer says
   so and comes out undetermined. A script at an http:// address is fetched as before.
 
+### Fixed
+
+- `certdoctor tool jwt`, `cert`, `csr` and `noproxy` read a file or piped text that starts with a
+  byte order mark. Windows PowerShell 5.1 writes one with `Out-File -Encoding utf8`, and the tools
+  refused such a file. A certificate or a request saved as UTF-16, which `>` writes there, is now
+  named as UTF-16 text instead of "not a certificate".
+- On Fedora, the rows of `curl` and `git` from Fedora's own packages follow the system's store
+  again. Fedora 44 no longer has the older name of its certificate file, and both rows said they
+  could not be assessed.
+- The `npm` row works for an npm that names its node by release, such as `/usr/bin/node-22` in
+  Fedora's package.
+- On Windows, the row of a git set to use Schannel now takes the answer of this account's Windows
+  store, and its command, the way the `curl` rows do. It used to say only that another row answers.
+
 ## [0.3.0] - 2026-11-18
 
 ### Added

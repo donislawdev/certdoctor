@@ -49,7 +49,7 @@ func readToolInputs(o *toolOptions, env environment) (map[string][]byte, *fault)
 				o.tool.FileSwitch(i))
 		}
 		if f == nil {
-			f = checkText(in, data)
+			data, f = textOf(in, data)
 		}
 		if f != nil {
 			return nil, f
@@ -281,28 +281,44 @@ func readBounded(r io.Reader, tool spec.Tool, in spec.Input, from string) ([]byt
 	return data, nil
 }
 
-// checkText holds a text input to being text: UTF-8 without a NUL. UTF-16 is
-// named for what it is, because Windows PowerShell 5.1 writes it when output
-// is redirected with > - the same answer --from gives a report.
+// textOf holds a text input to being text: UTF-8 without a NUL, handed on
+// without its byte order mark.
 //
 // An input of the shape bytes is not text - a certificate arrives as DER as
-// often as PEM (ADR146) - so it passes as it is, bounded by its limit, and the
-// tool reading it says what it is.
-func checkText(in spec.Input, data []byte) *fault {
-	if in.Shape == spec.Bytes {
-		return nil
-	}
-	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) || bytes.HasPrefix(data, []byte{0xfe, 0xff}) {
-		return configFault("the %s is UTF-16 text, and a tool reads UTF-8. Windows PowerShell 5.1 writes "+
-			"UTF-16 when output is redirected with >, so save it with Out-File -Encoding utf8, or pipe it in", in.Name)
+// often as PEM (ADR146) - so past its mark it goes on as it is, bounded by its
+// limit, and the tool reading it says what it is.
+func textOf(in spec.Input, data []byte) ([]byte, *fault) {
+	data, f := withoutMark(in.Name, data)
+	if f != nil || in.Shape == spec.Bytes {
+		return data, f
 	}
 	if i := bytes.IndexByte(data, 0); i >= 0 {
-		return configFault("the %s has a NUL byte at byte %d, so it is not text", in.Name, i+1)
+		return nil, configFault("the %s has a NUL byte at byte %d, so it is not text", in.Name, i+1)
 	}
 	if !utf8.Valid(data) {
-		return configFault("the %s is not UTF-8 text (it stops being UTF-8 at byte %d)", in.Name, invalidAt(data)+1)
+		return nil, configFault("the %s is not UTF-8 text (it stops being UTF-8 at byte %d)", in.Name,
+			invalidAt(data)+1)
 	}
-	return nil
+	return data, nil
+}
+
+// withoutMark takes the UTF-8 byte order mark off what is named name, and
+// refuses UTF-16 by the mark it starts with.
+//
+// WINDOWS POWERSHELL 5.1 PUTS BOTH THERE. Out-File -Encoding utf8 starts a file
+// with the UTF-8 mark, and so does its pipe where the system's code page is
+// UTF-8 - measured on 2026-12-22, where every tool refused a file saved the way
+// the refusal below advises. > writes UTF-16, which is named for what it is -
+// the same answer --from gives a report.
+//
+// NEITHER MARK CAN BE THE START OF DER, which opens with the byte 0x30, so an
+// input of bytes loses nothing by the question.
+func withoutMark(name string, data []byte) ([]byte, *fault) {
+	if bytes.HasPrefix(data, []byte{0xff, 0xfe}) || bytes.HasPrefix(data, []byte{0xfe, 0xff}) {
+		return nil, configFault("the %s is UTF-16 text, and a tool reads UTF-8. Windows PowerShell 5.1 writes "+
+			"UTF-16 when output is redirected with >, so save it with Out-File -Encoding utf8, or pipe it in", name)
+	}
+	return bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), nil
 }
 
 // invalidAt is the offset of the first byte of data that is not UTF-8.
@@ -322,6 +338,9 @@ func invalidAt(data []byte) int {
 // itself (ADR141 point 3).
 func readRequestInputs(o *toolOptions, env environment) (map[string][]byte, *fault) {
 	raw, f := readRequestDocument(o, env)
+	if f == nil {
+		raw, f = withoutMark("request", raw)
+	}
 	if f != nil {
 		return nil, f
 	}
@@ -343,7 +362,7 @@ func readRequestInputs(o *toolOptions, env environment) (map[string][]byte, *fau
 			f = configFault("the request gives a %s %s, so it was not read", in.Name, tooLargeWords(o.tool, in))
 		}
 		if f == nil {
-			f = checkText(in, data)
+			data, f = textOf(in, data)
 		}
 		if f != nil {
 			return nil, f

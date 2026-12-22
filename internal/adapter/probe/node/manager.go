@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -287,9 +288,14 @@ func (r managerRun) firstNode(pathDirs []string) string {
 	return ""
 }
 
+// ownNode is a node named by a path of its own: a file called node, or node and
+// the release it is of - node-22, which is what Fedora 44 calls the file its
+// nodejs22 package installs and names in npm's first line, measured 2026-12-22.
+var ownNode = regexp.MustCompile(`^/(?:[^/]+/)*node(?:-[0-9]+)?$`)
+
 // interpreterOf is the node the first line of a script names: through env, the
-// first node on PATH, or a path of its own ending in node. Any other
-// interpreter is not node, and what it would do is not known.
+// first node on PATH, or a path of its own. Any other interpreter is not node,
+// and what it would do is not known.
 func (r managerRun) interpreterOf(script string, pathDirs []string) (string, string) {
 	text, err := readText(r.ports.Source, script)
 	if err != nil {
@@ -305,7 +311,7 @@ func (r managerRun) interpreterIn(script, text string, pathDirs []string) (strin
 	case !strings.HasPrefix(line, "#!"):
 	case len(words) == 2 && words[0] == "/usr/bin/env" && words[1] == "node":
 		return r.firstNode(pathDirs), ""
-	case len(words) == 1 && strings.HasPrefix(words[0], "/") && strings.HasSuffix(words[0], "/node"):
+	case len(words) == 1 && ownNode.MatchString(words[0]):
 		return words[0], ""
 	}
 	return "", "the first line of " + script + " does not name node in a way this program follows"

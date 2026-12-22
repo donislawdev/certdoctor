@@ -75,12 +75,17 @@ func TestAToolReadsItsInputEveryWay(t *testing.T) {
 	request := func(input string) *string {
 		return ptr(`{"schema_version":"1.0","tool":"jwt","inputs":{"token":` + input + `}}`)
 	}
-	files := map[string]string{"t.txt": testToken + "\n"}
+	const mark = "\ufeff" // what Windows PowerShell 5.1 starts UTF-8 with
+	files := map[string]string{"t.txt": testToken + "\n", "marked.txt": mark + testToken + "\r\n"}
 	for _, c := range []struct {
 		name   string
 		run    *harness
 		prompt bool
 	}{
+		{"piped with a mark", toolRun(ptr(mark+testToken+"\r\n"), nil, nil, "tool", "jwt", "--json"), false},
+		{"a file with a mark", toolRun(nil, nil, files, "tool", "jwt", "--file", "marked.txt", "--json"), false},
+		{"a request with a mark", toolRun(ptr(mark+*request(`{"path":"marked.txt"}`)), nil, files,
+			"tool", "jwt", "--request", "-", "--json"), false},
 		{"piped", toolRun(ptr(testToken+"\r\n"), nil, nil, "tool", "jwt", "--json"), false},
 		{"pasted", toolRun(nil, ptr(testToken+"\r\nmore lines are not read\n"), nil, "tool", "jwt", "--json"), true},
 		{"a file", toolRun(nil, nil, files, "tool", "jwt", "--file", "t.txt", "--json"), false},
@@ -141,6 +146,9 @@ func TestAToolRefusesWhatItCannotUse(t *testing.T) {
 		{"a file over the limit", toolRun(nil, nil, map[string]string{"big": big}, "tool", "jwt", "--file", "big"),
 			exitcode.Config, "larger than 256 KiB"},
 		{"UTF-16", toolRun(ptr("\xff\xfea\x00"), nil, nil, "tool", "jwt"), exitcode.Config, "UTF-16"},
+		{"a certificate in UTF-16", toolRun(ptr("\xff\xfe-\x00"), nil, nil, "tool", "cert"), exitcode.Config, "UTF-16"},
+		{"a request in UTF-16", toolRun(ptr("\xfe\xff\x00{"), nil, nil, "tool", "jwt", "--request", "-"),
+			exitcode.Config, "the request is UTF-16"},
 		{"a NUL byte", toolRun(ptr("abc\x00def"), nil, nil, "tool", "jwt"), exitcode.Config, "NUL byte at byte 4"},
 		{"not UTF-8", toolRun(ptr("ab\xffMARKERSUBJECT"), nil, nil, "tool", "jwt"), exitcode.Config, "at byte 3"},
 		{"piped over the limit", toolRun(ptr(big), nil, nil, "tool", "jwt"), exitcode.Config, "more than 256 KiB"},

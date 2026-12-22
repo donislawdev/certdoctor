@@ -73,8 +73,34 @@ func TestOnSchannelTheFileDecidesOnlyWhenGitIsToldToReadIt(t *testing.T) {
 		switch {
 		case c.byFile && (!trusted || store.StoreForm != report.StoreFile || store.StorePath != filepath.Clean(schannelBundle)):
 			t.Errorf("%s: want the file to decide, got %+v", c.name, store)
-		case !c.byFile && (store.TrustsPresentedChain != nil || !strings.Contains(store.NotAssessed, "system-store")):
-			t.Errorf("%s: want the Windows store to decide, got %+v", c.name, store)
+		case !c.byFile && !takesTheAccountStore(store):
+			t.Errorf("%s: want this account's Windows store to decide, got %+v", c.name, store)
+		}
+	}
+}
+
+// takesTheAccountStore reports a row with no answer of its own that points at
+// the store of this account.
+func takesTheAccountStore(store report.TrustStore) bool {
+	return store.TrustsPresentedChain == nil && store.DefersTo != nil &&
+		*store.DefersTo == report.StoreRef{Runtime: report.RuntimeSystemStore, Instance: report.InstanceCurrentUser}
+}
+
+// THE STORE'S ANSWER IS NOT GIT'S UNDER STRICT REVOCATION - OBS176. Such a git
+// also refuses a chain whose revocation nobody could check, so its row must not
+// take the store's trust. The other values tolerate that, and one that is
+// neither would leave every one of these rows without an answer.
+func TestUnderStrictRevocationTheWindowsStoreDoesNotAnswerForGit(t *testing.T) {
+	_, leafDER := anchorAndLeaf(t)
+	for value, answers := range map[string]bool{"true": false, "false": true, "best-effort": true} {
+		settings := schannelWith("", "")
+		settings.CheckRevoke, settings.CheckRevokeLevel = value, "global"
+		store := onWindows(t, settings, Environment{}, nil, leafDER)
+		if takesTheAccountStore(store) != answers {
+			t.Errorf("http.schannelCheckRevoke=%s: want the store to answer: %v, got %+v", value, answers, store)
+		}
+		if !answers && !strings.Contains(store.NotAssessed, "schannelCheckRevoke") {
+			t.Errorf("http.schannelCheckRevoke=%s: the row does not say why: %q", value, store.NotAssessed)
 		}
 	}
 }

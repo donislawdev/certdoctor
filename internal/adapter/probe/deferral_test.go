@@ -154,6 +154,9 @@ func TestTheTableIsTheOneWithSources(t *testing.T) {
 		if db == "rpm" {
 			bundles = []string{"/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"}
 		}
+		if id == "fedora" { // Fedora 44 dropped the older name
+			bundles = bundles[1:]
+		}
 		if !slices.Equal(build.bundles, bundles) {
 			t.Errorf("%s: bundles %v, want %v", id, build.bundles, bundles)
 		}
@@ -320,11 +323,18 @@ func TestTheBuildsFileHasToBeThePlatformStoresFile(t *testing.T) {
 
 	// THE EXTRACTED FILE ALONE, with the older name missing, is not enough
 	// either - a release built to the older name would read nothing.
-	fedora := newMachine("fedora").withBundle("/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem")
-	fedora.owned["/usr/bin/curl"] = true
-	if store := deferOn(t, fedora, "/usr/bin/curl", "curl"); store.DefersTo != nil ||
+	onlyExtracted := func(id string) report.TrustStore {
+		m := newMachine(id).withBundle("/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem")
+		m.owned["/usr/bin/curl"] = true
+		return deferOn(t, m, "/usr/bin/curl", "curl")
+	}
+	if store := onlyExtracted("rhel"); store.DefersTo != nil ||
 		!strings.HasSuffix(store.NotAssessed, "which is not the same file as /etc/pki/tls/certs/ca-bundle.crt") {
 		t.Errorf("one name missing: got %q", store.NotAssessed)
+	}
+	// FEDORA IS BUILT TO THAT NAME ALONE, and Fedora 44 has no other.
+	if store := onlyExtracted("fedora"); store.DefersTo == nil || store.DefersTo.Instance != "fedora" {
+		t.Errorf("Fedora 44, which has only the file its curl reads: got %q", store.NotAssessed)
 	}
 }
 
