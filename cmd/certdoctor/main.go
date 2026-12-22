@@ -540,7 +540,7 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	gitEnv := git.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
 	curlEnv := curl.EnvironmentFrom(os.Getenv, runtime.GOOS, accountHome())
 	nodeEnv := node.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
-	nodeEnv.Variables = os.Environ()
+	nodeEnv.Variables, nodeEnv.Root, nodeEnv.Target = os.Environ(), os.Getuid() == 0, target
 	probes := map[string]trust.Probe{
 		// THE CLOCK GOES IN because "this certificate is out of date" and "nobody
 		// here signed it" are two different answers with two different remedies,
@@ -553,8 +553,9 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 		// withholds are named in its own package, beside their sources - ADR111
 		// and OBS189.
 		"curl": curl.Probe(guarded, resolvePath, files, probe.Without, paths, curlEnv, time.Now),
-		// The node probe writes the npm rows too, because an npm told nothing of
-		// its own trusts the list of the node it runs with - ADR173.
+		// The node probe writes the rows of npm, yarn and pnpm too, because one told
+		// nothing of its own trusts the list of the node it runs with - ADR173 and
+		// ADR177. pnpm can be given a list for one registry, so it needs the URL.
 		report.RuntimeNode: node.Probe(guarded, resolvePath, probe.Without, paths, nodeEnv, time.Now),
 		// python is started through probe.Without too, reads its hashed directory
 		// through the same listing port as git and curl, and Windows' app

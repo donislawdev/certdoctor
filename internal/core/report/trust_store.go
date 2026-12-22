@@ -120,10 +120,10 @@ type TrustStore struct {
 	TrustFailure TrustFailure
 	// RefusalDetail says, in words, WHICH certificate and WHICH rule a refusal
 	// was about, where the failure alone does not - ADR112, decided by the owner
-	// 2026-10-21. Only nonconforming_certificate fills it today: the failure says
-	// the chain broke one of OpenSSL's strict rules, and a person fixing it needs
-	// to know which rule and which certificate. It is set only on a row that
-	// refused, and it may be empty on one.
+	// 2026-10-21. A nonconforming_certificate fills it, because a person fixing one
+	// needs to know which rule and which certificate, and so does a list holding
+	// no certificate at all. It is set only on a row that refused, and it may be
+	// empty on one.
 	//
 	// IT IS NOT PART OF THE JSON, as PlatformListCloses is not. The row's summary
 	// carries it to every surface. It is masked under --redact like a subject in
@@ -257,6 +257,10 @@ const (
 	// authority key identifier, and one whose basic constraints were not marked
 	// critical, in every environment measured. Importing a certificate does not
 	// repair it - the certificate has to be issued again.
+	//
+	// pnpm 12 HAS SUCH A RULE OF ITS OWN - ADR177, decided by the owner
+	// 2026-12-21: a server's certificate that says it is an authority is refused
+	// whatever the store holds. RefusalDetail names the rule either way.
 	NonconformingCertificate TrustFailure = "nonconforming_certificate"
 )
 
@@ -266,7 +270,7 @@ var trustFailureMeanings = map[TrustFailure]string{
 	NotYetValid:              "a certificate in the path is not valid yet",
 	OtherFailure:             "the path could not be built, for a reason this program does not classify",
 	NoRevocationInfo:         "the server's certificate names nowhere to check whether it was revoked, and this runtime refuses what it cannot check",
-	NonconformingCertificate: "a certificate in the chain breaks a rule of OpenSSL's strict checking, which this runtime applies",
+	NonconformingCertificate: "a certificate in the chain breaks a rule this runtime checks beside the signatures",
 }
 
 // StoreRef points at another row of the trust matrix by the two fields that
@@ -372,6 +376,22 @@ const RuntimePip = "pip"
 // answer of the node row it runs with, and the contract allows that one pointer
 // besides the platform's own store.
 const RuntimeNpm = "npm"
+
+// RuntimeYarn and RuntimePnpm are the runtimes of the rows judging what one yarn
+// and one pnpm on PATH trust - ADR177, decided by the owner 2026-12-21. The node
+// probe writes them too, and they stand where an npm row does, except that pnpm
+// 12 is a program of its own: its row points at the platform's store.
+const (
+	RuntimeYarn = "yarn"
+	RuntimePnpm = "pnpm"
+)
+
+// RunsOnNode says a runtime is one of the package managers that run inside node
+// and, given no list of their own, trust what that node does. Their rows are the
+// only ones that may point at a node's.
+func RunsOnNode(runtime string) bool {
+	return runtime == RuntimeNpm || runtime == RuntimeYarn || runtime == RuntimePnpm
+}
 
 // The two variants of a pip row - ADR112 part 5, carried in Variant by decision
 // of the owner 2026-10-27. They are the list pip trusts, and a command aimed at
@@ -517,22 +537,22 @@ func (t *TrustStore) stateBreach() string {
 // deferralBreach refuses a pointer at another row that could not mean anything.
 //
 // TWO KINDS OF ROW ARE DEFERRED TO, and the contract says which rather than
-// accepting any pointer: the platform's own store, and for npm the node it runs
-// with, whose list npm uses unless it is given one of its own - decided by the
-// owner 2026-12-15. Any other pointer, or a platform row deferring at all, would
-// be one store judged twice under two names - the double count the field exists
-// to prevent.
+// accepting any pointer: the platform's own store, and for a package manager the
+// node it runs with, whose list it uses unless it is given one of its own -
+// decided by the owner 2026-12-15 for npm and 2026-12-21 for yarn and pnpm. Any
+// other pointer, or a platform row deferring at all, would be one store judged
+// twice under two names - the double count the field exists to prevent.
 func (t *TrustStore) deferralBreach() string {
 	if t.DefersTo == nil {
 		return ""
 	}
-	if t.DefersTo.Runtime == RuntimeNode && t.Runtime == RuntimeNpm {
-		return t.npmDeferralBreach()
+	if t.DefersTo.Runtime == RuntimeNode && RunsOnNode(t.Runtime) {
+		return t.managerDeferralBreach()
 	}
 	switch {
 	case t.DefersTo.Runtime != RuntimeSystemStore:
-		return fmt.Sprintf("defers to a %q row, and only the platform's own store, or for npm the node it runs with, "+
-			"is one a runtime defers to", t.DefersTo.Runtime)
+		return fmt.Sprintf("defers to a %q row, and only the platform's own store, or for a package manager the "+
+			"node it runs with, is one a runtime defers to", t.DefersTo.Runtime)
 	case t.DefersTo.Instance == "":
 		return "defers to the platform's own store without saying which instance of it"
 	case t.Runtime == RuntimeSystemStore:
@@ -543,11 +563,11 @@ func (t *TrustStore) deferralBreach() string {
 	return ""
 }
 
-// npmDeferralBreach refuses an npm row pointing at its node that says anything
-// else about its list. Such a row uses the list compiled into that node, so it
-// names no file - a path beside it would send somebody to edit what npm never
-// reads.
-func (t *TrustStore) npmDeferralBreach() string {
+// managerDeferralBreach refuses a package manager's row pointing at its node that
+// says anything else about its list. Such a row uses the list compiled into that
+// node, so it names no file - a path beside it would send somebody to edit what
+// the manager never reads.
+func (t *TrustStore) managerDeferralBreach() string {
 	switch {
 	case t.DefersTo.Instance == "":
 		return "defers to a node row without saying which node"
@@ -587,7 +607,8 @@ func (t *TrustStore) remediationBreach() string {
 	// PYTHON ON THE PLATFORM'S STORES IS THE THIRD EXCEPTION - ADR112 part 4. Its
 	// list is the one the Windows stores gave it, so its command adds to this
 	// account's store by the platform's name for it, as the platform's own row
-	// does. The second is node's list, and npm's on it - judgedNodesList.
+	// does. The second is node's list, and a package manager's on it -
+	// judgedNodesList.
 	pathless := platformOwn || t.judgedNodesList() || t.Runtime == RuntimePython && t.StoreForm == StoreSystem
 	switch {
 	case !refused:
@@ -614,12 +635,12 @@ func (t *TrustStore) remediationBreach() string {
 //
 // NODE'S COMPILED-IN LIST - ADR111 part 7. Its commands set NODE_EXTRA_CA_CERTS
 // or add to the file it names, which the list rule already keeps off StorePath.
-// AN npm ON THAT SAME LIST is told nothing of its own and judges by its node's
-// list, so it gets the node's commands when it judged that list itself rather
-// than pointing at the node's row - ADR173.
+// A PACKAGE MANAGER ON THAT SAME LIST is told nothing of its own and judges by
+// its node's list, so it gets the node's commands when it judged that list itself
+// rather than pointing at the node's row - ADR173.
 func (t *TrustStore) judgedNodesList() bool {
 	if t.StoreForm != StoreBuiltin {
 		return false
 	}
-	return t.Runtime == RuntimeNode || t.Runtime == RuntimeNpm && t.DefersTo == nil
+	return t.Runtime == RuntimeNode || RunsOnNode(t.Runtime) && t.DefersTo == nil
 }

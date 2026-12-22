@@ -184,7 +184,7 @@ func npmRowsOf(t *testing.T, m npmMachine, env Environment, dirs []string, nodes
 	chain [][]byte) []report.TrustStore {
 	t.Helper()
 	ports := m.ports()
-	run := npmRun{ctx: context.Background(), ports: ports, env: env, reading: newNpmReading(ports, env), chain: chain,
+	run := managerRun{ctx: context.Background(), ports: ports, env: env, reading: newConfigReading(ports, env), chain: chain,
 		now: atNoon(), nodes: nodes}
 	rows := run.rows(dirs)
 	for i := range rows {

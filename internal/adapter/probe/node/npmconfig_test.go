@@ -111,7 +111,7 @@ func TestTheSettingsAreNpmsFlattening(t *testing.T) {
 			m := withFiles(unixMachine(), map[string]string{corpPEM: "pem", otherPEM: "pem", emptyPEM: ""})
 			m = withFiles(m, c.files)
 			m.errs = c.errs
-			reading := newNpmReading(m.ports(), unixEnv(c.vars...))
+			reading := newConfigReading(m.ports(), unixEnv(c.vars...))
 			s, why := npmLayersThenSettings(reading)
 			if c.says != "" {
 				if !strings.Contains(why, c.says) {
@@ -137,10 +137,10 @@ func TestTheSettingsAreNpmsFlattening(t *testing.T) {
 	}
 }
 
-func npmLayersThenSettings(reading npmReading) (npmSettings, string) {
+func npmLayersThenSettings(reading configReading) (trustSettings, string) {
 	layers, why := reading.npmLayers(unixNpmDir, unixNode)
 	if why != "" {
-		return npmSettings{}, why
+		return trustSettings{}, why
 	}
 	return reading.settingsOf(layers)
 }
@@ -151,7 +151,7 @@ func TestEveryEntryOfACaListIsRead(t *testing.T) {
 	b := newBench(t)
 	userrc := "ca[]=" + jsonOf(t, pemOf(b.root)) + "\nca[]=" + jsonOf(t, pemOf(b.other)) + "\n"
 	m := withFiles(unixMachine(), map[string]string{unixUserrc: userrc})
-	s, why := npmLayersThenSettings(newNpmReading(m.ports(), unixEnv()))
+	s, why := npmLayersThenSettings(newConfigReading(m.ports(), unixEnv()))
 	if why != "" || s.list == nil || string(s.list.pem) != pemOf(b.root)+pemOf(b.other) {
 		t.Errorf("read %+v (%q), want both roots", s.list, why)
 	}
@@ -180,7 +180,7 @@ func TestPathOfIsParseFieldForAPath(t *testing.T) {
 		{"linux", "/home/jdoe", "${X?}/corp.pem", "", "names a variable as"},
 	}
 	for _, c := range cases {
-		r := npmReading{platform: c.platform, home: c.home, lookup: variablesLookup(nil, c.platform)}
+		r := configReading{platform: c.platform, home: c.home, lookup: variablesLookup(nil, c.platform)}
 		got, why := r.pathOf("cafile", c.raw)
 		if got != c.want || !strings.Contains(why, c.says) || c.says == "" && why != "" {
 			t.Errorf("%s %q gave %q (%q), want %q (%q)", c.platform, c.raw, got, why, c.want, c.says)
@@ -233,7 +233,7 @@ func TestHomeIsWhatNodeReadsAsTheHomeDirectory(t *testing.T) {
 // variable is what npm read last - and falsy is JavaScript's false for what ini
 // and JSON give.
 func TestTheSmallRulesAreJavaScripts(t *testing.T) {
-	for from, want := range map[npmFrom]string{
+	for from, want := range map[origin]string{
 		{}:                                   "npm's defaults",
 		{file: globalrc}:                     globalrc,
 		{variable: "npm_config_cafile"}:      "npm_config_cafile",

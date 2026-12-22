@@ -162,12 +162,13 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 		// the file only when Python reads one.
 		return pythonFix(store, m)
 	}
-	if store.Runtime == report.RuntimeNpm && store.StoreForm != report.StoreFile {
-		// AN npm ON ITS NODE'S LIST - ADR173. One that points at a row takes
-		// that row's command, written there once. One that judged the node's
-		// lists itself, because its node checks nothing by default, gets the
-		// node's commands: NODE_EXTRA_CA_CERTS and NODE_USE_SYSTEM_CA reach an
-		// npm with no list of its own - measured with probe S43.
+	if report.RunsOnNode(store.Runtime) && store.StoreForm != report.StoreFile {
+		// A PACKAGE MANAGER ON ITS NODE'S LIST - ADR173 and ADR177. One that
+		// points at a row takes that row's command, written there once. One that
+		// judged the node's lists itself, because its node checks nothing by
+		// default, gets the node's commands: NODE_EXTRA_CA_CERTS and
+		// NODE_USE_SYSTEM_CA reach one with no list of its own - measured with
+		// probe S43 for npm and S45 for yarn and pnpm.
 		if store.DefersTo != nil {
 			return nil, ""
 		}
@@ -184,8 +185,8 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 		return javaFix(store, m, elevated, why)
 	case report.RuntimePip:
 		return pipFix(store, m, elevated, why)
-	case report.RuntimeNpm:
-		return npmFix(store, m, elevated, why)
+	case report.RuntimeNpm, report.RuntimeYarn, report.RuntimePnpm:
+		return managerFix(store, m, elevated, why)
 	case "curl", "git":
 		command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 		if withheld != "" {
@@ -205,16 +206,17 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 	return nil, ""
 }
 
-// npmFix adds the certificate to the file cafile names, which npm reads whole
-// each time it starts - ADR173, measured with probe S43: a root in the file
-// cafile named was trusted by every npm measured.
+// managerFix adds the certificate to the file a package manager reads its list
+// from, whole each time it starts - ADR173 and ADR177, measured with probes S43
+// and S45: a root in the file its setting named was trusted by every npm, yarn
+// and pnpm measured.
 //
 // A LIST WRITTEN AS ca GETS NO COMMAND. Each certificate in it is the text of
 // one entry of a configuration file, and a file appended to it as it is would
-// not be read as one.
-func npmFix(store report.TrustStore, m Machine, elevated bool, why string) (*report.Fix, string) {
-	if slices.Contains(store.SelectedBy, "ca") {
-		return nil, npmInlineList
+// not be read as one. pnpm 12 can have both, and then the file takes it.
+func managerFix(store report.TrustStore, m Machine, elevated bool, why string) (*report.Fix, string) {
+	if slices.Contains(store.SelectedBy, "ca") && !slices.Contains(store.SelectedBy, "cafile") {
+		return nil, inlineListOf(store.Runtime)
 	}
 	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
 	if withheld != "" {
@@ -225,15 +227,18 @@ func npmFix(store report.TrustStore, m Machine, elevated bool, why string) (*rep
 		Placeholders:      m.placeholders(false),
 		RequiresElevation: elevated,
 		Elevation:         why,
-		Caveat: "npm reads this file each time it starts, so npm commands started afterwards trust the certificate, " +
-			"and whatever maintains the file - a script, an installer - may write it again without it",
+		Caveat: fmt.Sprintf("%s reads this file each time it starts, so %s commands started afterwards trust the "+
+			"certificate, and whatever maintains the file - a script, an installer - may write it again without it",
+			store.Runtime, store.Runtime),
 	}, ""
 }
 
-// npmInlineList is the sentence an npm row carries when its list is written
-// into its configuration file as ca.
-const npmInlineList = "no command is offered for it: npm's list is written into this file as the value of ca, a " +
-	"certificate to an entry, and a certificate file appended to it as it is would not be read as one"
+// inlineListOf is the sentence a package manager's row carries when its list is
+// written into its configuration file as ca.
+func inlineListOf(manager string) string {
+	return "no command is offered for it: " + manager + "'s list is written into this file as the value of ca, a " +
+		"certificate to an entry, and a certificate file appended to it as it is would not be read as one"
+}
 
 // javaFix is keytool importing into the store this row read, with the keytool
 // of that same installation - keytoolBeside says why.

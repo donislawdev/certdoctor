@@ -39,6 +39,6 @@ Potem użyj poleceń, które macierz zaufania wypisała dla każdego magazynu z 
 |---|---|
 | Java, Maven, Gradle | [Java cacerts i keytool](/guides/java-cacerts-keytool/) |
 | git | [Git i certyfikaty SSL](/guides/git-ssl-certificate/) |
-| Node.js, npm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
+| Node.js, npm, yarn, pnpm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
 | Python, pip | [Certyfikaty Pythona i pipa](/guides/python-pip-certificates/) |
 | Obrazy Dockera, Linux | [Pakiet CA Linuksa](/guides/linux-ca-bundle/) |

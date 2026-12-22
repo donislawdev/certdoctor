@@ -101,7 +101,7 @@ func (f *iniFile) index(key string) int {
 func decodeIni(text string) (iniFile, string) {
 	var top iniFile
 	if !utf8.ValidString(text) {
-		return top, "it is not UTF-8 text, and npm reads it as UTF-8"
+		return top, "it is not UTF-8 text, and it is read as UTF-8"
 	}
 	inSection, olderInSection := false, false
 	for _, line := range iniLines(text) {
@@ -118,8 +118,8 @@ func decodeIni(text string) (iniFile, string) {
 		case !inSection:
 			top.put(key, value)
 		case !olderInSection && decides(strings.TrimSuffix(key, "[]")):
-			return iniFile{}, "a section header with spaces after it stands above " + key + ", and npm releases " +
-				"read such a line differently - as a section, or as a key that leaves " + key + " at the top"
+			return iniFile{}, "a section header with spaces after it stands above " + key + ", and releases " +
+				"of the ini package read such a line differently - as a section, or as a key that leaves " + key + " at the top"
 		}
 	}
 	return top, ""

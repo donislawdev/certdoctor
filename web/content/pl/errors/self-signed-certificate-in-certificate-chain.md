@@ -39,7 +39,7 @@ Każdy wiersz node jest oceniany według listy, której ufa ta binarka `node`, a
 
 ## Napraw to
 
-- Node.js i npm - [NODE_EXTRA_CA_CERTS i NODE_USE_SYSTEM_CA](/guides/node-extra-ca-certs/)
+- Node.js, npm, yarn i pnpm - [NODE_EXTRA_CA_CERTS i NODE_USE_SYSTEM_CA](/guides/node-extra-ca-certs/)
 - git - [Git i certyfikaty SSL](/guides/git-ssl-certificate/)
 - Python i pip - [certyfikaty Pythona i pipa](/guides/python-pip-certificates/)
 - Zdobycie firmowego certyfikatu głównego - [inspekcja TLS](/guides/tls-inspection-corporate-proxy/)

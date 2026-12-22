@@ -46,7 +46,7 @@ steps:
     - title: It walks the path
       text: "Every resolver asked directly, the proxy your programs really use, a TCP connection to every address and the full certificate chain from each one."
     - title: Every trust store answers
-      text: "The Windows store, the Linux CA bundle, every JDK and JRE, every git, curl, node, npm, Python and pip it finds, .NET and PowerShell, each with the command that would fix it."
+      text: "The Windows store, the Linux CA bundle, every JDK and JRE, every git, curl, node, npm, yarn, pnpm, Python and pip it finds, .NET and PowerShell, each with the command that would fix it."
 layers:
   eyebrow: Six layers
   title: What it checks

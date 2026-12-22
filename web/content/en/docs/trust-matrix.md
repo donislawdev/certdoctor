@@ -7,7 +7,7 @@ lead: "The browser works, curl works, the application does not. That is several 
 
 ## Why there is more than one answer
 
-Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list, and npm trusts that list unless its configuration gives it one of its own. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
+Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list, and npm, yarn and pnpm up to version 11 trust that list unless their configuration gives them one of their own. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
 
 The trust matrix asks each of them the same question about the same chain: does this store trust what the server presented?
 
@@ -23,7 +23,8 @@ One row per store, not per runtime:
 | `git` | every `git` it finds, and the bundle each one reads |
 | `curl` | every `curl` it finds, and which store each one reads |
 | `node` | every `node` on PATH, by the list that binary trusts |
-| `npm` | every `npm` on PATH, by the list of the node it runs on, or by the list its configuration gives it |
+| `npm`, `yarn` | every `npm` and `yarn` on PATH, by the list of the node it runs on, or by the list its configuration gives it |
+| `pnpm` | every `pnpm` on PATH, the same way up to pnpm 11. pnpm 12 needs no node and is judged by this machine's own store |
 | `python` | every Python on PATH, by the list its `ssl` module trusts |
 | `pip` | the `pip` of each Python, by its own rule |
 | `dotnet`, `pwsh`, `powershell` | on Windows, every `dotnet`, PowerShell 7 and Windows PowerShell on PATH, by this account's Windows store |
@@ -39,7 +40,7 @@ A store that refuses because it does not know the authority gets the command tha
 | Windows, `LocalMachine` | `certutil -addstore Root "<certificate.pem>"`, which needs administrator rights |
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, after which Windows asks you to confirm |
 | a JDK or JRE | that installation's own `keytool -importcert` into its own `cacerts`, with the real paths |
-| git, curl, a Linux bundle, a CA file Python or pip reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
+| git, curl, a Linux bundle, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
 | node | `NODE_USE_SYSTEM_CA=1` when the system's own list would close the chain, otherwise an append to the file `NODE_EXTRA_CA_CERTS` names, or setting that variable |
 | Python on Windows | this account's Windows store, because that is where its list comes from |
 
@@ -59,13 +60,31 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 
 ## When a row points at another
 
-A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row. An `npm` given no list of its own trusts what the node it runs on trusts, so its row points at that node's row and command.
+A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row. An `npm`, `yarn` or `pnpm` given no list of its own trusts what the node it runs on trusts, so its row points at that node's row and command. pnpm 12 trusts this machine's own store instead, and its row points there.
 
 ## How npm's configuration is read
 
 Cert Doctor reads npm's configuration as npm 8 and later read it: npm's defaults, the `npmrc` file inside npm, the global `npmrc`, your `.npmrc` and the `npm_config_` variables, with a later place winning over an earlier one. A list npm is given replaces every list its node would trust, `NODE_EXTRA_CA_CERTS` included, so an npm with `cafile` or `ca` set is judged by that list alone. For `cafile` the row gives the command that appends the certificate to the file it names, which npm reads each time it starts. A list written into `.npmrc` as `ca` gets no command, because a certificate file appended to `.npmrc` would not be read as one.
 
 A project's own `.npmrc` is not read, because which one npm uses depends on the directory it is started in. An npm older than 8, a `ca` set in an `npm_config_ca` variable, or a configuration Cert Doctor cannot read the way npm would gives a row that says why it was not judged.
+
+## How yarn's and pnpm's configuration is read
+
+yarn and pnpm look in other places than npm does, and each release line has its own. Cert Doctor reads which version a launcher starts from the installed files. It never runs yarn or pnpm to ask, because either may download another version when it starts.
+
+| Program | Where a list of its own comes from | What turns its check off |
+|---|---|---|
+| yarn 1 | `cafile` or `ca` in `.yarnrc` or `.npmrc`, or a `yarn_cafile` or `npm_config_cafile` variable | `strict-ssl false` in `.yarnrc`, or `YARN_STRICT_SSL=false`. The same setting in `.npmrc` does nothing here |
+| yarn 4 | `httpsCaFilePath` in your `.yarnrc.yml`, or `YARN_HTTPS_CA_FILE_PATH`. It reads no `.npmrc` | `enableStrictSsl: false` in `.yarnrc.yml`, or `YARN_ENABLE_STRICT_SSL=false` |
+| pnpm 8, 9 and 10 | `cafile` or `ca` in `.npmrc`, `ca` in pnpm's own `rc`, or an `npm_config_cafile` variable | `strict-ssl=false` in the same files, or `npm_config_strict_ssl=false` |
+| pnpm 11 | `cafile` or `ca` in `.npmrc` or in pnpm's own `auth.ini`, `cafile` in its `config.yaml`, or a `pnpm_config_cafile` variable | `strict-ssl=false` in the same two files, `strictSsl: false` in `config.yaml`, or `pnpm_config_strict_ssl=false` |
+| pnpm 12 | `cafile` and `ca` in `.npmrc` or `auth.ini`, both counting when both are set | the same as pnpm 11 |
+
+A list of its own replaces every list the node would trust, `NODE_EXTRA_CA_CERTS` included. pnpm 12 is the exception: its list replaces this machine's store, and the certificates `NODE_EXTRA_CA_CERTS` names are added to whichever it uses.
+
+pnpm 12 also refuses a server whose own certificate says it is a certificate authority, as a self-signed certificate made for a development server often does. No certificate added to a store changes that, so the row names the rule and gives no command. The fix is a server certificate that is not marked as an authority.
+
+Some of them get a row that says why they were not judged: yarn 2 and 3, a pnpm started through Corepack, which starts the version each project names, a pnpm with a list set only for the registry you diagnose, and any of them whose `ca` is set where Cert Doctor does not read one, such as a variable or pnpm 11's `config.yaml`. A yarn started through Corepack is judged when nothing set on this machine would make its versions answer differently. A project's own files are not read, for the same reason as npm's.
 
 ## When a program checks nothing
 
@@ -76,6 +95,7 @@ A program can be set up to accept whatever certificate a server sends. Its conne
 | git | `GIT_SSL_NO_VERIFY` set to any value, or `http.sslVerify` set to false in git's configuration |
 | node | `NODE_TLS_REJECT_UNAUTHORIZED=0`. Code that asks for the check itself still gets it |
 | npm | `strict-ssl` set to false in an `.npmrc` file or an `npm_config_strict_ssl` variable. `NODE_TLS_REJECT_UNAUTHORIZED=0` does not reach npm, which asks for the check itself |
+| yarn, pnpm | the settings in the last column of the table above. `NODE_TLS_REJECT_UNAUTHORIZED=0` does not reach them either |
 | pip | `trusted-host` in a pip configuration file, or `PIP_TRUSTED_HOST`, when it names the server you diagnose |
 | curl | `insecure` in curl's configuration file, such as `.curlrc`, when nothing else in that file could change it |
 

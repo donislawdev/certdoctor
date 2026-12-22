@@ -3,6 +3,8 @@ package node
 import (
 	"errors"
 	"strings"
+
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 )
 
 // Environment is what this probe reads of the environment. It is read at the
@@ -34,11 +36,18 @@ type Environment struct {
 	// names it - only on Linux does a distribution's package say which file
 	// OpenSSL's default store is.
 	Platform string
-	// Variables is the whole environment, as NAME=value, for the npm rows -
-	// ADR173. npm takes a setting from any variable named npm_config_ and
-	// expands ${NAME} in its files from any variable at all, so no list of
-	// names would do. Nil reads as no variables.
+	// Variables is the whole environment, as NAME=value, for the rows of the
+	// package managers - ADR173 and ADR177. npm takes a setting from any variable
+	// named npm_config_ and expands ${NAME} in its files from any variable at
+	// all, and yarn and pnpm have prefixes of their own, so no list of names
+	// would do. Nil reads as no variables.
 	Variables []string
+	// Root says this account is root, whose files yarn 1 looks for in another
+	// place - ADR177.
+	Root bool
+	// Target is what the run is about: a list pnpm was given for one registry
+	// counts when that registry is it - ADR177.
+	Target probe.Target
 }
 
 // EnvironmentFrom reads the variables.

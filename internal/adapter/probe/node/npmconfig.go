@@ -11,6 +11,7 @@ import (
 
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
+	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
 // This file is where npm's configuration comes from and which value wins -
@@ -34,15 +35,15 @@ var npmKeys = []string{"ca", "cafile", "strict-ssl", "prefix", "userconfig", "gl
 // decides says a key is one of them.
 func decides(key string) bool { return slices.Contains(npmKeys, key) }
 
-// npmFrom is where one value came from: a configuration file, or a variable.
+// origin is where one value came from: a configuration file, or a variable.
 // Both are empty for npm's own defaults.
-type npmFrom struct {
+type origin struct {
 	file     string
 	variable string
 }
 
 // where names a place in a sentence.
-func (f npmFrom) where() string {
+func (f origin) where() string {
 	switch {
 	case f.variable != "":
 		return f.variable
@@ -52,73 +53,88 @@ func (f npmFrom) where() string {
 	return "npm's defaults"
 }
 
-// npmValue is one key of one place, with the value npm's parser left it.
-type npmValue struct {
+// configValue is one key of one place, with the value the parser left it.
+type configValue struct {
 	key   string
 	value any
-	from  npmFrom
+	from  origin
 }
 
-// npmLayer is one place, its keys in the order npm counts them.
-type npmLayer []npmValue
+// said names a value in a sentence: the variable that carries it, or its key and
+// the file that key is in.
+func (v configValue) said() string {
+	if v.from.variable != "" {
+		return v.from.variable
+	}
+	return v.key + " in " + v.from.where()
+}
+
+// configLayer is one place, its keys in the order npm counts them.
+type configLayer []configValue
 
 // set files a key the way a JavaScript object does: a key already there takes
 // the new value in its old place.
-func (l *npmLayer) set(key string, value any, from npmFrom) {
+func (l *configLayer) set(key string, value any, from origin) {
 	for i := range *l {
 		if (*l)[i].key == key {
 			(*l)[i].value, (*l)[i].from = value, from
 			return
 		}
 	}
-	*l = append(*l, npmValue{key: key, value: value, from: from})
+	*l = append(*l, configValue{key: key, value: value, from: from})
 }
 
 // own is the value this place holds for a key, if it holds one.
-func (l npmLayer) own(key string) (npmValue, bool) {
+func (l configLayer) own(key string) (configValue, bool) {
 	for _, v := range l {
 		if v.key == key {
 			return v, true
 		}
 	}
-	return npmValue{}, false
+	return configValue{}, false
 }
 
 // highestFirst turns the places, kept lowest first, round for a lookup - npm's
 // get walks from the highest place down.
-func highestFirst(layers []npmLayer) []npmLayer {
+func highestFirst(layers []configLayer) []configLayer {
 	reversed := slices.Clone(layers)
 	slices.Reverse(reversed)
 	return reversed
 }
 
-// npmReading is what npm's reading of its configuration depends on beside the
-// files: the variables, the home directory a leading ~ stands for, the
-// platform, and the ports files are read and links resolved through.
-type npmReading struct {
+// configReading is what a package manager's reading of its configuration depends
+// on beside the files: the variables, the home directory a leading ~ stands for,
+// the platform, and the ports files are read and links resolved through. program
+// is whose reading it is, for the sentences.
+type configReading struct {
+	program   string
 	source    func(string) (io.ReadCloser, error)
 	resolve   func(string) (string, error)
 	variables []string
 	lookup    func(string) (string, bool)
 	home      string
 	platform  string
+	// wholeNames says everything between ${ and } is a variable's name, so a
+	// fallback written there makes a name no variable has - yarn 1 alone.
+	wholeNames bool
 }
 
-// newNpmReading reads what it needs of the environment once.
-func newNpmReading(ports probe.Ports, env Environment) npmReading {
+// newConfigReading reads what npm's reading needs of the environment once. The
+// readings of yarn and pnpm are made from it with as.
+func newConfigReading(ports probe.Ports, env Environment) configReading {
 	lookup := variablesLookup(env.Variables, env.Platform)
-	return npmReading{source: ports.Source, resolve: ports.Resolve, variables: env.Variables, lookup: lookup,
+	return configReading{program: report.RuntimeNpm, source: ports.Source, resolve: ports.Resolve, variables: env.Variables, lookup: lookup,
 		home: homeOf(lookup, env.Platform), platform: env.Platform}
 }
 
 // npmLayers is the five places of one npm package running on one node, lowest
 // first. The second answer is why this program cannot say what that npm reads.
-func (r npmReading) npmLayers(npmDir, node string) ([]npmLayer, string) {
-	defaults := npmLayer{}
-	defaults.set("ca", nil, npmFrom{})
-	defaults.set("strict-ssl", true, npmFrom{})
-	defaults.set("prefix", r.globalPrefix(node), npmFrom{})
-	defaults.set("userconfig", "~/.npmrc", npmFrom{})
+func (r configReading) npmLayers(npmDir, node string) ([]configLayer, string) {
+	defaults := configLayer{}
+	defaults.set("ca", nil, origin{})
+	defaults.set("strict-ssl", true, origin{})
+	defaults.set("prefix", r.globalPrefix(node), origin{})
+	defaults.set("userconfig", "~/.npmrc", origin{})
 	builtin, why := r.fileLayer(filepath.Join(npmDir, "npmrc"))
 	if why != "" {
 		return nil, why
@@ -143,7 +159,7 @@ func (r npmReading) npmLayers(npmDir, node string) ([]npmLayer, string) {
 	if why != "" {
 		return nil, why
 	}
-	return []npmLayer{defaults, builtin, global, user, env}, ""
+	return []configLayer{defaults, builtin, global, user, env}, ""
 }
 
 // globalPrefix is npm's default prefix: PREFIX when it is set, else on Windows
@@ -152,7 +168,7 @@ func (r npmReading) npmLayers(npmDir, node string) ([]npmLayer, string) {
 // the one it was started by on Windows and the file it really is elsewhere -
 // process.execPath, from uv_exepath in libuv's src/win/util.c and
 // src/unix/linux.c, read 2026-12-15 at https://github.com/libuv/libuv/tree/v1.x/src
-func (r npmReading) globalPrefix(node string) string {
+func (r configReading) globalPrefix(node string) string {
 	if prefix, _ := r.lookup("PREFIX"); prefix != "" {
 		return prefix
 	}
@@ -169,8 +185,8 @@ func (r npmReading) globalPrefix(node string) string {
 // globalFile is the global file npm reads: globalconfig where a place names
 // it, else etc/npmrc under the prefix - the getter loadDefaults puts in place
 // of a default, asked once the user's file is read.
-func (r npmReading) globalFile(env, user, builtin, defaults npmLayer) (string, string) {
-	for _, layer := range []npmLayer{env, user, builtin} {
+func (r configReading) globalFile(env, user, builtin, defaults configLayer) (string, string) {
+	for _, layer := range []configLayer{env, user, builtin} {
 		if _, named := layer.own("globalconfig"); named {
 			return r.pathFrom("globalconfig", layer)
 		}
@@ -184,8 +200,8 @@ func (r npmReading) globalFile(env, user, builtin, defaults npmLayer) (string, s
 
 // pathFrom is the path the highest of these places gives a key. npm's defaults
 // name every key this is asked for, so some place always does.
-func (r npmReading) pathFrom(key string, highestFirst ...npmLayer) (string, string) {
-	v := npmValue{key: key}
+func (r configReading) pathFrom(key string, highestFirst ...configLayer) (string, string) {
+	v := configValue{key: key}
 	for _, layer := range highestFirst {
 		if own, named := layer.own(key); named {
 			v = own
@@ -205,51 +221,98 @@ func (r npmReading) pathFrom(key string, highestFirst ...npmLayer) (string, stri
 // ANY OTHER FAILURE IS SAID, AND NOT TAKEN AS EMPTY THE WAY npm TAKES IT. It
 // may be this program's own: a file on another host is refused here and read
 // by npm, and one too large is not handed to the parser.
-func (r npmReading) fileLayer(path string) (npmLayer, string) {
-	text, err := readText(r.source, path)
-	var notRegular *file.NotRegular
-	switch {
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission),
-		errors.As(err, &notRegular) && notRegular.Mode.IsDir():
-		return npmLayer{}, ""
-	case err != nil:
-		return nil, fmt.Sprintf("%s could not be read by this program (%v), so what npm reads from it is unknown",
-			path, err)
-	}
-	top, why := decodeIni(text)
+func (r configReading) fileLayer(path string) (configLayer, string) {
+	entries, why := r.iniEntries(path, unreadable)
 	if why != "" {
-		return nil, path + ": " + why
+		return nil, why
 	}
-	layer := npmLayer{}
-	for _, e := range top.entries {
-		if why := r.keep(&layer, e.key, e.value, npmFrom{file: path}); why != "" {
+	layer := configLayer{}
+	for _, e := range entries {
+		if why := r.keep(&layer, e.key, e.value, origin{file: path}); why != "" {
 			return nil, path + ": " + why
 		}
 	}
 	return layer, ""
 }
 
+// iniEntries is the top of one file, read by the ini package's rules.
+func (r configReading) iniEntries(path string, passed passedOver) ([]iniEntry, string) {
+	text, _, why := r.textAt(path, passed)
+	if why != "" {
+		return nil, why
+	}
+	top, why := decodeIni(text)
+	if why != "" {
+		return nil, path + ": " + why
+	}
+	return top.entries, ""
+}
+
+// passedOver is which files a program takes as not there at all. Each value
+// takes in the ones before it.
+type passedOver int
+
+const (
+	missing passedOver = iota
+	directories
+	// unreadable - and a file this account may not open.
+	unreadable
+)
+
+// textAt reads one file a configuration is in, or names. there is false for a
+// file the program passes over, and the sentence is why this program cannot say
+// what the other one reads from it.
+func (r configReading) textAt(path string, passed passedOver) (text string, there bool, why string) {
+	text, err := readText(r.source, path)
+	var notRegular *file.NotRegular
+	switch {
+	case errors.Is(err, fs.ErrNotExist),
+		passed >= directories && errors.As(err, &notRegular) && notRegular.Mode.IsDir(),
+		passed >= unreadable && errors.Is(err, fs.ErrPermission):
+		return "", false, ""
+	case err != nil:
+		return "", false, fmt.Sprintf("%s could not be read by this program (%v), so what %s reads from it is unknown",
+			path, err, r.program)
+	}
+	return text, true, ""
+}
+
 // environmentLayer is loadEnv: every variable whose name starts with
 // npm_config_ in any case and whose value is not empty, the rest of the name in
 // lower case with each _ after its first character turned into - , except a
 // name starting with //, which stays as it is.
-func (r npmReading) environmentLayer() (npmLayer, string) {
-	layer := npmLayer{}
-	const prefix = "npm_config_"
-	for _, variable := range r.variables {
-		name, value, ok := splitVariable(variable)
-		if !ok || value == "" || len(name) <= len(prefix) || !strings.EqualFold(name[:len(prefix)], prefix) {
+func (r configReading) environmentLayer() (configLayer, string) {
+	layer := configLayer{}
+	for _, v := range r.named("npm_config_") {
+		if v.value == "" {
 			continue
 		}
-		key := name[len(prefix):]
-		if !strings.HasPrefix(key, "//") {
-			key = strings.ToLower(key[:1] + strings.ReplaceAll(key[1:], "_", "-"))
-		}
-		if why := r.keep(&layer, key, value, npmFrom{variable: name}); why != "" {
+		if why := r.keep(&layer, dashed(v.key), v.value, v.from); why != "" {
 			return nil, why
 		}
 	}
 	return layer, ""
+}
+
+// named is every variable whose name starts with prefix in any case, its key
+// the rest of the name as it was written.
+func (r configReading) named(prefix string) configLayer {
+	var found configLayer
+	for _, variable := range r.variables {
+		name, value, ok := splitVariable(variable)
+		if ok && len(name) > len(prefix) && strings.EqualFold(name[:len(prefix)], prefix) {
+			found = append(found, configValue{key: name[len(prefix):], value: value, from: origin{variable: name}})
+		}
+	}
+	return found
+}
+
+// dashed is the key npm makes of the rest of a variable's name.
+func dashed(rest string) string {
+	if strings.HasPrefix(rest, "//") {
+		return rest
+	}
+	return strings.ToLower(rest[:1] + strings.ReplaceAll(rest[1:], "_", "-"))
 }
 
 // splitVariable splits NAME=value. A name is never empty, so the "=" searched
@@ -268,7 +331,7 @@ func splitVariable(variable string) (string, string, bool) {
 
 // keep files one key into a place if it is one this probe reads, after npm
 // expands the variables in the key itself.
-func (r npmReading) keep(layer *npmLayer, key string, value any, from npmFrom) string {
+func (r configReading) keep(layer *configLayer, key string, value any, from origin) string {
 	expanded, ok := expand(key, r.lookup)
 	if !ok {
 		return "the key " + key + " " + unsureExpansion
@@ -287,11 +350,18 @@ const unsureExpansion = "names a variable as ${NAME?}, which npm 12 expands and 
 // trimmed, expanded, then a leading ~/ (or ~\ on Windows) taken from the home
 // directory and anything else resolved against the directory npm starts in.
 // The second answer is why there is no one path, and empty when there is.
-func (r npmReading) pathOf(key, raw string) (string, string) {
+func (r configReading) pathOf(key, raw string) (string, string) {
 	text, ok := expand(jsTrim(raw), r.lookup)
 	if !ok {
 		return "", key + " " + unsureExpansion
 	}
+	return r.placed(key, text)
+}
+
+// placed is where a path already expanded leads: a leading ~/ (or ~\ on
+// Windows) is the home directory, and a path that names no one place has a
+// sentence instead.
+func (r configReading) placed(key, text string) (string, string) {
 	rest, tilde := strings.CutPrefix(text, "~/")
 	if !tilde && r.platform == "windows" {
 		rest, tilde = strings.CutPrefix(text, `~\`)
@@ -299,7 +369,7 @@ func (r npmReading) pathOf(key, raw string) (string, string) {
 	rooted := absolute(rest, r.platform) || strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
 	switch {
 	case tilde && r.home == "":
-		return "", fmt.Sprintf("%s is %q, and the directory npm reads ~ as is not known here", key, text)
+		return "", fmt.Sprintf("%s is %q, and the directory %s reads ~ as is not known here", key, text, r.program)
 	case tilde && rooted:
 		return "", fmt.Sprintf("%s is %q, a path after ~ that this program does not follow", key, text)
 	case tilde:
@@ -307,7 +377,7 @@ func (r npmReading) pathOf(key, raw string) (string, string) {
 	case absolute(text, r.platform):
 		return filepath.Clean(text), ""
 	}
-	return "", fmt.Sprintf("%s is %q, which npm resolves against the directory it is started in", key, text)
+	return "", fmt.Sprintf("%s is %q, which %s resolves against the directory it is started in", key, text, r.program)
 }
 
 // absolute says a path names one place whatever directory npm starts in, by

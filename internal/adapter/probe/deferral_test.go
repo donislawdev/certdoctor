@@ -390,3 +390,32 @@ func TestOpenSSLsDefaultFileDefersThroughItsLink(t *testing.T) {
 		t.Errorf("fedora: got %q", store.NotAssessed)
 	}
 }
+
+// A PROGRAM THAT LOOKS FOR ITS OWN FILE READS THE PLATFORM STORE ONLY WHEN IT
+// COMES UPON THE SAME ONE - ADR177. The same path, or two names of one file, is
+// the distribution's store, and anything else is named.
+func TestAProgramsOwnListOfBundlesHasToMeetThePlatformStoresFile(t *testing.T) {
+	const older, extracted = "/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"
+	itsOrder := []string{"/etc/ssl/certs/ca-certificates.crt", extracted, older, "/opt/etc/ssl/certs/ca-certificates.crt"}
+	linked := newMachine("fedora").withBundle(older).withBundle(extracted)
+	linked.links[older] = extracted
+	cases := []struct {
+		name           string
+		m              *machine
+		instance, says string
+	}{
+		{"the same path", newMachine("debian").withBundle("/etc/ssl/certs/ca-certificates.crt"), "debian", ""},
+		{"two names of one file", linked, "fedora", ""},
+		{"two files", newMachine("rhel").withBundle(older).withBundle(extracted), "",
+			"it reads " + extracted + ", and the platform's own store here is " + older + ", which is not the same file"},
+		{"a file it does not look for", newMachine("alpine").withBundle("/etc/ssl/cert.pem"), "", "no CA bundle is at any"},
+		{"a file the platform store is not looked for at", newMachine("x").withBundle("/opt/etc/ssl/certs/ca-certificates.crt"),
+			"", "no CA bundle is at any"},
+	}
+	for _, c := range cases {
+		instance, why := PlatformBundle(c.m.ports(), itsOrder)
+		if instance != c.instance || (why == "") != (c.says == "") || !strings.Contains(why, c.says) {
+			t.Errorf("%s: got %q (%q), want %q (%q)", c.name, instance, why, c.instance, c.says)
+		}
+	}
+}
