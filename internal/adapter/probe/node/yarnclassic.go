@@ -244,7 +244,7 @@ func yarnrcPair(line string) (string, any, bool) {
 var yarnrcLine = regexp.MustCompile(`^("(?:[^"\\]|\\.)*"|[a-zA-Z/.-][^: ,]*)(?::| ) *("(?:[^"\\]|\\.)*"|[^": ,#][^: ,]*) *(?:#.*)?$`)
 
 // yarnrcToken is one word: a JSON string, a number, true or false, or the text it
-// is. A word that only starts as one of those - truely, 8080x - is two to yarn,
+// is. A word that only starts as one of those - trueish, 8080x - is two to yarn,
 // which is no value.
 func yarnrcToken(word string) (any, bool) {
 	switch {

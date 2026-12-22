@@ -75,7 +75,7 @@ func TestYarnrcPairReadsAKeyAndAValue(t *testing.T) {
 			t.Errorf("%q read as %q %v (%v), want %v", line, key, value, ok, want)
 		}
 	}
-	for _, line := range []string{"cafile", "  cafile a", "cafile a b", "cafile truely", "cafile 80x", "cafile _a",
+	for _, line := range []string{"cafile", "  cafile a", "cafile a b", "cafile trueish", "cafile 80x", "cafile _a",
 		`cafile "a\qb"`, `"a\qb" c`, "true a", "cafile:"} {
 		if key, value, ok := yarnrcPair(line); ok {
 			t.Errorf("%q read as %q %v, want nothing", line, key, value)
