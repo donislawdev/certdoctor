@@ -29,7 +29,7 @@ Poza certyfikatem, który na twoją prośbę zapisuje `--save-ca` ([macierz zauf
 
 ## Maskowanie wewnętrznych nazw
 
-Raport zawiera wewnętrzne nazwy hostów, ścieżki w systemie plików i nazwy użytkowników, bo to czyni go przydatnym w zgłoszeniu. `--redact` je maskuje:
+Raport zawiera wewnętrzne nazwy hostów i ścieżki w systemie plików, a ścieżka do czyjegoś katalogu domowego ma w sobie nazwę konta. To czyni raport przydatnym w zgłoszeniu. `--redact` zastępuje każdą nazwę hosta i nazwę konta w każdej ścieżce etykietą, na przykład `[host-1]` albo `[name-1]`. Reszta ścieżki zostaje, bo mówi, który plik czyta program:
 
 ```
 certdoctor https://api.example.com/ --redact --format md --out report.md

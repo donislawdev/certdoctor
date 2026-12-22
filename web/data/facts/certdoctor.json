@@ -81,7 +81,7 @@
           "name": "redact",
           "aliases": [],
           "arg": "",
-          "summary": "mask host names, paths and user names. Credentials are masked with or without it"
+          "summary": "mask host names, and the account name in file paths. Credentials are masked with or without it"
         },
         {
           "name": "save-ca",

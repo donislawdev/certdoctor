@@ -103,13 +103,18 @@ func FuzzMaskingIsIdempotent(f *testing.F) {
 		"given as http://, which",
 		"http://,secret.corp:8080 and (https://)",
 		"C:\\Users\\jdoe\\AppData\\Roaming\\npm",
+		// ADR182: two homes on one path share the separator between them, and a
+		// host that becomes a pseudonym changes what stands before a path.
+		"/home/bob//home/bobby//home/jdoe",
+		"C://Users/bob/x https://build/home/bob",
+		"/data/people/bob:/data/people/bob",
 	} {
 		f.Add(seed)
 	}
 
 	f.Fuzz(func(t *testing.T, text string) {
 		for _, mode := range []Mode{Credentials, Everything} {
-			r := New(mode, Name("jdoe"), Name("bob"))
+			r := New(mode, Name("jdoe"), Host("build"), Home("/data/people/bob"))
 			once := r.Text(text)
 			twice := r.Text(once)
 			if once != twice {

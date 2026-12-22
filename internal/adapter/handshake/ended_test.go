@@ -125,7 +125,7 @@ func TestABadSignatureAfterTheChainWasReadIsStillTheServers(t *testing.T) {
 func TestTheLibraryEndingTheHandshakeIsToldFromTheServerEndingIt(t *testing.T) {
 	for _, theirs := range []error{
 		&net.OpError{Op: "remote error", Err: errors.New("handshake failure")},
-		tls.RecordHeaderError{Msg: "first record does not look like a TLS handshake"},
+		tls.RecordHeaderError{Msg: "received record with version 303 when expecting version 304"},
 	} {
 		if got := failure(theirs, false); !errors.Is(got, core.ErrRejected) {
 			t.Errorf("%#v came from the server and mapped to %v", theirs, got)

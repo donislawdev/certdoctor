@@ -48,12 +48,14 @@ type environment struct {
 	now        func() time.Time
 	platform   report.Platform
 	privilege  report.PrivilegeLevel
-	// home is this account's own directory, used for ONE question: whether a
+	// home is this account's own directory, used for TWO questions: whether a
 	// remediation command needs elevated rights, because a store outside it
-	// belongs to every account on the machine. It is a seam for the same reason
+	// belongs to every account on the machine, and which segment of a path is
+	// this account's name under --redact. It is a seam for the same reason
 	// the clock is - a test reading the real one would answer differently on
-	// somebody else's machine. Empty is a legitimate value and L5 answers it in
-	// the safe direction, which is "assume elevation is needed".
+	// somebody else's machine. Empty is a legitimate value: L5 answers it in the
+	// safe direction, which is "assume elevation is needed", and the masking
+	// then knows only the places every system keeps accounts in.
 	home string
 	// lookupEnv is how L0 sees this machine's environment. It is a seam for the
 	// same reason the clock is: a test reading the real environment would pass
@@ -252,7 +254,7 @@ func diagnose(ctx context.Context, o *options, env environment) exitcode.Code {
 	// top of the document; masking only the typed one would let the xn-- form
 	// walk out through L1's rows under --redact, which is the same host by
 	// another name and the whole point of that switch.
-	redaction := redactionFor(o, parsed, found)
+	redaction := redactionFor(o, parsed, found, env.home)
 	shown, removed := redaction.Target(typed.String())
 	targets := allowedTargets(parsed, found, o.pacURL)
 
@@ -441,17 +443,17 @@ func enumerate(env environment) (dns.Nameservers, error) {
 // is the shape the mutation register keeps finding in this tree, so it is not
 // here. If a surface ever prints the TYPED name bare - a note about the
 // conversion would be one - this becomes wrong and that surface must add it.
-func redactionFor(o *options, parsed *url.URL, found dns.Nameservers) *redact.Redaction {
+func redactionFor(o *options, parsed *url.URL, found dns.Nameservers, home string) *redact.Redaction {
 	mode := redact.Credentials
 	if o.redact {
 		mode = redact.Everything
 	}
-	sensitive := make([]redact.Sensitive, 0, len(found.Known)+1)
+	sensitive := make([]redact.Sensitive, 0, len(found.Known)+2)
 	sensitive = append(sensitive, redact.Host(parsed.Hostname()))
 	for _, resolver := range found.Known {
 		sensitive = append(sensitive, redact.Resolver(resolver))
 	}
-	return redact.New(mode, sensitive...)
+	return redact.New(mode, append(sensitive, redact.Home(home))...)
 }
 
 // renderReport turns the report into the bytes that will be delivered.

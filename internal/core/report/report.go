@@ -70,7 +70,8 @@ type Run struct {
 	// store that was unreadable looks exactly like a store that is absent.
 	PrivilegeLevel PrivilegeLevel
 	Platform       Platform
-	// Redacted says whether host names, paths and user names were masked.
+	// Redacted says whether host names, and the account name in paths, were
+	// masked. The rest of a path is evidence and stays - ADR182.
 	// Credentials are masked either way and are not covered by this field.
 	Redacted bool
 	// BudgetExceeded says the run ran out of its overall time and dropped work.

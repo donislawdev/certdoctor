@@ -157,7 +157,7 @@ func (s seen) clause(o report.ConnectOutcome, g *group, warns bool) string {
 		if g.n == s.total {
 			said = silenceOfAll(g.n)
 		}
-		said += " " + waited(g.shortest)
+		said += " " + report.Within(g.shortest)
 		if warns {
 			said += ", so a program that tries " + pronoun(g.n) + " first waits that long before it moves on"
 		}
@@ -277,17 +277,6 @@ func ofFamily(n, of int, family string) string {
 		return fmt.Sprintf("the %d %s", n, family)
 	}
 	return fmt.Sprintf("%d of the %d %s", n, of, family)
-}
-
-// waited is how long a silent group waited, at least.
-func waited(ms int64) string {
-	switch {
-	case ms >= 1000:
-		return fmt.Sprintf("within %d s", ms/1000)
-	case ms > 0:
-		return fmt.Sprintf("within %d ms", ms)
-	}
-	return "before the deadline"
 }
 
 // silenceOfAll is a silence of every address the walk tried, which only a walk

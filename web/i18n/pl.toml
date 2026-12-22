@@ -375,7 +375,7 @@ other = "to samo co --format json"
 other = "dokąd zapisać raport. Pojedynczy myślnik oznacza standardowe wyjście, które jest domyślne"
 
 [switch_redact]
-other = "zamaskuj nazwy hostów, ścieżki i nazwy użytkowników. Poświadczenia są maskowane z tą flagą i bez niej"
+other = "zamaskuj nazwy hostów i nazwę konta w ścieżkach plików. Poświadczenia są maskowane z tą flagą i bez niej"
 
 [switch_save-ca]
 other = "gdy magazyn zaufania na tej maszynie już akceptuje certyfikat serwera, zapisz do tego pliku urząd, któremu ufa, i wstaw tę ścieżkę do poleceń naprawiających pozostałe magazyny"

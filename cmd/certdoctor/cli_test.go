@@ -326,7 +326,7 @@ func TestEveryResolverIsHandedToTheMasking(t *testing.T) {
 	}
 	found := dns.Nameservers{Known: []string{"10.1.2.3", "10.4.5.6"}}
 
-	redaction := redactionFor(&options{redact: true}, parsed, found)
+	redaction := redactionFor(&options{redact: true}, parsed, found, "")
 	got := redaction.Text("asked 10.1.2.3 and then 10.4.5.6")
 	for _, resolver := range found.Known {
 		if strings.Contains(got, resolver) {
@@ -336,7 +336,7 @@ func TestEveryResolverIsHandedToTheMasking(t *testing.T) {
 
 	// The weaker mode leaves them, which is the documented behaviour rather than
 	// an oversight: --redact is what promises names are hidden.
-	plain := redactionFor(&options{}, parsed, found).Text("asked 10.1.2.3")
+	plain := redactionFor(&options{}, parsed, found, "").Text("asked 10.1.2.3")
 	if !strings.Contains(plain, "10.1.2.3") {
 		t.Errorf("a resolver was masked without --redact: %q", plain)
 	}
@@ -1301,7 +1301,7 @@ func TestTheEntryPointHandsTheTargetHostToTheMasking(t *testing.T) {
 		// Built the way the entry point builds it, resolvers and all. Reaching
 		// for redactionFor rather than for a redaction made here is the point:
 		// the handover could be deleted with every other test still green.
-		redaction := redactionFor(o, parsed, dns.Nameservers{})
+		redaction := redactionFor(o, parsed, dns.Nameservers{}, "")
 
 		// A BARE name, with no URL around it - which is what an L1 finding carries
 		// and the one shape the pattern rule cannot find on its own.

@@ -25,7 +25,7 @@ faq:
   - question: Czy mogę go użyć w CI?
     answer: "Tak. Każde zakończenie ma własny kod wyjścia, a `--json` zapisuje raport sprawdzony ze schematem. Krok pokazuje strona [użycie w CI](/docs/ci/)."
   - question: Czy raport można bezpiecznie udostępnić?
-    answer: "Najpierw go przeczytaj. Raport zawiera wewnętrzne nazwy hostów, ścieżki i nazwy użytkowników, a `--redact` je maskuje. Poświadczenia są maskowane zawsze. Maskowanie to filtr, a nie gwarancja."
+    answer: "Najpierw go przeczytaj. Raport zawiera wewnętrzne nazwy hostów i ścieżki plików, a w ścieżce może być nazwa twojego konta. `--redact` maskuje nazwy hostów i nazwę konta w ścieżkach. Reszta ścieżki zostaje. Poświadczenia są maskowane zawsze. Maskowanie to filtr, a nie gwarancja."
   - question: Czy jest darmowy? Czy mogę go używać w pracy?
     answer: "Tak i tak. Jest na licencji GPL-3.0 i nic nie kosztuje. Raporty, które tworzysz, należą do ciebie."
   - question: Na jakich systemach działa?

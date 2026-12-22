@@ -119,7 +119,7 @@ func permitted(mayReach func(address string) error, address string, port int) (s
 
 // negotiate completes the handshake on an open connection and reports what the
 // server presented. older asks for the older offer - ADR159.
-func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool) try {
+func negotiate(ctx context.Context, opened net.Conn, serverName string, older bool) try {
 	// request is written by the callback below and read after the handshake
 	// returns. The callback runs on the handshake's own call path, in this
 	// goroutine, so nothing here is shared between goroutines - the fan-out gives
@@ -204,6 +204,7 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 	if older {
 		widen(config)
 	}
+	conn := &listening{Conn: opened}
 	client := tls.Client(conn, config)
 
 	started := time.Now()
@@ -217,7 +218,7 @@ func negotiate(ctx context.Context, conn net.Conn, serverName string, older bool
 			request.Refused = true
 			return try{shown: presented(state, serverName, request)}
 		}
-		return try{err: failure(err, read), read: read}
+		return try{err: orSilent(failure(err, read), conn.heard, time.Since(started)), read: read}
 	}
 	state := client.ConnectionState()
 	if request.Asked && state.Version == tls.VersionTLS13 {
@@ -275,6 +276,9 @@ func presented(state tls.ConnectionState, serverName string, request core.Client
 // SERVER'S CERTIFICATES - ADR129. read says whether it got that far, and
 // endedHere whether anything from the other side or the wire is in the error.
 func failure(err error, read bool) error {
+	if other, is := notTLS(err); is {
+		return other
+	}
 	var timeout net.Error
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
@@ -291,6 +295,42 @@ func failure(err error, read bool) error {
 	return core.ErrRejected
 }
 
+// notTLS says whether a handshake failed because the first thing that came back
+// was not TLS at all, and what it looked like - ADR181.
+//
+// BY THE SHAPE OF THE ERROR, NEVER BY ITS TEXT - inviolable rule 19. crypto/tls
+// hands the connection back in RecordHeaderError.Conn for this one case: the
+// first record does not look like a TLS handshake (go1.27.5 conn.go,
+// readRecordOrCCS). A record that is TLS and wrong - another version than
+// agreed, too long, SSLv2 - carries no connection and stays the server failing
+// to speak TLS properly.
+func notTLS(err error) (core.NotTLS, bool) {
+	var header tls.RecordHeaderError
+	if !errors.As(err, &header) || header.Conn == nil {
+		return core.NotTLS{}, false
+	}
+	return core.NotTLS{PlainHTTP: likeHTTP(header.RecordHeader)}, true
+}
+
+// listening is a connection that remembers whether anything came back over it,
+// so that "nothing answered" is said only where nothing did - see orSilent.
+//
+// READ AND WRITTEN ON ONE GOROUTINE, like the hooks in negotiate: the library
+// reads on the goroutine that called the handshake, and the one it starts for
+// the deadline only closes the connection.
+type listening struct {
+	net.Conn
+	heard bool
+}
+
+func (l *listening) Read(p []byte) (int, error) {
+	n, err := l.Conn.Read(p)
+	if n > 0 {
+		l.heard = true
+	}
+	return n, err
+}
+
 // closedWithoutAlert names a connection the other side closed in the middle of
 // a handshake - OBS263. A server refusing sends an alert first, and crypto/tls
 // reports that as a *net.OpError (go1.27.5 conn.go, readRecordOrCCS), so what
@@ -304,11 +344,11 @@ const closedWithoutAlert = "the other side closed it"
 // Read in src/crypto/tls of go1.27.3: an alert the server sent arrives as a
 // *net.OpError, and so does an alert the library sends when the server's message
 // is malformed or out of order - both a fact about the server. A connection the
-// server closed arrives as io.EOF or io.ErrUnexpectedEOF, and something that is
-// not TLS at all as a RecordHeaderError. What the library refuses for reasons of
-// its own - a certificate it cannot read, a version below our floor, a key it
-// will not use - it reports with a bare errors.New, and that is the only shape
-// left.
+// server closed arrives as io.EOF or io.ErrUnexpectedEOF, and a broken record as
+// a RecordHeaderError - of those, notTLS has already taken the answers that are
+// no TLS at all. What the library refuses for reasons of its own - a certificate
+// it cannot read, a version below our floor, a key it will not use - it reports
+// with a bare errors.New, and that is the only shape left.
 //
 // THE DIRECTION OF A MISTAKE IS SAFE. A future library wrapping a server's
 // refusal in a new shape turns a FAIL into an UNKNOWN, never into a PASS - and
@@ -489,8 +529,8 @@ func insecure(id uint16) bool {
 // answer: refused before the server's certificates arrived, by the server or
 // by our own library, or dropped before then - a server that closes on a hello
 // it does not like, without the alert, looks exactly like that (OBS263). A
-// timeout, a connection that did not open, or a failure after the certificates
-// were read is not about what was offered.
+// timeout, a connection that did not open, an answer that is not TLS, or a
+// failure after the certificates were read is not about what was offered.
 func (t try) worthAnOlderOffer() bool {
 	var ended core.EndedHere
 	var dropped core.Dropped
@@ -501,8 +541,10 @@ func (t try) worthAnOlderOffer() bool {
 // afterOlderOffer is the answer once both offers were made.
 //
 // THE OLDER ATTEMPT SPEAKS WHEN IT GOT AN ANSWER: completed, ended by our own
-// library, refused by the server, or dropped. When it got none - no time left,
-// or its connection did not open - the first attempt's account stands.
+// library, refused by the server, dropped, or no TLS at all - which the first
+// attempt misses when the server's reset overtakes what it wrote. When it got
+// none - no time left, or its connection did not open - the first attempt's
+// account stands.
 //
 // "EVERY OFFER REFUSED" NEEDS BOTH OFFERS REFUSED - OBS263. A first offer that
 // was dropped was never refused, so a refusal of the older one alone leaves the
@@ -513,10 +555,11 @@ func (t try) worthAnOlderOffer() bool {
 func afterOlderOffer(first, second try) (core.Presented, error) {
 	var ended core.EndedHere
 	var dropped core.Dropped
+	var other core.NotTLS
 	switch {
 	case second.err == nil:
 		return second.shown, nil
-	case errors.As(second.err, &ended), errors.As(second.err, &dropped):
+	case errors.As(second.err, &ended), errors.As(second.err, &dropped), errors.As(second.err, &other):
 		return core.Presented{}, second.err
 	case errors.Is(second.err, core.ErrRejected) && !second.read && !errors.As(first.err, &dropped):
 		return core.Presented{}, core.ErrRefusedEveryOffer

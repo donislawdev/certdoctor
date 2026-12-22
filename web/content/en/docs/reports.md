@@ -28,7 +28,7 @@ Apart from the certificate `--save-ca` saves when you ask for it ([Trust matrix]
 
 ## Masking internal names
 
-A report holds internal host names, file system paths and user names, because that is what makes it useful in a ticket. `--redact` masks them:
+A report holds internal host names and file system paths, and a path to somebody's home directory has their account name in it. That is what makes the report useful in a ticket. `--redact` replaces each host name, and the account name in each path, with a label such as `[host-1]` or `[name-1]`. The rest of a path stays, because it says which file a program reads:
 
 ```
 certdoctor https://api.example.com/ --redact --format md --out report.md

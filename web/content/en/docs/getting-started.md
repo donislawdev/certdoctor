@@ -47,7 +47,7 @@ A report can go to a file, in Markdown for a ticket, as one HTML page, or as JSO
 certdoctor https://api.example.com/ --redact --format md --out report.md
 ```
 
-`--redact` masks host names, paths and user names. [Reports](/docs/reports/) says what each format holds.
+`--redact` masks host names, and the account name in file paths. [Reports](/docs/reports/) says what each format holds.
 
 ## Or use the window
 

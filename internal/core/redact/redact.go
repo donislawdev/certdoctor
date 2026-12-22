@@ -250,6 +250,10 @@ type Redaction struct {
 const (
 	kindHost = "host"
 	kindName = "name"
+	// kindAccount is an account's home directory. IT PICKS A MATCHER AND IS
+	// NEVER PRINTED: a reader sees [name-1], in the one segment of the path that
+	// is a person - see account.go.
+	kindAccount = "account"
 	// kindResolver is a DNS resolver this machine is configured to use.
 	//
 	// IT IS A THIRD KIND AND NOT host, THOUGH BOTH ARE OFTEN ADDRESSES - ADR32.
@@ -280,6 +284,9 @@ type Sensitive struct {
 	kind    string
 	text    string
 	pattern *regexp.Regexp
+	// fold says the name is the same in any case, which only a home on Windows
+	// is - see Home.
+	fold bool
 }
 
 // Host names a machine. It is what the entry point hands over for the target,
@@ -313,9 +320,10 @@ func sensitiveOf(kind, text string) Sensitive {
 // New starts a redaction.
 //
 // sensitive is the list of names the caller already knows have to go under
-// Everything: the account name the process runs as, the target host. They are
-// passed in rather than discovered here, because this package reads no
-// environment and no file - assessment has to be reproducible from its input.
+// Everything: the target host, the resolvers, the home directory of the account
+// the process runs as. They are passed in rather than discovered here, because
+// this package reads no environment and no file - assessment has to be
+// reproducible from its input.
 func New(mode Mode, sensitive ...Sensitive) *Redaction {
 	kept := make([]Sensitive, 0, len(sensitive))
 	for _, name := range sensitive {
@@ -796,11 +804,16 @@ func segmentsOf(name string) []string {
 // and no entry in the sensitive list. Finding those would mean guessing which
 // dotted words are host names, and a guess here either misses the interesting
 // ones or renames half the report. What is covered is what can be established:
-// the host part of a URL, and the names the caller handed over knowing what
-// they are.
+// the host part of a URL, the account in a path to somebody's home, and the
+// names the caller handed over knowing what they are.
+//
+// THE ACCOUNTS GO FIRST. C://Users/bob reads as a URL with a host called Users,
+// and a target host called build is the name of an account too - either rule
+// would take the path apart before this one could read it.
 func (r *Redaction) maskNames(s string) string {
+	s = r.maskAccounts(s)
 	for _, name := range r.sensitive {
-		if !name.pattern.MatchString(s) {
+		if name.kind == kindAccount || !name.pattern.MatchString(s) {
 			continue
 		}
 		// Literal replacement, so that a pseudonym is never read as an

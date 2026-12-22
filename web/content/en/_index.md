@@ -98,7 +98,7 @@ tools:
 pipeline:
   eyebrow: Tickets and pipelines
   title: A report for the ticket, an exit code for CI
-  text: "Markdown, one self-contained HTML page, or JSON checked against its schema before it is printed. `--redact` masks host names, paths and user names, and credentials are masked always. Every ending has its own exit code, and a warning alone does not fail a build."
+  text: "Markdown, one self-contained HTML page, or JSON checked against its schema before it is printed. `--redact` masks host names, and the account name in file paths. Credentials are masked always. Every ending has its own exit code, and a warning alone does not fail a build."
   caption: four ways to keep a report
   output: |-
     # a report to attach to a ticket

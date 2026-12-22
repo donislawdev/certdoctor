@@ -232,7 +232,7 @@ var english = map[Key]string{
 	OptLayerHint:    "For each layer on its own. Zero means no limit.",
 	OptTimeoutUnit:  "seconds",
 	OptRedact:       "Mask names",
-	OptRedactHint:   "Replace host names, paths and user names, for sharing the report. Credentials are masked either way.",
+	OptRedactHint:   "Hide host names, and your account name in file paths, before you share the report. Credentials are hidden either way.",
 	Diagnose:        "Diagnose",
 	RunAgain:        "Run again",
 	NewTarget:       "New target",

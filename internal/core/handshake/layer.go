@@ -57,8 +57,9 @@ var (
 	// ErrRejected - the connection opened and the server would not complete a
 	// handshake on it. A fact about the server, not about its certificates.
 	ErrRejected = errors.New("the server did not complete a TLS handshake")
-	// ErrTimeout - nothing answered before the deadline.
-	ErrTimeout = errors.New("nothing answered before the deadline")
+	// ErrTimeout - the deadline ended a handshake the server had started
+	// answering. One it did not answer at all is Silent.
+	ErrTimeout = errors.New("the TLS handshake did not finish before the deadline")
 	// ErrRefusedEveryOffer - the server refused the handshake before sending
 	// its certificates, and refused it again when offered everything this
 	// program's library can still speak - ADR159, decided by the owner.
@@ -607,6 +608,8 @@ type shape struct {
 	times            timeTally
 	older            olderTally
 	client           clientTally
+	blamed           blamed
+	port             int
 }
 
 // detail is the layer's one line.
@@ -639,7 +642,7 @@ func (s shape) detail() string {
 	chain, names := s.chain, s.names
 	switch {
 	case s.completed == 0:
-		return fmt.Sprintf("none of the %d address(es) completed a TLS handshake", s.total)
+		return s.blamed.detail(s.total, s.port)
 	case s.older.fails():
 		return s.older.detail()
 	case len(chain) == 0:
