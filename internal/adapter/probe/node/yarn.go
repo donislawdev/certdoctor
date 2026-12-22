@@ -148,7 +148,7 @@ func (r configReading) modernPlaces() (configLayer, yamlTop, string) {
 	for _, v := range r.named("yarn_") {
 		key := camel(v.key)
 		switch key {
-		case "cafile", "caFilePath", "strictSsl":
+		case keyCAFile, "caFilePath", "strictSsl":
 			return nil, yamlTop{}, v.from.variable + " is a setting yarn 4 does not know, and it stops on one"
 		}
 		variables.set(key, v.value, v.from)

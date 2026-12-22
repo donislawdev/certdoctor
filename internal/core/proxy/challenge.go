@@ -191,48 +191,7 @@ func (r Result) Dialable() []string {
 // says it per reading rather than once - because one exception list is read at
 // least two ways by runtimes this program asks about.
 func endpointsOf(lenses []Lens, scripts []script, target Target) []Endpoint {
-	var endpoints []Endpoint
-	position := map[string]int{}
-	query := queryFor(target)
-	authority := authorityOf(target)
-
-	add := func(raw, scheme, namer, refuse string, carried bool) {
-		address, skip := dialableAddress(raw, scheme)
-		if refuse != "" {
-			address, skip = raw, refuse
-		}
-		if skip == "" && authority == "" {
-			// This run could not work out which origin to ask about, which is
-			// ours rather than anything about a machine: readTarget accepts only
-			// the two schemes with a known default port, so arriving here means
-			// something upstream handed this layer a target it does not describe.
-			skip = "certdoctor could not work out which host and port to ask this proxy about, " +
-				"which is a gap here rather than anything about this machine"
-		}
-		// THERE IS NO "AND IF IT IS EMPTY" GUARD HERE, AND ITS ABSENCE IS
-		// MEASURED RATHER THAN AN OVERSIGHT - the same sentence scriptsNamed
-		// carries one file over, and the same first draft. parseServer refuses
-		// an entry with no address and the caller below refuses a directive with
-		// no endpoint, so raw is never empty; dialableAddress hands back either
-		// that string or a join, and a join is never empty either. The branch
-		// could not be reached, which makes it the shape OBS112 names: a guard
-		// that reads as caution, decides nothing, and would then take a mutation
-		// entry down with it by surviving every mutation aimed at it.
-		if at, seen := position[address]; seen {
-			endpoints[at].NamedBy = append(endpoints[at].NamedBy, namer)
-			endpoints[at].CarriedCredentials = endpoints[at].CarriedCredentials || carried
-			return
-		}
-		position[address] = len(endpoints)
-		endpoints = append(endpoints, Endpoint{
-			Address:            address,
-			Query:              query,
-			Authority:          authority,
-			NamedBy:            []string{namer},
-			CarriedCredentials: carried,
-			Skip:               skip,
-		})
-	}
+	list := endpointList{query: queryFor(target), authority: authorityOf(target), position: map[string]int{}}
 
 	for _, lens := range lenses {
 		if !lens.Read {
@@ -242,7 +201,7 @@ func endpointsOf(lenses []Lens, scripts []script, target Target) []Endpoint {
 		if !ok || bypassedEverywhere(lens, target) {
 			continue
 		}
-		add(selected.Address, selected.Scheme, lens.Stack.String(), refusedScheme(selected.Scheme), selected.CarriedCredentials)
+		list.add(selected.Address, selected.Scheme, lens.Stack.String(), refusedScheme(selected.Scheme), selected.CarriedCredentials)
 	}
 
 	// THE SCRIPT COMES AFTER THE PLACES AND OUTRANKS THEM ON THE MACHINE, which
@@ -257,9 +216,59 @@ func endpointsOf(lenses []Lens, scripts []script, target Target) []Endpoint {
 		if !ok || chosen.Endpoint == "" {
 			continue
 		}
-		add(chosen.Endpoint, schemeOfDirective(chosen.Kind), NamedByScript, refusedDirective(chosen.Kind), false)
+		list.add(chosen.Endpoint, schemeOfDirective(chosen.Kind), NamedByScript, refusedDirective(chosen.Kind), false)
 	}
-	return endpoints
+	return list.endpoints
+}
+
+// endpointList is the proxies found so far, one row an address however many
+// places name it.
+type endpointList struct {
+	query     Query
+	authority string
+	endpoints []Endpoint
+	// position is where in endpoints each address stands.
+	position map[string]int
+}
+
+// add takes in one proxy some place named, or joins that place to the row the
+// address already has.
+func (l *endpointList) add(raw, scheme, namer, refuse string, carried bool) {
+	address, skip := dialableAddress(raw, scheme)
+	if refuse != "" {
+		address, skip = raw, refuse
+	}
+	if skip == "" && l.authority == "" {
+		// This run could not work out which origin to ask about, which is
+		// ours rather than anything about a machine: readTarget accepts only
+		// the two schemes with a known default port, so arriving here means
+		// something upstream handed this layer a target it does not describe.
+		skip = "certdoctor could not work out which host and port to ask this proxy about, " +
+			"which is a gap here rather than anything about this machine"
+	}
+	// THERE IS NO "AND IF IT IS EMPTY" GUARD HERE, AND ITS ABSENCE IS
+	// MEASURED RATHER THAN AN OVERSIGHT - the same sentence scriptsNamed
+	// carries one file over, and the same first draft. parseServer refuses
+	// an entry with no address and the caller below refuses a directive with
+	// no endpoint, so raw is never empty; dialableAddress hands back either
+	// that string or a join, and a join is never empty either. The branch
+	// could not be reached, which makes it the shape OBS112 names: a guard
+	// that reads as caution, decides nothing, and would then take a mutation
+	// entry down with it by surviving every mutation aimed at it.
+	if at, seen := l.position[address]; seen {
+		l.endpoints[at].NamedBy = append(l.endpoints[at].NamedBy, namer)
+		l.endpoints[at].CarriedCredentials = l.endpoints[at].CarriedCredentials || carried
+		return
+	}
+	l.position[address] = len(l.endpoints)
+	l.endpoints = append(l.endpoints, Endpoint{
+		Address:            address,
+		Query:              l.query,
+		Authority:          l.authority,
+		NamedBy:            []string{namer},
+		CarriedCredentials: carried,
+		Skip:               skip,
+	})
 }
 
 // queryFor turns the target's scheme into the shape of the question.

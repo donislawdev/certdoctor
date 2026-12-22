@@ -22,8 +22,6 @@ const (
 	StartTitle      Key = "start.title"
 	StartLead       Key = "start.lead"
 	StartPromise    Key = "start.promise"
-	TargetCard      Key = "target.card"
-	TargetLabel     Key = "target.label"
 	TargetHint      Key = "target.hint"
 	TargetExample   Key = "target.example"
 	OptionsCard     Key = "options.card"
@@ -46,13 +44,11 @@ const (
 	Copied          Key = "action.copied"
 	Cancel          Key = "action.cancel"
 
-	VerdictCard  Key = "verdict.card"
-	ExitCode     Key = "verdict.exit"
-	Duration     Key = "verdict.duration"
-	Privilege    Key = "verdict.privilege"
-	Platform     Key = "verdict.platform"
-	LayersHead   Key = "layers.head"
-	FindingsHead Key = "findings.head"
+	ExitCode   Key = "verdict.exit"
+	Duration   Key = "verdict.duration"
+	Privilege  Key = "verdict.privilege"
+	Platform   Key = "verdict.platform"
+	LayersHead Key = "layers.head"
 
 	ColTrusts   Key = "matrix.trusts"
 	ColRuntime  Key = "matrix.runtime"
@@ -67,7 +63,6 @@ const (
 
 	ReportFor     Key = "report.for"
 	MatrixCard    Key = "matrix.card"
-	ShowCommand   Key = "matrix.show"
 	TargetCardNew Key = "target.cardnew"
 
 	RunningTitle   Key = "running.title"
@@ -83,7 +78,6 @@ const (
 	SaveMDNote     Key = "save.md.note"
 	EmptyLayer     Key = "layer.empty"
 	Back           Key = "action.back"
-	ShowFolder     Key = "action.folder"
 	MissingTitle   Key = "problem.missing.title"
 	MissingWhat    Key = "problem.missing.what"
 	MissingTodo    Key = "problem.missing.todo"
@@ -176,13 +170,7 @@ const (
 	ToRunFillIn    Key = "torun.fillin"
 	ToRunAfterward Key = "torun.afterward"
 
-	CommandHead   Key = "command.head"
-	CommandNote   Key = "command.note"
-	NeedsAdmin    Key = "command.admin"
-	Placeholder   Key = "command.placeholder"
-	ShowDetails   Key = "details.show"
-	HideDetails   Key = "details.hide"
-	CatalogueHint Key = "catalogue.hint"
+	NeedsAdmin Key = "command.admin"
 
 	// When the toolkit gave no window (ADR125 point 1), and the build with no
 	// window in it. The same sentence goes to standard error and, on Windows,
@@ -274,8 +262,6 @@ var english = map[Key]string{
 	StartTitle:      "Diagnose a connection",
 	StartLead:       "Follows the whole path to an address - name lookup, proxy, TCP and TLS - and asks every trust store on this machine whether it trusts the server.",
 	StartPromise:    "Nothing on this machine is changed. Fixes are commands for you to read, copy and run.",
-	TargetCard:      "Target",
-	TargetLabel:     "Address",
 	TargetHint:      "An https:// or http:// address, as you would type it into a browser.",
 	TargetExample:   "https://example.com",
 	OptionsCard:     "Options",
@@ -298,13 +284,11 @@ var english = map[Key]string{
 	Copied:          "Copied",
 	Cancel:          "Cancel",
 
-	VerdictCard:  "Verdict",
-	ExitCode:     "exit code",
-	Duration:     "took",
-	Privilege:    "ran",
-	Platform:     "on",
-	LayersHead:   "Layers",
-	FindingsHead: "Findings",
+	ExitCode:   "exit code",
+	Duration:   "took",
+	Privilege:  "ran",
+	Platform:   "on",
+	LayersHead: "Layers",
 
 	ColTrusts:       "Trusts this chain",
 	ColRuntime:      "Runtime",
@@ -318,7 +302,6 @@ var english = map[Key]string{
 
 	ReportFor:     "Report for",
 	MatrixCard:    "Trust stores on this machine",
-	ShowCommand:   "Command",
 	TargetCardNew: "What should Cert Doctor reach?",
 
 	RunningTitle:   "Diagnosing",
@@ -334,7 +317,6 @@ var english = map[Key]string{
 	SaveMDNote:     "Text to paste into a ticket or a chat",
 	EmptyLayer:     "This layer has nothing to list on this machine.",
 	Back:           "Back",
-	ShowFolder:     "Show the folder",
 	MissingTitle:   "certdoctor is missing beside this window",
 	MissingWhat:    "The window runs the certdoctor program that came with it, from its own folder, and %s is not there.",
 	MissingTodo:    "Unpack the whole download again, so both programs stand in one folder.",
@@ -414,13 +396,7 @@ var english = map[Key]string{
 	ToRunFillIn:    "Replace the parts in angle brackets before you run them.",
 	ToRunAfterward: "Run the diagnosis again afterwards to see which stores trust the chain.",
 
-	CommandHead:   "Command to add the authority",
-	CommandNote:   "Read it before you run it. Cert Doctor never runs it for you.",
-	NeedsAdmin:    "Needs administrator rights",
-	Placeholder:   "Replace the parts in angle brackets before running it.",
-	ShowDetails:   "Show details",
-	HideDetails:   "Hide details",
-	CatalogueHint: "Every part of the window, in every state.",
+	NeedsAdmin: "Needs administrator rights",
 
 	WindowRefusedTitle:  "Cert Doctor could not open its window",
 	WindowRefused:       "The window could not be opened: the graphics toolkit was not given one. The window draws through OpenGL 2.1, which a virtual machine without 3D acceleration or a remote desktop session may not offer. The certdoctor command line in the same folder needs no graphics and diagnoses the same way - run \"certdoctor --help\". To get the window, use a graphics driver that provides OpenGL 2.1.",

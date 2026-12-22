@@ -100,7 +100,7 @@ func openLines(env environment, tool spec.Tool) (*stdinLines, *fault) {
 		}
 		return s, nil
 	case err != nil:
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	}
 	return &stdinLines{env: env, tool: tool, pipe: bufio.NewReader(input)}, nil
 }
@@ -113,7 +113,7 @@ func (s *stdinLines) next(in spec.Input) ([]byte, *fault) {
 	line, ended, err := lineOf(s.pipe, in.MaxBytes)
 	switch {
 	case err != nil:
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	case ended:
 		return nil, configFault("standard input ended before the %s - %s tool %s reads one line each: %s",
 			in.Name, toolName, s.tool.ID, s.order())
@@ -158,7 +158,7 @@ func (s *stdinLines) end() *fault {
 	const look = 4 << 10
 	rest, err := io.ReadAll(io.LimitReader(s.pipe, look+1))
 	if err != nil {
-		return configFault("standard input could not be read: %v", err)
+		return unreadableStdin(err)
 	}
 	if len(rest) > look || len(bytes.TrimSpace(rest)) > 0 {
 		return configFault("standard input carries more lines than %s tool %s reads - one line each: %s",
@@ -218,7 +218,7 @@ func readInputStdin(env environment, tool spec.Tool, in spec.Input) ([]byte, *fa
 		}
 		return readPasted(env, tool, in, input, typed)
 	case err != nil:
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	}
 	return readBounded(input, tool, in, "standard input")
 }
@@ -379,7 +379,7 @@ func readRequestDocument(o *toolOptions, env environment) ([]byte, *fault) {
 		return nil, configFault("--request - reads a request document from standard input, and nothing is " +
 			"piped in. Pipe one in or name the file")
 	case err != nil:
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	}
 	return readBounded(input, o.tool, document, "standard input")
 }

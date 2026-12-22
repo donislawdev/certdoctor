@@ -3,7 +3,7 @@ package report
 import "fmt"
 
 // THE TRUST STORE ROW, ITS CLOSED LISTS AND THE RULES IT IS CHECKED BY live in a
-// file of their own beside finding.go, as the handshake's body does - the size
+// file of their own beside finding.go, as every body does - the size
 // ratchet (tools/size-ceiling.txt) holds the longest file where it stands.
 
 // TrustStore is one trust store, belonging to one instance of one runtime, and

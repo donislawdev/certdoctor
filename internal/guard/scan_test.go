@@ -5,7 +5,9 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -133,6 +135,23 @@ func write(t *testing.T, root, rel, content string) {
 		t.Fatalf("writing %s: %v", rel, err)
 	}
 }
+
+// loadModule parses every Go file belonging to this module.
+//
+// ONCE A PROCESS, because the source cannot change under a run of the tests and
+// parsing all of it again for every guard was most of what this package did.
+// THE TREE IS THEREFORE SHARED, AND NO GUARD MAY CHANGE IT: one that needs a
+// file planted builds a tree of its own. The list is clipped, so appending to
+// it copies rather than writing where the next guard reads.
+var loadModule = sync.OnceValues(func() (tree, error) {
+	root, modulePath, err := findModuleRoot()
+	if err != nil {
+		return tree{}, err
+	}
+	tr, err := loadTree(root, modulePath)
+	tr.files = slices.Clip(tr.files)
+	return tr, err
+})
 
 func mustLoadModule(t *testing.T) tree {
 	t.Helper()

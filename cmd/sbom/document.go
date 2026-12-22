@@ -33,15 +33,7 @@ func render(version string, builds []build, notes map[string]notices) ([]byte, e
 			LicenseListVersion: licenseListVersion,
 			Comment:            creationComment(present),
 		},
-	}
-	seen := map[string]bool{}
-	for _, p := range present {
-		for _, e := range notes[p.path].extracted {
-			if !seen[e.id] {
-				doc.Extracted = append(doc.Extracted, spdxExtracted{LicenseID: e.id, ExtractedText: e.text, Name: e.name})
-				seen[e.id] = true
-			}
-		}
+		Extracted: extractedTexts(present, notes),
 	}
 
 	for _, p := range present {
@@ -66,6 +58,27 @@ func render(version string, builds []build, notes map[string]notices) ([]byte, e
 	}
 	doc.Relationships = append(doc.Relationships, relationships(present, parts)...)
 
+	return encode(doc)
+}
+
+// extractedTexts are the licences SPDX has no identifier for, each once however
+// many programs carry it.
+func extractedTexts(present []program, notes map[string]notices) []spdxExtracted {
+	var texts []spdxExtracted
+	seen := map[string]bool{}
+	for _, p := range present {
+		for _, e := range notes[p.path].extracted {
+			if !seen[e.id] {
+				texts = append(texts, spdxExtracted{LicenseID: e.id, ExtractedText: e.text, Name: e.name})
+				seen[e.id] = true
+			}
+		}
+	}
+	return texts
+}
+
+// encode writes the document the way a person can still read it.
+func encode(doc spdxDocument) ([]byte, error) {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	// A quoted text may carry angle brackets or an ampersand, and escaping them

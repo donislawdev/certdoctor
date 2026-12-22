@@ -30,7 +30,7 @@ import (
 
 // npmKeys are the keys this probe reads: three decide what npm trusts, three
 // where its files are.
-var npmKeys = []string{"ca", "cafile", "strict-ssl", "prefix", "userconfig", "globalconfig"}
+var npmKeys = []string{"ca", keyCAFile, keyStrictSSL, "prefix", keyUserConfig, "globalconfig"}
 
 // decides says a key is one of them.
 func decides(key string) bool { return slices.Contains(npmKeys, key) }
@@ -132,9 +132,9 @@ func newConfigReading(ports probe.Ports, env Environment) configReading {
 func (r configReading) npmLayers(npmDir, node string) ([]configLayer, string) {
 	defaults := configLayer{}
 	defaults.set("ca", nil, origin{})
-	defaults.set("strict-ssl", true, origin{})
+	defaults.set(keyStrictSSL, true, origin{})
 	defaults.set("prefix", r.globalPrefix(node), origin{})
-	defaults.set("userconfig", "~/.npmrc", origin{})
+	defaults.set(keyUserConfig, "~/.npmrc", origin{})
 	builtin, why := r.fileLayer(filepath.Join(npmDir, "npmrc"))
 	if why != "" {
 		return nil, why
@@ -143,7 +143,7 @@ func (r configReading) npmLayers(npmDir, node string) ([]configLayer, string) {
 	if why != "" {
 		return nil, why
 	}
-	userFile, why := r.pathFrom("userconfig", env, builtin, defaults)
+	userFile, why := r.pathFrom(keyUserConfig, env, builtin, defaults)
 	if why != "" {
 		return nil, why
 	}

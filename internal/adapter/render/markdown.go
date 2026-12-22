@@ -49,19 +49,10 @@ func (m Markdown) Render(w io.Writer, r report.Report) error {
 }
 
 // writeHeading says which build looked at what, when.
-//
-// THE TIMESTAMP IS THE TERMINAL'S, NOT THE DOCUMENT'S, and that is a decision
-// rather than a copy. Terminal.writeHeading explains it: the machine readable
-// report carries nanoseconds so two runs inside one second can be ordered, and a
-// person cannot use them. This page is read by a person too.
 func (m Markdown) writeHeading(b *strings.Builder, r report.Report) {
 	fmt.Fprintf(b, "# %s %s - %s\n\n",
 		mdText(r.Tool.Name), mdText(r.Tool.Version), mdText(r.Run.Target))
-	fmt.Fprintf(b, "%s - %s - privilege: %s - took %s\n",
-		mdText(r.Run.StartedAt.UTC().Format(time.RFC3339)),
-		mdText(r.Run.Platform.OS+"/"+r.Run.Platform.Arch),
-		mdText(string(r.Run.PrivilegeLevel)),
-		mdText(r.Run.Duration.Round(time.Millisecond).String()))
+	fmt.Fprintf(b, "%s\n", mdText(runLine(r.Run)))
 }
 
 // writeVerdict prints the one sentence this whole run exists to produce.
@@ -242,24 +233,12 @@ func (m Markdown) writeAuthority(b *strings.Builder, finding report.Finding) {
 	if finding.SigningAuthority == nil {
 		return
 	}
-	authority := finding.SigningAuthority
-	fmt.Fprintf(b, "  - signed by: %s\n", mdCode(authority.Issuer))
-	fmt.Fprintf(b, "  - evidence: leaf fingerprint %s\n", mdCode(authority.LeafFingerprint))
-	fmt.Fprintf(b, "  - how widely this machine holds it: %s\n", mdText(string(authority.HeldBy)))
-	if len(authority.TrustingStores) > 0 {
-		fmt.Fprintf(b, "  - held by: %s\n", mdCode(strings.Join(authority.TrustingStores, ", ")))
-	}
-	if len(authority.RefusingStores) > 0 {
-		fmt.Fprintf(b, "  - not held by: %s\n", mdCode(strings.Join(authority.RefusingStores, ", ")))
-	}
-	if inspection := authority.Inspection; inspection != nil {
-		fmt.Fprintf(b, "  - inspection product: %s, named in the issuer's %s\n",
-			mdText(inspection.Product), mdText(inspection.MatchedAttribute))
-	}
-	// PRINTED LAST AND ALWAYS, the discipline inviolable rule 21 asks for: a
-	// heuristic names itself as one wherever it is shown.
-	if authority.Caveat != "" {
-		fmt.Fprintf(b, "  - note: %s\n", mdText(authority.Caveat))
+	for _, row := range authorityRows(*finding.SigningAuthority) {
+		show := mdText
+		if row.verbatim {
+			show = mdCode
+		}
+		fmt.Fprintf(b, "  - %s\n", row.text(show))
 	}
 }
 

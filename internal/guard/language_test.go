@@ -132,6 +132,7 @@ var languageAllowlist = map[string]bool{
 // slip and is blind to exactly this one, because a Polish word stripped of its
 // diacritics is indistinguishable from ASCII noise.
 func TestTheRepositoryIsInEnglish(t *testing.T) {
+	t.Parallel()
 	tr, err := loadModule()
 	if err != nil {
 		t.Fatalf("the module could not be read: %v", err)

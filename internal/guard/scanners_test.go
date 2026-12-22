@@ -123,6 +123,7 @@ func semgrepFinding(severity string) any {
 // no file, a file that is not JSON, and a valid report that read no file at
 // all. Exit 2 for those, so they cannot pass for either a clean or a dirty tree.
 func TestTheSemgrepGateDecidesFromTheReport(t *testing.T) {
+	t.Parallel()
 	python := interpreter(t, "python3", "python")
 
 	cases := []struct {
@@ -191,6 +192,7 @@ func runScannerImage(t *testing.T, bash, digestFile, ids, digests string) (int, 
 // file itself is asked too, so a digest written there in a shape the script
 // refuses is found here rather than in the next pull request.
 func TestTheScannerImageScriptRunsOnlyTheRecordedImage(t *testing.T) {
+	t.Parallel()
 	bash := interpreter(t, "bash")
 	recorded := strings.TrimSpace(readRel(t, moduleRoot(t), scannerDigest))
 	const repository = "ghcr.io/google/osv-scanner-action@"

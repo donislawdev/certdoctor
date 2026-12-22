@@ -44,7 +44,7 @@ var authorityAllowlist = map[string]bool{
 	// document the run wrote, and report.Validate checks the holding and its
 	// lists again on what it read. Without the line a page written from a
 	// saved report would carry no signer where the run's page carried one.
-	"internal/adapter/render/decode.go": true,
+	"internal/adapter/render/decode_trust.go": true,
 }
 
 // TestNothingOutsideTheAllowlistJudgesASigningAuthority is the rule turned into
@@ -111,7 +111,7 @@ func TestTheAuthorityAllowlistNamesFilesThatExist(t *testing.T) {
 //
 // TWO ENTRIES, AND EACH IS THERE FOR A DIFFERENT REASON. authority.go is the one
 // place allowed to make the claim, so it is the one place allowed to word it.
-// finding.go holds the list of words itself, which cannot be written without
+// signing_authority.go holds the list of words itself, which cannot be written without
 // writing them.
 //
 // IT SKIPS TEST FILES for the reason OBS5 records, and the bench script is not
@@ -122,7 +122,7 @@ var accusationAllowlist = map[string]bool{
 	"internal/core/trust/authority.go": true,
 	// It holds the list of words itself, which cannot be written without
 	// writing them.
-	"internal/core/report/finding.go": true,
+	"internal/core/report/signing_authority.go": true,
 	// It is the list of PRODUCT NAMES, and one of them is "mitmproxy" - which
 	// begins with a word on the list. A product name is not a sentence, this
 	// file words nothing, and guard 30 above already refuses it the right to
@@ -148,7 +148,7 @@ var accusationAllowlist = map[string]bool{
 // exists to prevent, arriving here through the back door.
 func accusingWordsIn(t *testing.T, tr tree) []string {
 	t.Helper()
-	const declaredIn = "internal/core/report/finding.go"
+	const declaredIn = "internal/core/report/signing_authority.go"
 	var words []string
 	for _, sf := range tr.files {
 		if sf.rel != declaredIn {

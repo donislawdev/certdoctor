@@ -114,7 +114,7 @@ var waysOutItMustLeave = []wayOutCase{
 	{"the handshake's config, which verifies nothing on purpose", "internal/adapter/handshake/handshake.go", importsTLS + "var c = &tls.Config{InsecureSkipVerify: true, ServerName: \"x\"}\n", ""},
 	{"a chain built with the three flags", plantedFile, importsSyscall + "const noNetwork = 0x00000004 | 0x00000100 | 0x00002000\n\nfunc f() { _ = syscall.CertGetCertificateChain(0, nil, nil, 0, nil, noNetwork, 0, nil) }\n", ""},
 	{"the procedures a file is allowed", proxySettingFile, importsSyscall + "var p = syscall.NewLazyDLL(\"x\").NewProc(\"WinHttpGetIEProxyConfigForCurrentUser\")\n", ""},
-	{"the set widened the ways cli.go widens it", wideningFile, importsAllowed +
+	{"the set widened the ways permissions.go widens it", wideningFile, importsAllowed +
 		"type found struct{ Known []string }\n\n" +
 		"func f(t *allowed.Targets, host string, resolvers found, port string) {\n" +
 		"\t_ = t.Allow(host, allowed.ReasonTarget)\n" +

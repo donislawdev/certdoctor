@@ -16,7 +16,7 @@ import (
 // real document, so the sentence stops being prose.
 //
 // WHY IT IS WRITTEN OUT BY HAND rather than derived from the struct tags in
-// json.go. A schema generated from the structs would agree with the structs
+// the json files. A schema generated from the structs would agree with the structs
 // however wrong both were, which is the shape of a test that checks nothing.
 // Two independent declarations mean a rename has to be made twice, and the day
 // it is made once is the day this fails.

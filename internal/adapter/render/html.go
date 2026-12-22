@@ -93,19 +93,10 @@ func (h HTML) writeClosing(b *strings.Builder) {
 }
 
 // writeHeading says which build looked at what, when.
-//
-// THE TIMESTAMP IS THE ONE A PERSON CAN USE, not the one the machine readable
-// document carries. Terminal.writeHeading explains the split: nanoseconds exist
-// so two runs inside one second can be ordered by a program, and nobody reads
-// them. This page is read by a person, so it gets seconds.
 func (h HTML) writeHeading(b *strings.Builder, r report.Report) {
 	fmt.Fprintf(b, "<header>\n<h1>%s %s</h1>\n", htmlText(r.Tool.Name), htmlText(r.Tool.Version))
 	fmt.Fprintf(b, "<p class=\"target\">%s</p>\n", htmlText(r.Run.Target))
-	fmt.Fprintf(b, "<p class=\"meta\">%s - %s - privilege: %s - took %s</p>\n",
-		htmlText(r.Run.StartedAt.UTC().Format(time.RFC3339)),
-		htmlText(r.Run.Platform.OS+"/"+r.Run.Platform.Arch),
-		htmlText(string(r.Run.PrivilegeLevel)),
-		htmlText(r.Run.Duration.Round(time.Millisecond).String()))
+	fmt.Fprintf(b, "<p class=\"meta\">%s</p>\n", htmlText(runLine(r.Run)))
 	b.WriteString("</header>\n")
 }
 
@@ -340,28 +331,15 @@ func (h HTML) writeAuthority(b *strings.Builder, finding report.Finding) {
 	if finding.SigningAuthority == nil {
 		return
 	}
-	authority := finding.SigningAuthority
-	fmt.Fprintf(b, "<li>signed by: <code>%s</code></li>\n", htmlText(authority.Issuer))
-	fmt.Fprintf(b, "<li>evidence: leaf fingerprint <code>%s</code></li>\n", htmlText(authority.LeafFingerprint))
-	fmt.Fprintf(b, "<li>how widely this machine holds it: %s</li>\n", htmlText(string(authority.HeldBy)))
-	if len(authority.TrustingStores) > 0 {
-		fmt.Fprintf(b, "<li>held by: <code>%s</code></li>\n",
-			htmlText(strings.Join(authority.TrustingStores, ", ")))
-	}
-	if len(authority.RefusingStores) > 0 {
-		fmt.Fprintf(b, "<li>not held by: <code>%s</code></li>\n",
-			htmlText(strings.Join(authority.RefusingStores, ", ")))
-	}
-	if inspection := authority.Inspection; inspection != nil {
-		fmt.Fprintf(b, "<li>inspection product: %s, named in the issuer's %s</li>\n",
-			htmlText(inspection.Product), htmlText(inspection.MatchedAttribute))
-	}
-	// PRINTED LAST AND ALWAYS, the discipline inviolable rule 21 asks for: a
-	// heuristic names itself as one wherever it is shown. A page is the surface
-	// where that matters most, because a coloured block reads as a stronger
-	// claim than the same sentence in a line of console text.
-	if authority.Caveat != "" {
-		fmt.Fprintf(b, "<li class=\"caveat\">note: %s</li>\n", htmlText(authority.Caveat))
+	for _, row := range authorityRows(*finding.SigningAuthority) {
+		show, open := htmlText, "<li>"
+		if row.verbatim {
+			show = htmlCode
+		}
+		if row.caveat {
+			open = "<li class=\"caveat\">"
+		}
+		fmt.Fprintf(b, "%s%s</li>\n", open, row.text(show))
 	}
 }
 
@@ -478,6 +456,9 @@ func markerOf(s status.Status) string { return Of(s).Marker(GlyphUnicode) }
 // the quote as well means the break would be ugly rather than exploitable.
 // html.EscapeString covers &, <, >, the double quote and the single quote.
 func htmlText(s string) string { return html.EscapeString(visible(s)) }
+
+// htmlCode is htmlText for one atomic value - a name, a path, a fingerprint.
+func htmlCode(s string) string { return "<code>" + htmlText(s) + "</code>" }
 
 // stylesheet is the whole appearance of the page.
 //

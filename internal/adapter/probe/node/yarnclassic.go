@@ -54,7 +54,7 @@ func (r configReading) yarnClassic(node string, root bool) (trustSettings, strin
 	if why != "" {
 		return trustSettings{}, why
 	}
-	if strict, named := firstOf("strict-ssl", own...); named {
+	if strict, named := firstOf(keyStrictSSL, own...); named {
 		switch strict.value {
 		case false:
 			return offBy(strict, "false"), ""
@@ -71,7 +71,7 @@ func (r configReading) yarnClassic(node string, root bool) (trustSettings, strin
 // names, and ca only when there is no such file to read. An empty cafile is the
 // directory yarn starts in, which is no file either.
 func (r configReading) classicList(highestFirst []configLayer) (trustSettings, string) {
-	cafile, _ := firstOf("cafile", highestFirst...)
+	cafile, _ := firstOf(keyCAFile, highestFirst...)
 	if cafile.value == "" {
 		cafile.value = nil
 	}
@@ -86,7 +86,7 @@ func (r configReading) classicPlaces(prefix, name, node, home string,
 	read func(string) (configLayer, string)) ([]configLayer, string) {
 	variables := r.classicVariables(prefix)
 	user := filepath.Join(r.home, "."+name)
-	if named, _ := variables.own("userconfig"); named.value != nil && named.value != "" {
+	if named, _ := variables.own(keyUserConfig); named.value != nil && named.value != "" {
 		text, _ := named.value.(string)
 		if !absolute(text, r.platform) {
 			return nil, r.fromTheStart(named.said(), text)
@@ -151,7 +151,7 @@ func (r configReading) classicNpmrc(path string) (configLayer, string) {
 			}
 			v.value = out
 		}
-		if e.key == "cafile" && !isText {
+		if e.key == keyCAFile && !isText {
 			// normalizePath makes text of anything, so a cafile of null is a file of
 			// that name in the directory yarn starts in.
 			return nil, r.notAPath(v)

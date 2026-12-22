@@ -67,15 +67,6 @@ var skippedDirs = map[string]bool{
 	"vendor":         true,
 }
 
-// loadModule parses every Go file belonging to this module.
-func loadModule() (tree, error) {
-	root, modulePath, err := findModuleRoot()
-	if err != nil {
-		return tree{}, err
-	}
-	return loadTree(root, modulePath)
-}
-
 // loadTree is loadModule with the root supplied. The split exists so the walking
 // rules can be exercised against a fixture tree rather than only against this
 // repository, where the rule that matters most - skipping a nested module -

@@ -44,16 +44,16 @@ func (r managerRun) settingsFor(l launcher) (trustSettings, string) {
 // a cafile in the global one.
 func (r configReading) settingsOf(layers []configLayer) (trustSettings, string) {
 	var s trustSettings
-	strict := configValue{key: "strict-ssl", value: true}
+	strict := configValue{key: keyStrictSSL, value: true}
 	for _, layer := range layers {
 		for _, v := range layer {
 			var why string
 			switch v.key {
-			case "strict-ssl":
+			case keyStrictSSL:
 				strict = v
 			case "ca":
 				s.list, why = r.inlineList(v)
-			case "cafile":
+			case keyCAFile:
 				s.list, why = r.fileList(v, s.list)
 			}
 			if why != "" {
@@ -136,7 +136,7 @@ func (r configReading) fileList(v configValue, current *givenList) (*givenList, 
 	case !isText:
 		return nil, "cafile in " + v.from.where() + " is not a path, and npm stops on it"
 	}
-	path, why := r.pathOf("cafile", raw)
+	path, why := r.pathOf(keyCAFile, raw)
 	if why != "" {
 		return nil, why
 	}
@@ -148,7 +148,7 @@ func (r configReading) fileList(v configValue, current *givenList) (*givenList, 
 		return nil, fmt.Sprintf("%s, which cafile in %s names, could not be read by this program (%v)", path,
 			v.from.where(), err)
 	}
-	return &givenList{pem: []byte(text), file: path, from: v.from, key: "cafile"}, ""
+	return &givenList{pem: []byte(text), file: path, from: v.from, key: keyCAFile}, ""
 }
 
 // falsy is JavaScript's false for the values ini and JSON give.
@@ -186,5 +186,5 @@ func verificationOf(v configValue) (*report.VerificationOff, string) {
 	case v.from.variable != "":
 		return &report.VerificationOff{Setting: v.from.variable}, ""
 	}
-	return &report.VerificationOff{Setting: "strict-ssl", File: v.from.file}, ""
+	return &report.VerificationOff{Setting: keyStrictSSL, File: v.from.file}, ""
 }

@@ -207,11 +207,11 @@ func readStandardInput(env environment) ([]byte, *fault) {
 		return nil, configFault("--from - reads a saved report from standard input, and nothing is piped in. "+
 			"Pipe one in, as in %s --from - < report.json, or name the file", toolName)
 	case err != nil:
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	}
 	document, err := io.ReadAll(io.LimitReader(input, switches.MaxReport+1))
 	if err != nil {
-		return nil, configFault("standard input could not be read: %v", err)
+		return nil, unreadableStdin(err)
 	}
 	if len(document) > switches.MaxReport {
 		return nil, configFault("standard input carries more than %d MiB - more than any report %s writes - "+

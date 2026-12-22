@@ -50,23 +50,23 @@
 # worst sample of every axis and how many stand in each band.
 
 # Lines of code.
-function                       74
-functions-near-ceiling          9
+function                       50
+functions-near-ceiling          0
 test-function                 143
 test-functions-near-ceiling     4
-file                          704
-files-near-ceiling              2
+file                          440
+files-near-ceiling              0
 test-file                    1308
 test-files-near-ceiling         4
 
 # Levels deep.
 depth                           5
-depth-near-ceiling              6
+depth-near-ceiling              4
 test-depth                      5
 
 # Decision points.
 branches                       30
-branches-near-ceiling           4
+branches-near-ceiling           3
 
 # Arguments.
 arguments                       9

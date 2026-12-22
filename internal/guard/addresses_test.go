@@ -158,6 +158,7 @@ func checkAddresses(files []sourceFile) []Violation {
 
 // TestNoShippedFileNamesAHostNobodyAllowed is the guard on the tree.
 func TestNoShippedFileNamesAHostNobodyAllowed(t *testing.T) {
+	t.Parallel()
 	tr := mustLoadModule(t)
 	requireNoViolations(t, checkAddresses(shippedFiles(t, tr)), "an address nobody allowed")
 }

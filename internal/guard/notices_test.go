@@ -210,6 +210,7 @@ type listedPackage struct {
 // all of that and beside what go:embed takes in. What the C toolchain's linker
 // adds of its own is not in this tree, so it is not asked here.
 func TestTheNoticesCoverWhatTheBinaryLinks(t *testing.T) {
+	t.Parallel()
 	root, _, err := findModuleRoot()
 	if err != nil {
 		t.Fatalf("finding the module root: %v", err)

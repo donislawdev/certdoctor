@@ -1,11 +1,6 @@
 package report
 
-import (
-	"strings"
-
-	"github.com/donislawdev/certdoctor/internal/core/layer"
-	"github.com/donislawdev/certdoctor/internal/core/status"
-)
+import "github.com/donislawdev/certdoctor/internal/core/layer"
 
 // OlderSuiteClose ends L4's line about a server that completed a handshake
 // only with a cipher suite programs written in Go leave out - ADR159. It lives
@@ -27,10 +22,5 @@ const OlderSuiteClose = "other clients may still connect"
 // the warning about later stays last. Recognised by the close L4
 // writes it with, on a layer that warns.
 func olderSuite(results []LayerResult) (string, layer.ID, bool) {
-	for _, r := range results {
-		if r.ID == layer.TLS && r.Status == status.Warn && strings.HasSuffix(r.Detail, OlderSuiteClose) {
-			return period(r.Detail), r.ID, true
-		}
-	}
-	return "", "", false
+	return tlsWarning(results, OlderSuiteClose)
 }
