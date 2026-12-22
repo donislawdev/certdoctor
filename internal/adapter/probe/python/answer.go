@@ -95,7 +95,22 @@ import (
 // Configuration in src/pip/_internal/configuration.py of pip 26.3.1, and the
 // same in 20.0, 21.0 and 23.0.1, read 2026-12-15. pip 26 keeps the files apart
 // in _dictionary, older pips flatten them, so the script reads either shape.
+//
+// AND IT MAY START NO PROGRAM - OBS279. pip's truststore asks platform.system()
+// which system it is on. On Windows, Python 3.10 and 3.11 answer that by running
+// cmd.exe with the command ver, and 3.12 and later do it when Windows is slow to
+// answer over WMI - _win32_ver and _syscmd_ver in Lib/platform.py of the 3.10 to
+// 3.14 branches, read 2026-12-22 - and cmd.exe runs whatever is set up for every
+// Command Prompt first. An audit hook refuses it, PEP 578, from Python 3.8 on,
+// the names being those of CPython's table of audit events. Python then takes
+// the version from another place and the answer is the same: measured that day
+// on 3.10, 3.14 and 3.15, with WMI made to fail.
 const script = `import base64, json, os, ssl, sys
+def starts_nothing(event, args):
+    if event in ('subprocess.Popen', 'pty.spawn', '_winapi.CreateProcess') or event[:3] == 'os.' and event[3:] in ('system', 'startfile', 'exec', 'spawn', 'posix_spawn', 'fork', 'forkpty'):
+        raise OSError('this question starts no program')
+if hasattr(sys, 'addaudithook'):
+    sys.addaudithook(starts_nothing)
 c = ssl.create_default_context()
 p = ssl.get_default_verify_paths()
 answer = {

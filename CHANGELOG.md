@@ -247,6 +247,9 @@ This file records only what a person would notice by running the program. Intern
   Fedora's package.
 - On Windows, the row of a git set to use Schannel now takes the answer of this account's Windows
   store, and its command, the way the `curl` rows do. It used to say only that another row answers.
+- On Windows, checking the pip of a Python no longer makes that Python start `cmd.exe`. Python 3.10
+  and 3.11 did it every time and later releases now and then, to read the version of Windows, and
+  `cmd.exe` first runs whatever is set up to run with every Command Prompt.
 - Checking a Java trust store no longer leaves a folder in the temporary directory. The `keytool`
   Cert Doctor runs made one there, named `hsperfdata_` and your account name, or
   `.com_ibm_tools_attach` with IBM Semeru.
