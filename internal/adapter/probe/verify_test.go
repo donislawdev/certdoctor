@@ -18,7 +18,7 @@ import (
 
 // anchorAndLeaf mints a tiny chain so verification is exercised without a
 // network and without a fixture nobody can regenerate.
-func anchorAndLeaf(t *testing.T) (anchorPEM, leafDER []byte) {
+func anchorAndLeaf(t testing.TB) (anchorPEM, leafDER []byte) {
 	t.Helper()
 	return chainValid(t, atNoon().Add(-time.Hour), atNoon().Add(time.Hour))
 }
@@ -27,7 +27,7 @@ func anchorAndLeaf(t *testing.T) (anchorPEM, leafDER []byte) {
 // "out of date" and "not yet in date" can be produced on purpose rather than
 // waited for. It is the SAME minting code as the default above rather than a
 // copy of it - the shape OBS50 records, applied to a fixture.
-func chainValid(t *testing.T, notBefore, notAfter time.Time) (anchorPEM, leafDER []byte) {
+func chainValid(t testing.TB, notBefore, notAfter time.Time) (anchorPEM, leafDER []byte) {
 	t.Helper()
 	anchorDER, anchorKey := mint(t, "certdoctor test anchor", 1, nil, nil, true, notBefore, notAfter)
 	leafDER, _ = mint(t, "partner.test", 2, anchorDER, anchorKey, false, notBefore, notAfter)
@@ -45,7 +45,7 @@ func chainValid(t *testing.T, notBefore, notAfter time.Time) (anchorPEM, leafDER
 // tweak is how a test asks for a shape the three defaults do not cover - a name
 // constraint, say. It is variadic so that every existing call keeps reading as
 // the ordinary case.
-func mint(t *testing.T, commonName string, serial int64, parentDER []byte, parentKey *ecdsa.PrivateKey,
+func mint(t testing.TB, commonName string, serial int64, parentDER []byte, parentKey *ecdsa.PrivateKey,
 	isCA bool, notBefore, notAfter time.Time, tweak ...func(*x509.Certificate)) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
 
@@ -58,7 +58,7 @@ func mint(t *testing.T, commonName string, serial int64, parentDER []byte, paren
 
 // mintFor is mint for a key the caller already holds - two certificates for one
 // key and one name are how an authority signed by two others looks.
-func mintFor(t *testing.T, key *ecdsa.PrivateKey, commonName string, serial int64, parentDER []byte,
+func mintFor(t testing.TB, key *ecdsa.PrivateKey, commonName string, serial int64, parentDER []byte,
 	parentKey *ecdsa.PrivateKey, isCA bool, notBefore, notAfter time.Time, tweak ...func(*x509.Certificate)) []byte {
 	t.Helper()
 	template := &x509.Certificate{
@@ -97,7 +97,7 @@ func mintFor(t *testing.T, key *ecdsa.PrivateKey, commonName string, serial int6
 }
 
 // bundleOf writes certificates out the way a trust store on disk holds them.
-func bundleOf(t *testing.T, ders ...[]byte) []byte {
+func bundleOf(t testing.TB, ders ...[]byte) []byte {
 	t.Helper()
 	var bundle bytes.Buffer
 	for _, der := range ders {

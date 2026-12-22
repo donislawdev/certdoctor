@@ -15,7 +15,8 @@ import (
 // from the frozen table, and a code that is not one of the three reporting
 // codes leaves standard output untouched. Those two together are the whole
 // contract a pipeline depends on, and neither of them can be established by
-// listing the cases somebody thought of.
+// listing the cases somebody thought of. And nothing panics on the way, which
+// has to be asked for: guarded turns a panic into a declared code.
 //
 // WHY IT IS SAFE TO RUN. The environment handed in cannot reach a clock, a
 // terminal or a file system, so no input can make this target create a file,
@@ -24,9 +25,7 @@ import (
 // file in it.
 //
 // The seed corpus goes into the repository, so an ordinary go test walks
-// everything ever found here even though the fuzzing engine itself is not run
-// in CI - it searches without end, and that is a thing to run by hand with a
-// budget rather than on every push.
+// everything ever found here, and tools/fuzz.sh searches for more in CI.
 func FuzzCommandLineAlwaysEndsWithADeclaredCode(f *testing.F) {
 	seeds := [][]string{
 		{"https://example.com"},
@@ -55,6 +54,12 @@ func FuzzCommandLineAlwaysEndsWithADeclaredCode(f *testing.F) {
 		{"--from", ""},
 		{"--from", savedPath, "https://example.com"},
 		{"--from", savedPath, "--redact", "--timeout", "5"},
+		{"tool"},
+		{"tool", "--help"},
+		{"tool", "jwt", "--file", savedPath},
+		{"tool", "cert", "--json", "--no-color"},
+		{"tool", "noproxy", "--file", savedPath, "--address-file", savedPath},
+		{"tool", "csr", "--request", "-", "--format", "json"},
 	}
 	for _, seed := range seeds {
 		f.Add(strings.Join(seed, "\n"))
@@ -69,6 +74,9 @@ func FuzzCommandLineAlwaysEndsWithADeclaredCode(f *testing.F) {
 
 		if !h.code.Valid() {
 			t.Fatalf("%q ended with %d, which is not in the frozen table", args, h.code.Int())
+		}
+		if strings.Contains(h.stderr.String(), panicked) {
+			t.Fatalf("%q panicked: %s", args, h.stderr.String())
 		}
 
 		reports := h.code == exitcode.OK || h.code == exitcode.Diagnosis || h.code == exitcode.Inconclusive

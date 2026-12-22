@@ -17,7 +17,7 @@ import (
 )
 
 // testRequest is a certificate signing request for cli.example.test, as DER.
-func testRequest(t *testing.T) []byte {
+func testRequest(t testing.TB) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

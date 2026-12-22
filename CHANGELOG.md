@@ -235,6 +235,12 @@ This file records only what a person would notice by running the program. Intern
   Fedora's package.
 - On Windows, the row of a git set to use Schannel now takes the answer of this account's Windows
   store, and its command, the way the `curl` rows do. It used to say only that another row answers.
+- Checking a Java trust store no longer leaves a folder in the temporary directory. The `keytool`
+  Cert Doctor runs made one there, named `hsperfdata_` and your account name, or
+  `.com_ibm_tools_attach` with IBM Semeru.
+- `certdoctor tool cert --json` shows a byte that is not text, in an address a certificate names for
+  its issuer, OCSP or revocation list, the way the terminal shows it. It used to put a replacement
+  character there, so the two gave different addresses for one certificate.
 
 ## [0.3.0] - 2026-11-18
 

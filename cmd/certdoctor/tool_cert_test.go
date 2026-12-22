@@ -20,7 +20,7 @@ import (
 
 // testCertificate is a self-signed certificate valid around the harness's
 // clock, as DER.
-func testCertificate(t *testing.T) []byte {
+func testCertificate(t testing.TB) []byte {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

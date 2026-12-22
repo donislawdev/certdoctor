@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
+	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
 
 // Certificate is one certificate as Data carries it. The names the report's
@@ -60,9 +61,9 @@ func describe(e entry) Certificate {
 		SerialNumber:          serialHex(c),
 		NotBefore:             c.NotBefore.UTC().Format(time.RFC3339),
 		NotAfter:              c.NotAfter.UTC().Format(time.RFC3339),
-		DNSNames:              orEmpty(c.DNSNames),
+		DNSNames:              texts(c.DNSNames),
 		IPAddresses:           addresses(c),
-		EmailAddresses:        orEmpty(c.EmailAddresses),
+		EmailAddresses:        texts(c.EmailAddresses),
 		URIs:                  uris(c),
 		IsCA:                  c.IsCA,
 		MaxPathLength:         pathLength(c),
@@ -76,9 +77,9 @@ func describe(e entry) Certificate {
 		SPKISHA256:            spkiPin(c),
 		SubjectKeyID:          hexOrNull(c.SubjectKeyId),
 		AuthorityKeyID:        hexOrNull(c.AuthorityKeyId),
-		IssuingCertificateURL: orEmpty(c.IssuingCertificateURL),
-		OCSPServers:           orEmpty(c.OCSPServer),
-		CRLDistributionPoints: orEmpty(c.CRLDistributionPoints),
+		IssuingCertificateURL: texts(c.IssuingCertificateURL),
+		OCSPServers:           texts(c.OCSPServer),
+		CRLDistributionPoints: texts(c.CRLDistributionPoints),
 	}
 }
 
@@ -104,8 +105,15 @@ func serialHex(c *x509.Certificate) string {
 	return hex.EncodeToString(c.SerialNumber.Bytes())
 }
 
-func orEmpty(list []string) []string {
-	return append([]string{}, list...)
+// texts is what the certificate says in a list, as text. The library checks
+// that a host name and an e-mail address are ASCII, and takes the addresses of
+// the issuer, OCSP and the revocation list as whatever bytes stand there.
+func texts(list []string) []string {
+	out := []string{}
+	for _, s := range list {
+		out = append(out, spec.AsText(s))
+	}
+	return out
 }
 
 func hexOrNull(b []byte) *string {

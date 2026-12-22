@@ -1,0 +1,94 @@
+# Looks for an input that breaks this program.
+#
+# Everything this program reads was written by somebody else: a proxy's answer,
+# a certificate, a PAC script, another program's settings. Each of its readers
+# has a fuzz test, which says what must hold whatever arrives. ci.yml runs those
+# tests on the inputs already known. This looks for new ones, in two lengths:
+#
+#   on a pull request, ten seconds a target, from the inputs in the repository -
+#   enough to catch a reader that a change has just broken,
+#
+#   twice a week on main, four minutes a target, from everything earlier runs
+#   have found - which is where the rare input turns up.
+#
+# A RED RUN IS A DEFECT, THOUGH NOT ALWAYS ONE THE PULL REQUEST BROUGHT IN. The
+# search is random, so it can find today what was wrong for a year. The log ends
+# with the input itself: commit it under the name printed there, with the fix,
+# and every later test run tries it first.
+name: fuzz
+
+on:
+  pull_request:
+  schedule:
+    # Monday and Thursday, 04:17 UTC. Twice rather than once, because GitHub
+    # drops a cache nobody has read for seven days, and a weekly run would find
+    # its own inputs gone whenever it started a minute later than the last.
+    - cron: "17 4 * * 1,4"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each target
+        default: "240"
+
+permissions:
+  contents: read
+
+# A push to a pull request makes the run before it pointless. A run on main is
+# left to finish, or the inputs it found would be lost.
+concurrency:
+  group: fuzz-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: fuzz (part ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # Another part is another number here and nothing else: the script is
+        # told how many there are by the matrix itself, so no target can fall
+        # between two numbers that disagree.
+        part: [1, 2, 3, 4]
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: set up go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # The inputs found earlier live inside Go's build cache. The cache this
+          # action keeps would bring back whichever ones it happened to hold when
+          # it was last written, so the step below is the only one that does.
+          cache: false
+
+      # A search that cannot see a broken promise reports a clean tree for ever.
+      - name: the script sees a promise that is broken on purpose
+        if: strategy.job-index == 0
+        run: bash tools/fuzz.sh --canary
+
+      - name: the inputs earlier runs found
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: fuzz-inputs-${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: fuzz-inputs-${{ matrix.part }}-
+
+      - name: search
+        env:
+          EACH: ${{ github.event_name == 'pull_request' && '10' || inputs.seconds || '240' }}
+          PART: ${{ strategy.job-index }}/${{ strategy.job-total }}
+        run: bash tools/fuzz.sh "$EACH" "$PART"
+
+      # After a red run too. The inputs that led to the defect are the best place
+      # to start the next search from.
+      - name: keep what was found
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: fuzz-inputs-${{ matrix.part }}-${{ github.run_id }}

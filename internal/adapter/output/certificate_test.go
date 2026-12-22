@@ -35,6 +35,7 @@ func TestASavedCertificateReplacesOnlyAFileThatIsOneCertificate(t *testing.T) {
 		{"one certificate, as an earlier run saved it", aPEM(1), false},
 		{"one certificate between blank lines and CRLF", append([]byte("\r\n\r\n"), bytes.ReplaceAll(aPEM(1), []byte("\n"), []byte("\r\n"))...), false},
 		{"two certificates, as a bundle holds them", append(aPEM(1), aPEM(2)...), true},
+		{"a damaged certificate and a whole one after it", append(aPEM(1)[:32:32], append([]byte("\n"), aPEM(2)...)...), true},
 		{"a private key", key, true},
 		{"words before the certificate", append([]byte("Bag Attributes\n"), aPEM(1)...), true},
 		{"words after the certificate", append(aPEM(1), []byte("# trailing\n")...), true},

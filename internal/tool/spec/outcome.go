@@ -1,7 +1,10 @@
 package spec
 
 import (
+	"fmt"
 	"sort"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/donislawdev/certdoctor/internal/core/status"
 )
@@ -109,4 +112,34 @@ func SortChecks(checks []Check, order []string) []Check {
 		return sa < sb || sa == sb && oa < ob
 	})
 	return checks
+}
+
+// AsText is s with every byte that is not text spelled out as \x80, and
+// everything else exactly as it is. Whatever a tool or the report says goes
+// through it, wherever the words came from outside.
+//
+// ONE SPELLING, IN ONE PLACE, because several surfaces have to say the same
+// thing about the same byte. encoding/json swaps such a byte for U+FFFD and
+// returns no error, so a --json document would name a value nobody has while
+// the terminal, in the same run, shows what is really there.
+//
+// IT IS NARROWER THAN WHAT A TERMINAL NEEDS, on purpose. A terminal acts on an
+// escape sequence or a bidirectional override, so the renderer defuses those as
+// well. A reader of JSON gets them back as the characters that were there.
+func AsText(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			fmt.Fprintf(&b, `\x%02x`, s[i])
+		} else {
+			b.WriteString(s[i : i+size])
+		}
+		i += size
+	}
+	return b.String()
 }

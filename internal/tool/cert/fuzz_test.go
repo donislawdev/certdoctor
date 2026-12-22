@@ -1,6 +1,7 @@
 package cert
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -33,8 +34,14 @@ func FuzzDecode(f *testing.F) {
 			}
 			return
 		}
-		if _, err := json.Marshal(out.Data); err != nil {
+		data, err := json.Marshal(out.Data)
+		if err != nil {
 			t.Fatalf("the data does not marshal: %v", err)
+		}
+		// The encoder writes this escape only in place of a byte that is not
+		// text, and the character itself as it stands.
+		if bytes.Contains(data, []byte(`\ufffd`)) {
+			t.Fatalf("the data carries bytes that are not text: %s", data)
 		}
 		words := append([]string{}, out.Notes...)
 		for _, c := range out.Checks {
