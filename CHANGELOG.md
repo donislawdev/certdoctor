@@ -56,6 +56,21 @@ This file records only what a person would notice by running the program. Intern
   uses depends on the directory it is started in. An npm older than 8, a `ca` set in an
   `npm_config_ca` variable, or a configuration Cert Doctor cannot read the way npm would gives a
   row that says why it was not judged.
+- The trust matrix has a row for every `yarn` and `pnpm` on PATH too. Yarn 1 and 4 and pnpm 8 to 11
+  trust what the node they run on trusts, so without a list of their own their row gives that node's
+  answer and points at its command. pnpm 12 is a program of its own that trusts this machine's store,
+  so its row points there, and the certificates `NODE_EXTRA_CA_CERTS` names still count for it. One
+  given a list - `cafile` or `ca` for yarn 1 and pnpm, `httpsCaFilePath` for yarn 4 - is judged by
+  that list, and for a file its row gives the command that appends the certificate to it.
+  `strict-ssl` or `enableStrictSsl` set to false is named as a program that checks no certificate.
+  Each release is read by its own rules, because they differ: yarn 4 reads no `.npmrc`, and yarn 1
+  ignores `strict-ssl=false` there. Cert Doctor reads which version it is from the installed files
+  and never starts yarn or pnpm. Yarn 2 and 3, and a pnpm started through Corepack, which starts
+  the version each project names, get a row that says why they were not judged. A yarn started
+  through Corepack is judged when nothing set on this machine would make its versions differ.
+- pnpm 12 refuses a server whose own certificate says it is a certificate authority, as a
+  self-signed certificate made for a development server often does, whatever list it is given. Its
+  row names that rule and gives no command, because no certificate added to a store would help.
 
 ### Changed
 

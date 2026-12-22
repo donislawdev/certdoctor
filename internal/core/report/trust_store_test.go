@@ -697,11 +697,12 @@ func anNpmOnItsNode() TrustStore {
 	}
 }
 
-// AN npm ROW MAY POINT AT ITS NODE, AND NO OTHER ROW MAY - ADR173. The accepted
+// THE ROWS OF npm, yarn AND pnpm MAY POINT AT THEIR NODE, AND NO OTHER ROW MAY -
+// ADR173 and ADR177. The accepted
 // shapes come first, so a contract refusing every pointer at a node, or every
 // command beside npm's compiled-in list, fails here as surely as one accepting
 // the refusals below.
-func TestOnlyAnNpmRowPointsAtItsNode(t *testing.T) {
+func TestOnlyAPackageManagersRowPointsAtItsNode(t *testing.T) {
 	store := anNpmOnItsNode()
 	if got := store.breach(); got != "" {
 		t.Fatalf("an npm row pointing at its node was refused: %q", got)
@@ -712,12 +713,25 @@ func TestOnlyAnNpmRowPointsAtItsNode(t *testing.T) {
 	if got := judged.breach(); got != "" {
 		t.Fatalf("an npm row judging its node's list with the node's command was refused: %q", got)
 	}
+	// yarn AND pnpm RUN INSIDE node TOO, and may point where npm may - ADR177.
+	for _, runtime := range []string{RuntimeYarn, RuntimePnpm} {
+		other := anNpmOnItsNode()
+		other.Runtime = runtime
+		if got := other.breach(); got != "" {
+			t.Errorf("a %s row pointing at its node was refused: %q", runtime, got)
+		}
+		again := judged
+		again.Runtime = runtime
+		if got := again.breach(); got != "" {
+			t.Errorf("a %s row judging its node's list with the node's command was refused: %q", runtime, got)
+		}
+	}
 	cases := []struct {
 		name  string
 		spoil func(*TrustStore)
 		says  string
 	}{
-		{"a node row pointing at a node", func(s *TrustStore) { s.Runtime = RuntimeNode }, "or for npm the node"},
+		{"a node row pointing at a node", func(s *TrustStore) { s.Runtime = RuntimeNode }, "or for a package manager the node"},
 		{"no node named", func(s *TrustStore) { s.DefersTo.Instance = "" }, "without saying which node"},
 		{"a list of its own beside the pointer", func(s *TrustStore) {
 			s.StoreForm, s.StorePath = StoreFile, `C:\Users\jdoe\certs\npm.pem`

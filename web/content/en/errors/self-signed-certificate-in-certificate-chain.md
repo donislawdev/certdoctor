@@ -39,7 +39,7 @@ Each node row is judged by the list that `node` binary trusts, and its command d
 
 ## Fix it
 
-- Node.js and npm - [NODE_EXTRA_CA_CERTS and NODE_USE_SYSTEM_CA](/guides/node-extra-ca-certs/)
+- Node.js, npm, yarn and pnpm - [NODE_EXTRA_CA_CERTS and NODE_USE_SYSTEM_CA](/guides/node-extra-ca-certs/)
 - git - [Git and SSL certificates](/guides/git-ssl-certificate/)
 - Python and pip - [Python and pip certificates](/guides/python-pip-certificates/)
 - Getting the company root - [TLS inspection](/guides/tls-inspection-corporate-proxy/)

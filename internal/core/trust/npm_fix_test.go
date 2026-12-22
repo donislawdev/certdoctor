@@ -71,7 +71,7 @@ func TestAnNpmWithAnInlineListGetsNoCommand(t *testing.T) {
 	if fix != nil {
 		t.Fatalf("a command %q edits .npmrc as if it were a certificate file", fix.Command)
 	}
-	if withheld != npmInlineList {
+	if withheld != inlineListOf("npm") {
 		t.Errorf("the row says %q, want the sentence about ca", withheld)
 	}
 	// The canary: the same row with its list from cafile does get one, so the
@@ -79,6 +79,62 @@ func TestAnNpmWithAnInlineListGetsNoCommand(t *testing.T) {
 	if fix, _ := fixFor(anNpmWithACAFile(t), true, false, aMachine()); fix == nil {
 		t.Error("the canary failed: an npm with a cafile got no command either")
 	}
+}
+
+// yarn AND pnpm TAKE npm's RULES UNDER THEIR OWN NAMES - ADR177. A list pnpm 12
+// put together from ca and cafile has a file to add to, so it gets the command
+// that ca alone does not.
+func TestYarnAndPnpmGetTheCommandsNpmDoes(t *testing.T) {
+	cases := []struct {
+		runtime, says string
+		selected      []string
+		command       bool
+	}{
+		{report.RuntimeYarn, "yarn reads this file each time it starts", []string{"PATH", "httpsCaFilePath"}, true},
+		{report.RuntimePnpm, "pnpm reads this file each time it starts", []string{"PATH", "cafile"}, true},
+		{report.RuntimePnpm, "pnpm reads this file each time it starts", []string{"PATH", "cafile", "ca"}, true},
+		{report.RuntimeYarn, "yarn's list is written into this file as the value of ca", []string{"PATH", "ca"}, false},
+		{report.RuntimePnpm, "pnpm's list is written into this file as the value of ca", []string{"PATH", "ca"}, false},
+	}
+	for _, c := range cases {
+		store := aRefusedStore(c.runtime, npmCmd, `C:\Users\jdoe\certs\corporate.pem`)
+		store.SelectedBy = c.selected
+		fix, said := fixFor(checked(t, store), true, false, aMachine())
+		if (fix != nil) != c.command {
+			t.Errorf("%s chosen by %q got the command %+v", c.runtime, c.selected, fix)
+			continue
+		}
+		if fix != nil {
+			said = fix.Caveat
+		}
+		if !strings.Contains(said, c.says) {
+			t.Errorf("%s chosen by %q says %q, want %q", c.runtime, c.selected, said, c.says)
+		}
+	}
+}
+
+// A pnpm 12 THAT REFUSES THE SERVER'S CERTIFICATE ITSELF SAYS WHICH RULE BROKE,
+// and takes the store's refusal in its place when the store refuses too - the
+// rule is then not what stands in the way first.
+func TestAPnpmsOwnRefusalNamesTheRuleUntilTheStoreRefuses(t *testing.T) {
+	const rule = "the server's own certificate says it is a certificate authority"
+	no, yes := false, true
+	pnpm := checked(t, report.TrustStore{Runtime: report.RuntimePnpm, Instance: "/usr/local/bin/pnpm",
+		SelectedBy: []string{"PATH"}, StoreForm: report.StoreSystem, DefersTo: &thisAccountsStore,
+		TrustsPresentedChain: &no, TrustFailure: report.NonconformingCertificate, RefusalDetail: rule})
+	trusting := aPlatformStore(report.InstanceCurrentUser)
+	trusting.TrustsPresentedChain, trusting.TrustFailure = &yes, ""
+	settled := settleDeferred([]row{{store: trusting}, {store: pnpm}}, false)[1]
+	if settled.store.TrustFailure != report.NonconformingCertificate || !strings.Contains(settled.summary, rule) {
+		t.Errorf("a store that trusts the chain left %q saying %q", settled.store.TrustFailure, settled.summary)
+	}
+	checked(t, settled.store)
+	settled = settleDeferred([]row{{store: aPlatformStore(report.InstanceCurrentUser)}, {store: pnpm}}, false)[1]
+	if settled.store.TrustFailure != report.UnknownAuthority || settled.store.RefusalDetail != "" ||
+		strings.Contains(settled.summary, rule) {
+		t.Errorf("a store that refuses left %+v saying %q", settled.store, settled.summary)
+	}
+	checked(t, settled.store)
 }
 
 // AN npm POINTING AT ITS NODE TAKES THE NODE ROW'S COMMAND, written there once,

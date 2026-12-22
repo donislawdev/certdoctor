@@ -104,6 +104,8 @@ LABELS = {
     "curl": "curl",
     "node": "Node.js",
     "npm": "npm",
+    "yarn": "yarn",
+    "pnpm": "pnpm",
     "python": "Python",
     "pip": "pip",
     "dotnet": ".NET",
@@ -247,7 +249,7 @@ def draw_chips(pen: ImageDraw.ImageDraw, asked: list[str], top: int) -> int:
     for store in asked:
         label = LABELS[store]
         if x > MARGIN and x + pen.textlength(label, font=chip) + 28 > MARGIN + LEFT_WIDTH:
-            x, middle = MARGIN, middle + 44
+            x, middle = MARGIN, middle + 42
         x = pill(pen, x, middle, label, chip, INK, SURFACE, EDGE) + 8
     return middle + (chip.size + 16) // 2
 
@@ -256,7 +258,7 @@ def draw_left(picture: Image.Image, pen: ImageDraw.ImageDraw, asked: list[str]) 
     draw_brand(picture, pen)
 
     headline = fitting(pen, [line for line, _ in HEADLINE], True, 64, LEFT_WIDTH)
-    y = MARGIN + 88
+    y = MARGIN + 80
     for line, ink in HEADLINE:
         pen.text((MARGIN - 3, y), line, font=headline, fill=ink)
         y += int(headline.size * 1.12)

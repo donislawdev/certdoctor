@@ -13,7 +13,7 @@ Node.js ma własną listę urzędów głównych, wkompilowaną w binarkę. Nie c
 - `NODE_USE_SYSTEM_CA=1` dokłada certyfikaty, którym ufa system operacyjny. Czyta ją Node.js od v22.19.0 i od v24.6.0, a żadna wersja v23.
 - `NODE_EXTRA_CA_CERTS` wskazuje plik PEM, którego certyfikaty są dokładane.
 
-Node.js czyta obie przy starcie, więc `node`, który już działa - serwer języka w edytorze, obserwator plików - trzyma starą listę, dopóki nie zostanie uruchomiony ponownie. npm działa na Node.js, więc zmienne docierają też do niego - chyba że konfiguracja npm daje mu własną listę. `cafile` albo `ca` w pliku `.npmrc` zastępuje każdą listę, której ufałby Node.js, łącznie z tymi dwiema zmiennymi.
+Node.js czyta obie przy starcie, więc `node`, który już działa - serwer języka w edytorze, obserwator plików - trzyma starą listę, dopóki nie zostanie uruchomiony ponownie. npm działa na Node.js, więc zmienne docierają też do niego - chyba że konfiguracja npm daje mu własną listę. `cafile` albo `ca` w pliku `.npmrc` zastępuje każdą listę, której ufałby Node.js, łącznie z tymi dwiema zmiennymi. Tak samo jest z yarnem i z pnpm do wersji 11. pnpm 12 nie działa na Node.js: ufa magazynowi tej maszyny i dodaje do niego certyfikaty wskazane przez `NODE_EXTRA_CA_CERTS`.
 
 ## Zobacz, czego potrzebuje każdy node
 
@@ -36,7 +36,7 @@ export NODE_USE_SYSTEM_CA=1
 
 Otwórz potem nowy terminal: `setx` dociera tylko do okien otwartych po jego uruchomieniu.
 
-Każdy `npm` w PATH też dostaje wiersz. npm bez własnej listy wskazuje wiersz node'a, na którym działa, i to polecenie tamtego wiersza trzeba uruchomić. npm z ustawionym `cafile` jest oceniany wyłącznie według tego pliku, a jego polecenie dopisuje do niego certyfikat główny.
+Każdy `npm`, `yarn` i `pnpm` w PATH też dostaje wiersz. Ten bez własnej listy wskazuje wiersz node'a, na którym działa, i to polecenie tamtego wiersza trzeba uruchomić. Ten z własnym plikiem - `cafile`, a w yarnie 4 `httpsCaFilePath` - jest oceniany według tego pliku, a jego polecenie dopisuje do niego certyfikat główny. [Które ustawienia czyta każda wersja](/docs/trust-matrix/), mówi strona o macierzy zaufania.
 
 ## Czego nie robić
 

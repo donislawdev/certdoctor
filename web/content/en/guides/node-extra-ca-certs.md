@@ -13,7 +13,7 @@ Node.js carries its own list of root authorities, compiled into the binary. It d
 - `NODE_USE_SYSTEM_CA=1` adds the certificates the operating system trusts. It is read by Node.js from v22.19.0 and v24.6.0 on, and by no v23.
 - `NODE_EXTRA_CA_CERTS` names a PEM file whose certificates are added.
 
-Node.js reads both when it starts, so a `node` already running - an editor's language server, a watcher - keeps the old list until it is restarted. npm runs on Node.js, so the variables reach it too - unless npm's configuration gives it a list of its own. `cafile` or `ca` in an `.npmrc` file replaces every list Node.js would trust, these two variables included.
+Node.js reads both when it starts, so a `node` already running - an editor's language server, a watcher - keeps the old list until it is restarted. npm runs on Node.js, so the variables reach it too - unless npm's configuration gives it a list of its own. `cafile` or `ca` in an `.npmrc` file replaces every list Node.js would trust, these two variables included. The same holds for yarn, and for pnpm up to version 11. pnpm 12 does not run on Node.js: it trusts this machine's own store and adds the certificates `NODE_EXTRA_CA_CERTS` names.
 
 ## See what each node needs
 
@@ -36,7 +36,7 @@ export NODE_USE_SYSTEM_CA=1
 
 Open a new terminal afterwards: `setx` reaches only windows opened after it ran.
 
-Every `npm` on PATH gets a row too. An npm with no list of its own points at the row of the node it runs on, and that row's command is the one to run. An npm with `cafile` set is judged by that file alone, and its command appends the root to it.
+Every `npm`, `yarn` and `pnpm` on PATH gets a row too. One with no list of its own points at the row of the node it runs on, and that row's command is the one to run. One given a file of its own - `cafile`, or `httpsCaFilePath` in yarn 4 - is judged by that file, and its command appends the root to it. [Which settings each version reads](/docs/trust-matrix/) is on the trust matrix page.
 
 ## What not to do
 

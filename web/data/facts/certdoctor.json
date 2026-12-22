@@ -270,6 +270,8 @@
     "curl",
     "node",
     "npm",
+    "yarn",
+    "pnpm",
     "python",
     "pip",
     "dotnet",

@@ -38,6 +38,6 @@ Then use the commands the trust matrix printed for each store that refuses.
 |---|---|
 | Java, Maven, Gradle | [Java cacerts and keytool](/guides/java-cacerts-keytool/) |
 | git | [Git and SSL certificates](/guides/git-ssl-certificate/) |
-| Node.js, npm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
+| Node.js, npm, yarn, pnpm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
 | Python, pip | [Python and pip certificates](/guides/python-pip-certificates/) |
 | Docker images, Linux | [The Linux CA bundle](/guides/linux-ca-bundle/) |

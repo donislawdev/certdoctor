@@ -242,6 +242,22 @@ func sameBundle(ports Ports, id string, bundles []string) string {
 	return ""
 }
 
+// PlatformBundle names the instance of the platform store a program reads when it
+// takes the first of these files that is there, or says why it reads another
+// file than that store's row - ADR177, for pnpm 12, which looks for the file
+// itself instead of being built to one.
+func PlatformBundle(ports Ports, candidates []string) (instance, why string) {
+	own, _, _ := FirstBundle(ports.Source, candidates)
+	chosen, _, _ := FirstBundle(ports.Source, LinuxBundles)
+	switch {
+	case own == "" || chosen == "":
+		return "", "no CA bundle is at any of the places it is looked for"
+	case own != chosen && Resolved(ports.Resolve, own) != Resolved(ports.Resolve, chosen):
+		return "", fmt.Sprintf("it reads %s, and the platform's own store here is %s, which is not the same file", own, chosen)
+	}
+	return Distribution(ports.Source, LinuxReleases), ""
+}
+
 // knownDistributions names a table's distributions in a sentence, in a fixed
 // order.
 func knownDistributions(builds Builds) string {

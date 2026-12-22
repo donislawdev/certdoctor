@@ -90,7 +90,8 @@ func refusedByTheStore(store, target report.TrustStore, name string) row {
 	store.TrustsPresentedChain = &refused
 	store.TrustFailure = target.TrustFailure
 	store.TrustAnchorCount = target.TrustAnchorCount
-	store.NotAssessed = ""
+	// THE DETAIL WAS ABOUT THE RUNTIME'S OWN REFUSAL, which the store's replaces.
+	store.NotAssessed, store.RefusalDetail = "", ""
 	return row{store: store, summary: report.StoreOpening(store, report.StoreAnchors(store.TrustAnchorCount)) +
 		fmt.Sprintf(" - it judges by %s, which refuses it%s", name, refusedFor(store, ", because "))}
 }
@@ -105,8 +106,11 @@ func refusedByTheRuntime(store report.TrustStore, target *report.TrustStore) row
 	if target != nil && target.TrustsPresentedChain != nil {
 		store.TrustAnchorCount = target.TrustAnchorCount
 	}
-	summary := fmt.Sprintf("%s %s does NOT accept the presented chain - %s", store.Runtime, store.Instance,
-		store.TrustFailure.Meaning())
+	reason := store.TrustFailure.Meaning()
+	if store.RefusalDetail != "" {
+		reason = store.RefusalDetail
+	}
+	summary := fmt.Sprintf("%s %s does NOT accept the presented chain - %s", store.Runtime, store.Instance, reason)
 	if tolerate := tolerationOf(store); tolerate != "" {
 		summary += " - " + tolerate
 	}

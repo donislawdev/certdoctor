@@ -31,23 +31,22 @@ func Probe(source file.Source, resolve file.Resolve, start func(withheld ...stri
 	return func(ctx context.Context, chain [][]byte) ([]report.TrustStore, error) {
 		// THE WALK IS CONSUMED, NOT WRITTEN - probe.Binaries, OBS50. A row per
 		// binary, like git's in ADR74: two node on PATH are two answers.
+		//
+		// NO node IS NOT AN ERROR - docs/20 rule 1. It is not a fact about trust,
+		// and a package manager found without one still gets its row below.
 		binaries := probe.Binaries(source, resolve, pathDirs, "node.exe", "node")
-		if len(binaries) == 0 {
-			// NOT AN ERROR - docs/20 rule 1. No node is not a fact about trust.
-			return nil, nil
-		}
 		// The deferral's rpm runs through the same runner and loses the same
 		// variables, which a child may always do.
 		ports := probe.Ports{Source: source, Resolve: resolve, Run: start(withheld...)}
-		stores := make([]report.TrustStore, 0, len(binaries))
+		var stores []report.TrustStore
 		for _, binary := range binaries {
 			stores = append(stores, storeFor(ctx, ports, binary, env, chain, now()))
 		}
-		// THE npm ROWS COME FROM HERE, because the row an npm points at is one of
-		// these - ADR173. An npm with no node on PATH has none to run on.
-		npm := npmRun{ctx: ctx, ports: ports, env: env, reading: newNpmReading(ports, env), chain: chain,
+		// THE ROWS OF THE PACKAGE MANAGERS COME FROM HERE, because the row one of
+		// them points at is one of these - ADR173 for npm, ADR177 for yarn and pnpm.
+		managers := managerRun{ctx: ctx, ports: ports, env: env, reading: newConfigReading(ports, env), chain: chain,
 			now: now(), nodes: stores}
-		return append(stores, npm.rows(pathDirs)...), nil
+		return append(stores, managers.rows(pathDirs)...), nil
 	}
 }
 
