@@ -77,8 +77,10 @@ its own under `tools`, and Chocolatey's shim puts `certdoctor` on `PATH`.
 **No package ends a running program** - a diagnosis in progress is cut off by
 nothing.
 
-The CI job `the Chocolatey packages install and leave` renders the packages of
-the latest release, asks the renderer to refuse what looks fine and is wrong,
+The job `the Chocolatey packages install and leave`, in
+`.github/workflows/packages.yml`, runs when something in this directory or a
+script it uses changes, and after a release is published. It renders the packages
+of the latest release, asks the renderer to refuse what looks fine and is wrong,
 and installs and removes both Chocolatey packages with
 `.github/scripts/check_chocolatey_packages.ps1`. WinGet is not on the runner, so
 both manifests are validated and installed by hand before every submission.
