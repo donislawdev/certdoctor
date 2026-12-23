@@ -260,6 +260,7 @@ func TestTheScannerWiringGuardCanFail(t *testing.T) {
 	requireViolation(t, violations, "never says python3 .github/scripts/semgrep_gate.py")
 	requireViolation(t, violations, "never says pinned_image.sh .github/semgrep/Dockerfile semgrep/semgrep")
 	requireViolation(t, violations, "never says --volume \"$PWD:/src:ro\"")
+	requireViolation(t, violations, "never says --user")
 	for _, there := range []string{"never says --config p/default", "never says bash .github/scripts/semgrep_scan.sh"} {
 		if strings.Contains(fmt.Sprint(violations), there) {
 			t.Error("the semgrep job and script of the fixture were not read at all, so the lines above prove nothing")
@@ -308,6 +309,7 @@ func checkScannerWiring(files map[string]string) []Violation {
 	scan := uncommented(files[semgrepScan])
 	says(semgrepScan, scan, "pinned_image.sh .github/semgrep/Dockerfile semgrep/semgrep", "the version has to come from the file Dependabot reads")
 	says(semgrepScan, scan, "--volume \"$PWD:/src:ro\"", "somebody else's program gets to read this tree and not to write it")
+	says(semgrepScan, scan, "--user \"$(id -u):$(id -g)\"", "somebody else's program does not run as root")
 	says(semgrepScan, scan, "--config p/default", "the rules come from the registry rather than from this repository")
 	says(semgrepScan, scan, "--metrics=off", "this repository sends no telemetry about its own source")
 

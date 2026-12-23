@@ -7,10 +7,11 @@
 # It does not say whether the tree is clean. .github/scripts/semgrep_gate.py
 # reads the report and decides, for the reasons that file gives.
 #
-# semgrep runs from the image on the FROM line of .github/semgrep/Dockerfile.
-# The checkout is mounted read only, and git inside the container is told that
-# it may read a checkout another account owns: semgrep asks git which files
-# there are, and git otherwise refuses to answer.
+# semgrep runs from the image on the FROM line of .github/semgrep/Dockerfile, as
+# the account that started this script rather than as root, and with the
+# checkout mounted read only. Git inside the container is told that it may read
+# a checkout another account owns: semgrep asks git which files there are, and
+# git otherwise refuses to answer.
 #
 #   - No account and no token. p/default is fetched anonymously, used here, and
 #     never carried in this repository, because the Semgrep Rules License allows
@@ -34,6 +35,7 @@ image=$(bash .github/scripts/pinned_image.sh .github/semgrep/Dockerfile semgrep/
 
 echo "semgrep_scan: $image"
 docker run --rm \
+  --user "$(id -u):$(id -g)" --env HOME=/tmp \
   --volume "$PWD:/src:ro" --workdir /src \
   --env GIT_CONFIG_COUNT=1 \
   --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0=/src \
