@@ -16,6 +16,10 @@ import (
 // base/constants.py, and what counts as a settings file _expand_search_path in
 // common/configuration.py, both read 2026-12-23.
 
+// userCondarc is the settings file as a home directory holds it. A directory
+// Conda looks in may hold it under this name as well as without the dot.
+const userCondarc = ".condarc"
+
 // condaSetting is ssl_verify as one place sets it.
 type condaSetting struct {
 	set bool
@@ -57,7 +61,7 @@ func (m machine) condaFiles(root string) ([]string, string) {
 		files = append(files, m.condaFilesIn(dir)...)
 	}
 	if m.home != "" {
-		files = append(files, filepath.Join(m.home, ".condarc"))
+		files = append(files, filepath.Join(m.home, userCondarc))
 	}
 	if active, _ := m.lookup("CONDA_PREFIX"); active != "" {
 		files = append(files, m.condaFilesIn(active)...)
@@ -74,7 +78,7 @@ func (m machine) condaFiles(root string) ([]string, string) {
 }
 
 func (m machine) condaFilesIn(dir string) []string {
-	files := []string{filepath.Join(dir, ".condarc"), filepath.Join(dir, "condarc")}
+	files := []string{filepath.Join(dir, userCondarc), filepath.Join(dir, "condarc")}
 	return append(files, m.condaListed(filepath.Join(dir, "condarc.d"))...)
 }
 
@@ -98,7 +102,7 @@ func condaYAML(name string) bool {
 // condaNamed is what CONDARC names: a file, by one of the names Conda takes, or
 // a directory of them. A file by any other name is one Conda passes over.
 func (m machine) condaNamed(path string) []string {
-	if name := filepath.Base(path); name == ".condarc" || name == "condarc" || condaYAML(name) {
+	if name := filepath.Base(path); name == userCondarc || name == "condarc" || condaYAML(name) {
 		return []string{path}
 	}
 	return m.condaListed(path)

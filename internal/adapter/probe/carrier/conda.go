@@ -41,7 +41,7 @@ func (m machine) placeConda(path string) install {
 	packages := ""
 	if m.platform == "windows" {
 		if in.root = condaRootOf(filepath.Dir(path)); in.root != "" {
-			in.python, packages = m.windowsPython(in.root), filepath.Join(in.root, "Lib", "site-packages")
+			in.python, packages = m.windowsPython(in.root), filepath.Join(in.root, "Lib", sitePackages)
 		}
 	} else {
 		text, err := probe.ReadText(m.source, path)
@@ -50,8 +50,8 @@ func (m machine) placeConda(path string) install {
 		}
 		if first := condaFirstLine.FindStringSubmatch(text); first != nil {
 			in.root = filepath.FromSlash(first[1])
-			packages, in.python = m.unixPackages(in.root, filepath.Join("site-packages", "urllib3", "_version.py"))
-			packages = filepath.Join(packages, "site-packages")
+			packages, in.python = m.unixPackages(in.root, filepath.Join(sitePackages, "urllib3", "_version.py"))
+			packages = filepath.Join(packages, sitePackages)
 		}
 	}
 	if in.root == "" {

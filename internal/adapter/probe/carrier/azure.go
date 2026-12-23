@@ -46,7 +46,7 @@ func (m machine) placeAzure(path string) install {
 	case m.platform == "windows" && azureWindows.MatchString(text):
 		in.root = filepath.Dir(dir)
 		in.python = m.windowsPython(in.root)
-		packages = filepath.Join(in.root, "Lib", "site-packages")
+		packages = filepath.Join(in.root, "Lib", sitePackages)
 	case m.platform == "windows":
 	case azurePythonPath.MatchString(text):
 		found := azurePythonPath.FindStringSubmatch(text)
@@ -55,8 +55,8 @@ func (m machine) placeAzure(path string) install {
 	default:
 		if found := azureOwnPython.FindStringSubmatch(text); found != nil {
 			in.root = filepath.Join(dir, filepath.FromSlash(found[1]))
-			packages, in.python = m.unixPackages(in.root, filepath.Join("site-packages", "certifi", "cacert.pem"))
-			packages = filepath.Join(packages, "site-packages")
+			packages, in.python = m.unixPackages(in.root, filepath.Join(sitePackages, "certifi", "cacert.pem"))
+			packages = filepath.Join(packages, sitePackages)
 		}
 	}
 	if in.root == "" {

@@ -2,7 +2,7 @@
 title: Certyfikaty Azure CLI, gcloud, Condy i AWS CLI
 linkTitle: Azure CLI, gcloud, Conda, AWS CLI
 slug: azure-cli-gcloud-conda-aws-certyfikaty
-seoTitle: "Azure CLI, gcloud, Conda, AWS CLI: certificate verify failed"
+seoTitle: "Azure CLI, gcloud, Conda, AWS CLI: błąd certyfikatu, naprawa"
 description: "Napraw CERTIFICATE_VERIFY_FAILED w Azure CLI, gcloud, Condzie i AWS CLI za firmowym proxy: który plik CA czyta każdy z nich i co go zastępuje."
 lead: "Każdy z tych programów przynosi własnego Pythona i własną listę urzędów certyfikacji. Firmowy certyfikat główny w magazynie systemu do nich nie dociera."
 ---

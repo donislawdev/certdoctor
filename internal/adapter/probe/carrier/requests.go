@@ -15,6 +15,9 @@ import (
 // This file is what the programs built on requests and urllib3 share: the
 // variables requests reads, and the rule urllib3 judges a chain by.
 
+// sitePackages is the directory a Python keeps its packages in.
+const sitePackages = "site-packages"
+
 // requestsVariables are the two requests takes a list from, in its order -
 // merge_environment_settings in src/requests/sessions.py of requests 2.34.2,
 // read 2026-12-15 at https://github.com/psf/requests - and an empty one counts as
