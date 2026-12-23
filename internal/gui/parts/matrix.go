@@ -202,10 +202,7 @@ func toggle(has, open bool) fyne.CanvasObject {
 	if open {
 		icon = theme.MenuDropDownIcon()
 	}
-	img := canvas.NewImageFromResource(theme.NewColoredResource(icon, fyne.ThemeColorName(look.InkMuted)))
-	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSquareSize(look.IconControl))
-	return Middle(img)
+	return Middle(mutedSign(icon, look.IconControl))
 }
 
 // Matrix is the head and the rows, with a hairline between rows.

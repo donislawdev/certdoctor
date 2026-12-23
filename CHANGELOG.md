@@ -16,6 +16,11 @@ This file records only what a person would notice by running the program. Intern
   window - the `certdoctor` command does not read them.
 - The window speaks Polish as well as English, and starts in the language of your system when it is
   one of the two. Reports and the answers of the tools stay in English.
+- **Run again** in the window says what changed since the run before: whether the result is another
+  one, how many trust stores now trust the server and how many no longer do. **What changed**, above
+  the layers, lists every difference with the answer then and the answer now. When nothing changed,
+  the window says so. It compares runs of the same address with the same options and keeps the
+  earlier report in memory only.
 - The window can suggest the last ten addresses you diagnosed. This is off until you turn it on, it
   keeps no path and no password, and **Forget** in Settings erases the list.
 - The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI

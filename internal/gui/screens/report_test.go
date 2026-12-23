@@ -22,7 +22,7 @@ func TestChoosingALayerShowsItsPageAndKeepsWhatWasOpen(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, last, -1, Authority{})
+	o, v := Report(icon(t), r, last, -1, Authority{}, nil)
 	w := test.NewTempWindow(t, o)
 	w.Resize(fyne.NewSize(look.WindowWidth, look.WindowHeight))
 	if v.Chosen() != last {
@@ -58,7 +58,7 @@ func TestAReportOpensOnTheStoreItIsAskedTo(t *testing.T) {
 			break
 		}
 	}
-	_, v := Report(icon(t), r, last, open, Authority{})
+	_, v := Report(icon(t), r, last, open, Authority{}, nil)
 	if row := firstToOpen(v.pages[last]); row == nil || !row.Open() {
 		t.Errorf("the store at %d is not open", open)
 	}
@@ -87,7 +87,7 @@ func TestTheCertificateIsOfferedAtTheTopOfTheTrustMatrix(t *testing.T) {
 		{"saved", Authority{Offered: true, Saved: `C:\ca.pem`}, saved, false, offer},
 		{"nothing", Authority{}, "", false, offer},
 	} {
-		_, v := Report(icon(t), r, 0, -1, c.a)
+		_, v := Report(icon(t), r, 0, -1, c.a, nil)
 		if (v.SaveAuthority != nil) != c.button {
 			t.Errorf("%s: the button is there %v", c.name, v.SaveAuthority != nil)
 		}
@@ -112,7 +112,7 @@ func TestTheVerdictAndTheLayersStayWhileALayerScrolls(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, last, -1, Authority{})
+	o, v := Report(icon(t), r, last, -1, Authority{}, nil)
 	w := test.NewTempWindow(t, o)
 	w.SetPadded(false)
 	w.Resize(fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight))
@@ -155,7 +155,7 @@ func TestEachLayerKeepsWhereItWasScrolledTo(t *testing.T) {
 	newApp(t)
 	r := fixture(t, "untrusted-root.json")
 	last := len(r.Layers) - 1
-	o, v := Report(icon(t), r, 0, -1, Authority{})
+	o, v := Report(icon(t), r, 0, -1, Authority{}, nil)
 	w := test.NewTempWindow(t, o)
 	w.Resize(fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight))
 

@@ -358,7 +358,7 @@ func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusabl
 		commands(r),
 		matrix(r),
 		rail(r),
-		parts.Card(words.T(words.CatVerdict), nil, parts.Verdict(r)),
+		verdicts(r),
 		screenStates(),
 		saveDialogs(),
 		authority(),

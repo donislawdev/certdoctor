@@ -22,7 +22,10 @@ import (
 // machine: the title and this card took about 45% of the default window, the
 // status and the run's details a line each, and the layer's page began below
 // the fold.
-func Verdict(r model.Report) fyne.CanvasObject {
+//
+// below is what stands under the sentence in the same card - what changed
+// since the run before (Since) - or nil for nothing.
+func Verdict(r model.Report, below fyne.CanvasObject) fyne.CanvasObject {
 	tone := ToneOf(r.Verdict.Status)
 	head := Row(look.GapField,
 		Inked(Heading, look.ToneRole(tone), string(r.Verdict.Status)),
@@ -31,13 +34,11 @@ func Verdict(r model.Report) fyne.CanvasObject {
 		Text(CaptionMuted, fmt.Sprintf("%s %s", words.T(words.Privilege), r.Privilege)),
 		Text(CaptionMuted, fmt.Sprintf("%s %s/%s", words.T(words.Platform), r.OS, r.Arch)),
 	)
-	body := RowTop(look.GapField, 1,
-		Mark(tone, look.MarkLarge),
-		Stack(look.GapTight,
-			head,
-			Limit(look.ProseWidth, Para(Lead, r.Verdict.Sentence)),
-		),
-	)
+	said := []fyne.CanvasObject{Stack(look.GapTight, head, Limit(look.ProseWidth, Para(Lead, r.Verdict.Sentence)))}
+	if below != nil {
+		said = append(said, below)
+	}
+	body := RowTop(look.GapField, 1, Mark(tone, look.MarkLarge), Stack(look.GapRow, said...))
 	face := canvas.NewRectangle(look.Colour(look.Surface))
 	face.CornerRadius = look.RadiusCard
 	face.StrokeColor = look.Colour(look.EdgeCard)

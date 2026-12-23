@@ -494,14 +494,14 @@ func nodeFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 	}
 	if m.OS == "windows" {
 		return &report.Fix{
-			Command:      "setx NODE_EXTRA_CA_CERTS " + certificate,
+			Command:      accountCommand + "NODE_EXTRA_CA_CERTS " + certificate,
 			Placeholders: m.placeholders(false),
 			Caveat: fullPath + " - setx keeps it for this account and only windows opened afterwards read it, " +
 				"so a node already running, and this window, keep the old value",
 		}, ""
 	}
 	return &report.Fix{
-		Command:      "export NODE_EXTRA_CA_CERTS=" + certificate,
+		Command:      shellCommand + "NODE_EXTRA_CA_CERTS=" + certificate,
 		Placeholders: m.placeholders(false),
 		Caveat: fullPath + " - export reaches this shell and what it starts from now on, so the line belongs in " +
 			"the shell's profile to stay, and a node already running keeps the old value",
@@ -524,14 +524,14 @@ func systemListFix(m Machine) *report.Fix {
 		"adds the certificates this system trusts to its own list"
 	if m.OS == "windows" {
 		return &report.Fix{
-			Command:      "setx NODE_USE_SYSTEM_CA 1",
+			Command:      accountCommand + "NODE_USE_SYSTEM_CA 1",
 			Placeholders: []string{},
 			Caveat: reach + ", and setx keeps it for this account and only windows opened afterwards read it, so a node " +
 				"already running, and this window, keep the old value",
 		}
 	}
 	return &report.Fix{
-		Command:      "export NODE_USE_SYSTEM_CA=1",
+		Command:      shellCommand + "NODE_USE_SYSTEM_CA=1",
 		Placeholders: []string{},
 		Caveat: reach + ", and export reaches this shell and what it starts from now on, so the line belongs in the " +
 			"shell's profile to stay, and a node already running keeps the old value",

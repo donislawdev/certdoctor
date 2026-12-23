@@ -446,7 +446,7 @@ var toolkit = map[string]string{
 }
 
 // written is every map the window's words are in, in English.
-var written = []map[Key]string{english, catalogue, evidence, saving, settings}
+var written = []map[Key]string{english, catalogue, evidence, saving, settings, changes}
 
 // T is the text of a key, in the language the window speaks - and in English
 // for a key that language has no text of, as the catalogue's have none: that

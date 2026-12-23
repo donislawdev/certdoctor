@@ -9,6 +9,7 @@ import (
 
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // RailItem is how one layer in the list down the side of the report is
@@ -76,10 +77,24 @@ func RailEntry(l model.Layer, chosen bool) *Pressable {
 	}, nil, chosen)
 }
 
+// ChangedEntry is the entry of the rail that opens the page of what changed
+// since the run before, drawn as a tool is: a name and a line, and no status,
+// because a change is not one.
+func ChangedEntry(line string, chosen bool) *Pressable {
+	return NewPressable(func(s State, open bool) (fyne.CanvasObject, fyne.CanvasObject) {
+		return nil, ToolItem(words.T(words.ChangesTitle), line, open, s)
+	}, nil, chosen)
+}
+
 // Rail is the list of layers, in the report's causal order: L0 first, never
 // sorted by how bad a status is (docs/18 section 4 rule 1). One layer is the
 // chosen one, and pressing another - with the pointer, or with Space or
 // Enter once Tab has reached it - chooses that one instead.
+//
+// What changed since the run before stands above the layers when something
+// did. It is chosen like one of them, at the number after the last layer's, so
+// a layer's number is its place in the report whether or not that entry is
+// there.
 type Rail struct {
 	widget.BaseWidget
 	// OnChosen is told the layer chosen, each time it is another one.
@@ -90,15 +105,24 @@ type Rail struct {
 	list    fyne.CanvasObject
 }
 
-// NewRail is the rail of layers with the one at chosen chosen.
-func NewRail(title string, layers []model.Layer, chosen int) *Rail {
+// NewRail is the rail of layers with the one at chosen chosen. changed is the
+// line under the entry of what changed since the run before, or nothing for
+// no such entry.
+func NewRail(title string, layers []model.Layer, changed string, chosen int) *Rail {
 	r := &Rail{chosen: chosen}
-	items := []fyne.CanvasObject{Inset(look.InsetCell, 0, 0, look.GapInline, Text(CaptionStrong, title))}
-	for i, l := range layers {
-		entry := RailEntry(l, i == chosen)
+	add := func(entry *Pressable) *Pressable {
+		i := len(r.entries)
 		entry.OnTapped = func() { r.Choose(i) }
 		r.entries = append(r.entries, entry)
-		items = append(items, entry)
+		return entry
+	}
+	items := []fyne.CanvasObject{Inset(look.InsetCell, 0, 0, look.GapInline, Text(CaptionStrong, title))}
+	for i, l := range layers {
+		items = append(items, add(RailEntry(l, i == chosen)))
+	}
+	if changed != "" {
+		entry := add(ChangedEntry(changed, len(layers) == chosen))
+		items = append([]fyne.CanvasObject{Inset(0, 0, 0, look.GapRow, entry)}, items...)
 	}
 	r.list = Stack(look.GapTight, items...)
 	r.ExtendBaseWidget(r)

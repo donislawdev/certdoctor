@@ -130,6 +130,31 @@ func TestTheRequestBecomesTheCommandLineItSays(t *testing.T) {
 	}
 }
 
+// TestTwoRequestsAreTheSameWhenTheirCommandLinesAre - an option left alone and
+// one cleared to nothing ask for the same thing, and so does an address typed
+// with a space after it. Another address, another value or another tick does
+// not, and a report of one is not compared with a report of the other.
+func TestTwoRequestsAreTheSameWhenTheirCommandLinesAre(t *testing.T) {
+	ask := Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}, Ticked: map[string]bool{"redact": true}}
+	for _, c := range []struct {
+		label string
+		other Request
+		want  bool
+	}{
+		{"itself", ask, true},
+		{"typed with a space, and a field cleared", Request{
+			Address: " https://example.com ", Typed: map[string]string{"timeout": "60", "pac-url": " "}, Ticked: map[string]bool{"redact": true},
+		}, true},
+		{"another address", Request{Address: "https://example.org", Typed: ask.Typed, Ticked: ask.Ticked}, false},
+		{"another limit", Request{Address: ask.Address, Typed: map[string]string{"timeout": "30"}, Ticked: ask.Ticked}, false},
+		{"names not masked", Request{Address: ask.Address, Typed: ask.Typed}, false},
+	} {
+		if ask.Same(c.other) != c.want || c.other.Same(ask) != c.want {
+			t.Errorf("%s: %q and %q are the same: want %v", c.label, ask.Args(), c.other.Args(), c.want)
+		}
+	}
+}
+
 // TestTheAuthorityIsAskedForInTheSameRunAgain - ADR166 point 4: every case of
 // Args with --save-ca and the path put just before the "--" the address
 // follows, so the run is the same diagnosis, and a path that looks like a
