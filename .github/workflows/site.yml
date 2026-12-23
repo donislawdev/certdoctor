@@ -3,7 +3,9 @@ name: site
 # The project website under web/, built with Hugo, checked page by page, and
 # published to certdoctor.donislawdev.com.
 #
-# On a pull request this builds and checks, and publishes nothing.
+# On a pull request this builds and checks, and publishes nothing - and only when
+# something the pages are built from has changed. The build reads web/ and
+# nothing else of this repository.
 #
 # It publishes after CI has passed on main, for the exact commit CI passed on,
 # and never on a push of its own. Pages show facts the program writes
@@ -27,6 +29,13 @@ name: site
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "web/**"
+      - ".github/hugo/**"
+      - ".github/scripts/build_site.sh"
+      - ".github/scripts/pinned_image.sh"
+      - ".github/scripts/site_check.py"
+      - ".github/workflows/site.yml"
   # This trigger runs in this repository with this repository's permissions
   # whoever caused the CI run, and the branch filter matches the NAME of the
   # branch CI ran on, which a fork chooses. The build job below therefore
@@ -90,7 +99,7 @@ jobs:
       # The pages that were just checked, and no others.
       - name: hand the checked pages over
         if: env.PUBLISH == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/public
 

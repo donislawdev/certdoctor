@@ -93,10 +93,10 @@ func checkCaches(files map[string]string) []Violation {
 	var violations []Violation
 	at := func(rel, detail string) { violations = append(violations, Violation{rel, 0, detail}) }
 
-	// The window's cache is written by a job of its own, on main, and read by
-	// the job that builds the window on a pull request. No other name is given
+	// The window is built by two jobs, one for a release and one for every
+	// other change, and they compile the same thing. No other name is given
 	// twice.
-	pair := map[string]bool{"window": true, "window-cache": true}
+	pair := map[string]bool{"window": true, "window-check": true}
 	owner := map[string]string{}
 	for rel, body := range files {
 		for _, step := range steps(uncommented(body)) {

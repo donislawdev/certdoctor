@@ -16,16 +16,18 @@
 # nothing. The publish job is the only one that writes anything, and it is
 # fenced behind the tag.
 #
-# Every pull request runs it too (D25, the owner's decision of 2026-11-16): the
-# window is built only here, on the system it is for, and the installer is
-# installed only here, so a change that breaks either is caught before it is
-# merged rather than when a tag is pushed. The branch protection on main
-# requires the window's builds on Windows and on Linux. The checks that compare
-# the tag with the code and the changelog, and the publish job, stay fenced
-# behind the tag.
+# A PULL REQUEST AND A PUSH TO MAIN BUILD THE WINDOW AND NOTHING ELSE, the
+# window-check job, on Windows and on Linux. The branch protection on main
+# requires both. The rest is a chain that starts with a macOS machine - the
+# window for macOS, then every archive, then the installer - and nothing on a
+# pull request waited for its end, which came after half an hour or not at all.
 #
-# A push to main runs one job, window-cache, which keeps what the window compiles
-# to for the pull requests after it. A tag takes nothing from any cache.
+# THE WHOLE CHAIN RUNS ON A TAG, and by hand on any branch before that: for a
+# change to the release scripts, the installer or what only macOS compiles, and
+# on main before every tag, because the check of a release starts from the
+# archives of that run.
+#
+# A tag takes nothing from any cache.
 name: release
 
 on:
@@ -49,8 +51,7 @@ concurrency:
 jobs:
   check:
     name: the tree is green and the tag agrees with the code
-    # Not on a push to main, which runs the window-cache job and nothing else.
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -62,8 +63,6 @@ jobs:
           persist-credentials: false
       - name: set up go
         uses: ./.github/actions/go
-        with:
-          window: "${{ github.event_name != 'pull_request' }}"
 
       # Asked of the program rather than read out of the source, so this cannot
       # drift from what --version and every report will say.
@@ -151,11 +150,8 @@ jobs:
       # Last, because it is the slow one and every check above can refuse in
       # seconds. A release built from a red tree is the one kind of release that
       # cannot be taken back, because the binaries are already on somebody's
-      # disk. The same command the ci test job runs on Linux, and on a pull
-      # request the ci test job runs it, on this very commit, and has to pass
-      # before anything is merged.
+      # disk. The same command the ci test job runs on Linux.
       - name: test with the race detector
-        if: github.event_name != 'pull_request'
         shell: bash
         env:
           CGO_ENABLED: "1"
@@ -168,7 +164,7 @@ jobs:
   # every archive in one place, the window's with the command line's own build.
   window:
     name: build the window on ${{ matrix.runner }}
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -212,17 +208,17 @@ jobs:
           path: ${{ runner.temp }}/window
           if-no-files-found: error
 
-  # What the window compiles to, kept for the window's builds on pull requests:
-  # the same script, the same cache name, the same compiler. Without it each of
-  # them compiled the toolkit and its C code from nothing, and on Windows that
-  # was six minutes of seven (.github/actions/go says who writes a cache and who
-  # reads one). A cache that is complete leaves this job nothing to do.
+  # Whether the window still builds: the same script, on the two systems the
+  # branch protection asks about, with nothing packed after it. It carries the
+  # name of the job above, and a run has one of the two and never both.
   #
-  # Not on macOS. The window compiles there in about a minute, and the wait for
-  # one of GitHub's macOS machines is longer than that and sometimes has no end.
-  window-cache:
-    name: keep what the window compiles to on ${{ matrix.runner }}
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # On main it also keeps what it compiled, for the pull requests after it.
+  # Without that each of them compiled the toolkit and its C code from nothing,
+  # and on Windows that was six minutes of seven (.github/actions/go says who
+  # writes a cache and who reads one).
+  window-check:
+    name: build the window on ${{ matrix.runner }}
+    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -239,12 +235,10 @@ jobs:
         with:
           persist-credentials: false
       - name: set up go
-        id: go
         uses: ./.github/actions/go
         with:
           cache: window
       - name: build the window
-        if: steps.go.outputs.complete != 'true'
         shell: bash
         run: bash .github/scripts/build_window.sh "${{ matrix.target }}" "$RUNNER_TEMP/window"
 

@@ -5,8 +5,8 @@
 # has a fuzz test, which says what must hold whatever arrives. ci.yml runs those
 # tests on the inputs already known. This looks for new ones, in two lengths:
 #
-#   on a pull request, ten seconds a target, from the inputs in the repository -
-#   enough to catch a reader that a change has just broken,
+#   on a pull request, ten seconds for each target the change can reach, from
+#   the inputs in the repository - enough to catch a reader it has just broken,
 #
 #   twice a week on main, four minutes a target, from everything earlier runs
 #   have found - which is where the rare input turns up.
@@ -50,12 +50,21 @@ jobs:
         # Another part is another number here and nothing else: the script is
         # told how many there are by the matrix itself, so no target can fall
         # between two numbers that disagree.
-        part: [1, 2, 3, 4]
+        #
+        # One on a pull request. Four machines were each waited for ten minutes
+        # to work for two (2026-12-23). Of the last 25 changes to main, one to
+        # the code reached 26 of the 41 targets at most, and one to the
+        # dependencies reaches them all.
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # What GitHub checks out for a pull request is its merge into main.
+          # The commit before that merge is main as it stands, and the search
+          # below asks what differs from it.
+          fetch-depth: 2
       - name: set up go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -81,8 +90,8 @@ jobs:
       - name: search
         env:
           EACH: ${{ github.event_name == 'pull_request' && '10' || inputs.seconds || '240' }}
-          PART: ${{ strategy.job-index }}/${{ strategy.job-total }}
-        run: bash tools/fuzz.sh "$EACH" "$PART"
+          WHICH: ${{ github.event_name == 'pull_request' && '--since' || format('{0}/{1}', strategy.job-index, strategy.job-total) }}
+        run: bash tools/fuzz.sh "$EACH" "$WHICH"
 
       # After a red run too. The inputs that led to the defect are the best place
       # to start the next search from.

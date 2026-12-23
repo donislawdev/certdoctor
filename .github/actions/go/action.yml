@@ -34,11 +34,6 @@ inputs:
     description: Whether the job compiles the window's packages, which on Linux need C headers
     default: "true"
 
-outputs:
-  complete:
-    description: true when the cache holds what this job compiled at these very dependencies
-    value: ${{ steps.keep.outputs.cache-hit || steps.read.outputs.cache-hit }}
-
 runs:
   using: composite
   steps:
