@@ -52,6 +52,8 @@ func TestTheSentenceUnderTheVerdictSaysWhatMovedAndLeavesNothingOut(t *testing.T
 			"Compared with the run at 14:32. The result is still PASS. Listed under What changed: 1."},
 		{"some it names and one it does not", compared(model.Fail, model.Pass, yes, gone),
 			"Compared with the run at 14:32. The result went from FAIL to PASS. Stores that now trust this server: 1. Listed under What changed: 3."},
+		{"the same result for another reason", with(compared(model.Fail, model.Fail), func(c *model.Changes) { c.Reason = true }),
+			"Compared with the run at 14:32. The result is still FAIL, but the report explains it differently."},
 		{"another certificate, and a run of the day before",
 			with(compared(model.Pass, model.Pass), func(c *model.Changes) { c.Leaf, c.Then = &model.LeafChange{}, at(22, 23, 59) }),
 			"Compared with the run at 2026-12-22 23:59. The result is still PASS. The server sent another certificate."},
@@ -122,6 +124,11 @@ func TestWhatChangedHasAPageThatListsAllOfIt(t *testing.T) {
 		if strings.Contains(only, words.T(key)) {
 			t.Errorf("a page of one store's change has %q", words.T(key))
 		}
+	}
+	reason := compared(model.Fail, model.Fail)
+	reason.Reason = true
+	if said := strings.Join(texts(ChangesPage(reason)), "\n"); !strings.Contains(said, reason.Was.Sentence) {
+		t.Error("the page of another reason does not say the earlier one")
 	}
 	if !strings.Contains(only, words.T(words.ChangesStoresCard)) {
 		t.Error("a page of one store's change has no card of stores")

@@ -1,8 +1,10 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Changes is what differs between two reports of one request: the one on the
@@ -13,7 +15,8 @@ import (
 // of each layer, the answer of each trust store, and which certificate the
 // server sent. Its sentences are not: they carry times and counts, so two runs
 // that found the same thing seldom say it in the same words, and a list of
-// those would hide the one line a person ran the diagnosis again for.
+// those would hide the one line a person ran the diagnosis again for. The one
+// exception is Reason.
 type Changes struct {
 	// Then and Now are when the two runs began, by the window's clock.
 	Then, Now time.Time
@@ -24,6 +27,10 @@ type Changes struct {
 	// Leaf is the server's own certificate then and now, or nil when it is
 	// the same one or a run did not get one.
 	Leaf *LeafChange
+	// Reason is whether every status and every store is the same and the
+	// verdict still says something else: a server that did not answer and now
+	// refuses is another problem with the same FAIL.
+	Reason bool
 	// Variable is the kind of command that both runs gave for a store that
 	// still does not trust the server, when it is one whose effect this window
 	// cannot see - so it may have been run and have worked.
@@ -85,12 +92,52 @@ func Compare(was, is Report) Changes {
 			c.Layers = append(c.Layers, LayerChange{Was: status, Is: l})
 		}
 	}
-	c.Stores, c.Variable = compareStores(was.stores(), is.stores())
+	then, now := was.stores(), is.stores()
+	c.Stores, c.Variable = compareStores(asked(then, now), asked(now, then))
 	if a, b := was.leaf(), is.leaf(); a != nil && b != nil && a.Fingerprint != b.Fingerprint {
 		c.Leaf = &LeafChange{Was: *a, Is: *b}
 	}
+	c.Reason = c.Count() == 0 && reasonIn(was.Verdict.Sentence) != reasonIn(is.Verdict.Sentence)
 	return c
 }
+
+// reasonIn is the words of a verdict without its numbers: what it counts and
+// how long it waited differ in every run, and so does the unit of the wait.
+func reasonIn(sentence string) string {
+	words := strings.FieldsFunc(sentence, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return strings.Join(slices.DeleteFunc(words, func(word string) bool {
+		return word == "s" || word == "ms" || strings.ContainsFunc(word, unicode.IsDigit)
+	}), " ")
+}
+
+// asked is the stores of one run, with the ones it could not ask about written
+// out as not assessed.
+//
+// A family of programs that gave no answer - they ran past the time limit, say -
+// is one row named after itself, and the families the same probe answers for,
+// pip beside python, have no row at all. Compared as they stand, the stores the
+// other run found of them would read as programs that were not on the machine,
+// which nobody established.
+func asked(stores, other []Store) []Store {
+	if !slices.ContainsFunc(stores, Store.unanswered) {
+		return stores
+	}
+	found := func(run []Store, runtime string) bool {
+		return slices.ContainsFunc(run, func(s Store) bool { return s.Runtime == runtime && !s.unanswered() })
+	}
+	all := slices.DeleteFunc(slices.Clone(stores), func(s Store) bool { return s.unanswered() && found(other, s.Runtime) })
+	for _, s := range other {
+		if !s.unanswered() && !found(stores, s.Runtime) {
+			all = append(all, Store{Runtime: s.Runtime, Instance: s.Instance, Trust: TrustNotAssessed})
+		}
+	}
+	return all
+}
+
+// unanswered is whether the row stands for a whole family of programs that
+// could not be asked: the command line gives it the family's own name where a
+// store has its path.
+func (s Store) unanswered() bool { return s.Instance == s.Runtime }
 
 // storeKey is what tells one store from another: the instance is what tells
 // two of one runtime apart (report.TrustStore.Instance).
@@ -168,8 +215,8 @@ func (r Report) leaf() *Certificate {
 // ResultChanged is whether the status of the whole result is another one.
 func (c Changes) ResultChanged() bool { return c.Was.Status != c.Is.Status }
 
-// Count is how many things changed: the result, each layer, each store and
-// the certificate.
+// Count is how many things changed: the result, each layer, each store, the
+// certificate, and the reason when it is all that did.
 func (c Changes) Count() int {
 	n := len(c.Layers) + len(c.Stores)
 	if c.ResultChanged() {
@@ -178,12 +225,16 @@ func (c Changes) Count() int {
 	if c.Leaf != nil {
 		n++
 	}
+	if c.Reason {
+		n++
+	}
 	return n
 }
 
-// Gained is how many stores of both runs trust the server now and did not.
+// Gained is how many stores of both runs said no and trust the server now. One
+// that was not assessed the first time may have trusted it all along.
 func (c Changes) Gained() int {
-	return c.stores(func(s StoreChange) bool { return s.Is == TrustYes })
+	return c.stores(func(s StoreChange) bool { return s.Was == TrustNo && s.Is == TrustYes })
 }
 
 // Lost is how many stores of both runs trusted the server and now say no. A

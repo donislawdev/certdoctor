@@ -19,6 +19,7 @@ const (
 	ChangesStill  Key = "changes.still"
 	ChangesGained Key = "changes.gained"
 	ChangesLost   Key = "changes.lost"
+	ChangesReason Key = "changes.reason"
 	ChangesSent   Key = "changes.sent"
 	ChangesListed Key = "changes.listed"
 	ChangesNone   Key = "changes.none"
@@ -48,6 +49,7 @@ var changes = map[Key]string{
 	ChangesStill:  "The result is still %s.",
 	ChangesGained: "Stores that now trust this server: %d.",
 	ChangesLost:   "Stores that no longer trust this server: %d.",
+	ChangesReason: "The result is still %s, but the report explains it differently.",
 	ChangesSent:   "The server sent another certificate.",
 	ChangesListed: "Listed under What changed: %d.",
 	ChangesNone:   "Nothing changed: every layer and every trust store has the same result.",

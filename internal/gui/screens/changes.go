@@ -49,10 +49,14 @@ func sinceSentence(c model.Changes) string {
 		return strings.Join(append(said, words.T(words.ChangesNone)), " ")
 	}
 	named := 0
-	if c.ResultChanged() {
+	switch {
+	case c.ResultChanged():
 		named++
 		said = append(said, fmt.Sprintf(words.T(words.ChangesResult), c.Was.Status, c.Is.Status))
-	} else {
+	case c.Reason:
+		named++
+		said = append(said, fmt.Sprintf(words.T(words.ChangesReason), c.Is.Status))
+	default:
 		said = append(said, fmt.Sprintf(words.T(words.ChangesStill), c.Is.Status))
 	}
 	for _, s := range []struct {
@@ -101,7 +105,7 @@ func ChangesPage(c model.Changes) fyne.CanvasObject {
 		parts.Height(look.ControlHeight, parts.Middle(parts.Text(parts.Heading, words.T(words.ChangesTitle)))),
 		parts.Para(parts.BodyMuted, fmt.Sprintf(words.T(words.ChangesPage), clockOf(c))),
 	)}
-	if c.ResultChanged() {
+	if c.ResultChanged() || c.Reason {
 		cards = append(cards, parts.Card(words.T(words.ChangesResultCard), nil, parts.ChangeHead(), parts.Rule(),
 			parts.ChangeRow(parts.StatusSide(c.Was.Status), parts.StatusSide(c.Is.Status), parts.Gap(0)),
 			parts.Stack(look.GapTight,

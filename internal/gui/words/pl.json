@@ -274,6 +274,7 @@
     "changes.rail": "Zmiany: %d, od %s",
     "changes.result": "Wynik zmienił się z %s na %s.",
     "changes.still": "Wynik to nadal %s.",
+    "changes.reason": "Wynik to nadal %s, ale raport wyjaśnia go inaczej.",
     "changes.gained": "Magazyny, które zaczęły ufać temu serwerowi: %d.",
     "changes.lost": "Magazyny, które przestały ufać temu serwerowi: %d.",
     "changes.sent": "Serwer przysłał inny certyfikat.",

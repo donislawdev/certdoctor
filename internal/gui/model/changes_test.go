@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// asked is a report with one trust layer of stores, in status s.
-func asked(s Status, stores ...Store) Report {
+// asReport is a report with one trust layer of stores, in status s.
+func asReport(s Status, stores ...Store) Report {
 	return Report{
 		Verdict: Verdict{Status: s},
 		Layers:  []Layer{{ID: "L4", Name: "TLS", Status: Pass}, {ID: "L5", Name: "Trust matrix", Status: s, Stores: stores}},
@@ -15,7 +15,7 @@ func asked(s Status, stores ...Store) Report {
 
 // sent is a report whose server sent a leaf with this fingerprint.
 func sent(fingerprint string) Report {
-	r := asked(Pass)
+	r := asReport(Pass)
 	r.Layers[0].Findings = []Finding{{Summary: "no chain here"}, {Handshake: &Handshake{}},
 		{Handshake: &Handshake{Chain: []Certificate{{Fingerprint: fingerprint}, {Fingerprint: "the issuer"}}}}}
 	return r
@@ -49,7 +49,7 @@ func TestEveryWayAStoreCanChangeIsSaidAsWhatItIs(t *testing.T) {
 		gained, lost int
 	}{
 		{"it trusts the server now", store(TrustNo), store(TrustYes), &StoreChange{Was: TrustNo, Is: TrustYes}, 1, 0},
-		{"it was not assessed and trusts it", store(TrustNotAssessed), store(TrustYes), &StoreChange{Was: TrustNotAssessed, Is: TrustYes}, 1, 0},
+		{"it was not assessed and trusts it", store(TrustNotAssessed), store(TrustYes), &StoreChange{Was: TrustNotAssessed, Is: TrustYes}, 0, 0},
 		{"it stopped", store(TrustYes), store(TrustNo), &StoreChange{Was: TrustYes, Is: TrustNo}, 0, 1},
 		{"nothing is known of it now", store(TrustYes), store(TrustNotAssessed), &StoreChange{Was: TrustYes, Is: TrustNotAssessed}, 0, 0},
 		{"it checks nothing now", store(TrustYes), store(TrustUnchecked), &StoreChange{Was: TrustYes, Is: TrustUnchecked}, 0, 0},
@@ -62,9 +62,9 @@ func TestEveryWayAStoreCanChangeIsSaidAsWhatItIs(t *testing.T) {
 		other := Store{Runtime: "java", Instance: "jdk-21", Trust: TrustNo}
 		run := func(s *Store) Report {
 			if s == nil {
-				return asked(Fail, other)
+				return asReport(Fail, other)
 			}
-			return asked(Fail, *s, other)
+			return asReport(Fail, *s, other)
 		}
 		got := Compare(run(c.was), run(c.is))
 		var want []StoreChange
@@ -82,7 +82,7 @@ func TestEveryWayAStoreCanChangeIsSaidAsWhatItIs(t *testing.T) {
 // TestARunThatAskedNoStoreListsNone - the server did not answer the second
 // time, and the layer's line says so once, not once for every program.
 func TestARunThatAskedNoStoreListsNone(t *testing.T) {
-	full, none := asked(Fail, Store{Runtime: "java", Trust: TrustNo}, Store{Runtime: "git", Trust: TrustYes}), asked(Unknown)
+	full, none := asReport(Fail, Store{Runtime: "java", Trust: TrustNo}, Store{Runtime: "git", Trust: TrustYes}), asReport(Unknown)
 	for label, c := range map[string]Changes{"then it did": Compare(full, none), "then it did not": Compare(none, full)} {
 		if len(c.Stores) != 0 || len(c.Layers) != 1 || !c.ResultChanged() || c.Count() != 2 {
 			t.Errorf("%s: %+v", label, c)
@@ -90,10 +90,71 @@ func TestARunThatAskedNoStoreListsNone(t *testing.T) {
 	}
 }
 
+// TestAFamilyThatGaveNoAnswerIsNotReadAsOneThatWasNotThere - its programs ran
+// past the limit in one of the runs, so that run has one row named after the
+// family. The stores the other run found are not assessed in it, which is not
+// the same as not on the machine, and a family neither run answered for is no
+// change at all.
+func TestAFamilyThatGaveNoAnswerIsNotReadAsOneThatWasNotThere(t *testing.T) {
+	git := Store{Runtime: "git", Instance: "/usr/bin/git", Trust: TrustNo}
+	none := Store{Runtime: "java", Instance: "java", Trust: TrustNotAssessed}
+	found := []Store{git, {Runtime: "java", Instance: "jdk-21", Trust: TrustYes}, {Runtime: "java", Instance: "jdk-25", Trust: TrustNo}}
+	for _, c := range []struct {
+		label   string
+		was, is []Store
+		want    []StoreChange
+	}{
+		{"then", []Store{git, none}, found, []StoreChange{
+			{Runtime: "java", Instance: "jdk-21", Was: TrustNotAssessed, Is: TrustYes},
+			{Runtime: "java", Instance: "jdk-25", Was: TrustNotAssessed, Is: TrustNo}}},
+		{"now", found, []Store{git, none}, []StoreChange{
+			{Runtime: "java", Instance: "jdk-21", Was: TrustYes, Is: TrustNotAssessed},
+			{Runtime: "java", Instance: "jdk-25", Was: TrustNo, Is: TrustNotAssessed}}},
+		{"and one the same probe answers for, with no row of its own", []Store{git, none},
+			[]Store{git, {Runtime: "java", Instance: "jdk-25", Trust: TrustNo}, {Runtime: "keytool", Instance: "jdk-25", Trust: TrustYes}}, []StoreChange{
+				{Runtime: "java", Instance: "jdk-25", Was: TrustNotAssessed, Is: TrustNo},
+				{Runtime: "keytool", Instance: "jdk-25", Was: TrustNotAssessed, Is: TrustYes}}},
+		{"in both", []Store{git, none}, []Store{git, none}, nil},
+		{"and the other run found none of it", []Store{git}, []Store{git, none}, []StoreChange{
+			{Runtime: "java", Instance: "java", Is: TrustNotAssessed, New: true}}},
+	} {
+		got := Compare(asReport(Fail, c.was...), asReport(Fail, c.is...))
+		if !slices.Equal(got.Stores, c.want) || got.Gained() != 0 || got.Lost() != 0 {
+			t.Errorf("%s: %+v, gained %d, lost %d", c.label, got.Stores, got.Gained(), got.Lost())
+		}
+	}
+}
+
+// TestTheSameResultForAnotherReasonIsNotNothing - a firewall opened on the way
+// to a server that then refuses is a step forward with the same FAIL. The
+// numbers of a verdict are not a reason, and a change that is listed says more
+// than the sentence does.
+func TestTheSameResultForAnotherReasonIsNotNothing(t *testing.T) {
+	saying := func(sentence string, stores ...Store) Report {
+		r := asReport(Fail, stores...)
+		r.Verdict.Sentence = sentence
+		return r
+	}
+	const silent = "nothing at 2 address(es) answered within 3 s. 1 of 6 diagnostic layers could not be assessed."
+	for _, c := range []struct {
+		label   string
+		was, is Report
+		want    bool
+	}{
+		{"another reason", saying(silent), saying("the server refused the connection. 1 of 6 diagnostic layers could not be assessed."), true},
+		{"another count and another wait", saying(silent), saying("nothing at 1 address(es) answered within 950 ms. 2 of 6 diagnostic layers could not be assessed."), false},
+		{"a store that changed", saying("without it: git, java", Store{Runtime: "java", Trust: TrustNo}), saying("without it: git", Store{Runtime: "java", Trust: TrustYes}), false},
+	} {
+		if got := Compare(c.was, c.is); got.Reason != c.want || (c.want && got.Count() != 1) {
+			t.Errorf("%s: another reason %v, counted %d, want %v", c.label, got.Reason, got.Count(), c.want)
+		}
+	}
+}
+
 // TestALayerIsAChangeWhenItsStatusIs - and one the earlier report did not
 // have is not: there is nothing to say it went from.
 func TestALayerIsAChangeWhenItsStatusIs(t *testing.T) {
-	was, is := asked(Fail), asked(Pass)
+	was, is := asReport(Fail), asReport(Pass)
 	was.Layers[0].Detail, is.Layers[0].Detail = "1 of 1 completed in 40 ms", "1 of 1 completed in 52 ms"
 	is.Layers = append(is.Layers, Layer{ID: "L6", Status: Fail})
 	c := Compare(was, is)
@@ -109,7 +170,7 @@ func TestAnotherCertificateIsTheServersOwn(t *testing.T) {
 		t.Errorf("aa and bb: %+v", c.Leaf)
 	}
 	for label, c := range map[string]Changes{
-		"the same one": Compare(sent("aa"), sent("aa")), "none then": Compare(asked(Pass), sent("aa")), "none now": Compare(sent("aa"), asked(Pass)),
+		"the same one": Compare(sent("aa"), sent("aa")), "none then": Compare(asReport(Pass), sent("aa")), "none now": Compare(sent("aa"), asReport(Pass)),
 	} {
 		if c.Leaf != nil {
 			t.Errorf("%s: %+v", label, c.Leaf)
@@ -123,7 +184,7 @@ func TestAnotherCertificateIsTheServersOwn(t *testing.T) {
 func TestAVariableThisWindowCannotSeeIsNamed(t *testing.T) {
 	const setx, export = `setx NODE_EXTRA_CA_CERTS "C:\ca.pem"`, `export NODE_EXTRA_CA_CERTS='/ca.pem'`
 	node := func(trust Trust, command string) Report {
-		return asked(Fail, Store{Runtime: "node", Trust: trust, Command: command})
+		return asReport(Fail, Store{Runtime: "node", Trust: trust, Command: command})
 	}
 	for _, c := range []struct {
 		label   string
