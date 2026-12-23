@@ -39,7 +39,7 @@ certdoctor https://wrong.host.badssl.com/
 ```
 x The server presented a certificate for *.badssl.com, badssl.com, and none of those names covers
   wrong.host.badssl.com - clients refuse that whatever they trust, so this is a fact about the
-  server or about the name used to reach it.
+  server or about the name used to reach it. Warnings in 1 of 6 diagnostic layers.
 ```
 
 Obejmowane nazwy i wystawca są w `L4` dla każdego adresu, więc load balancer z jednym adresem, który odpowiada inaczej, od razu się wyróżnia.

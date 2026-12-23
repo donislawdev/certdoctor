@@ -36,11 +36,11 @@ The token is never taken as an argument, because an argument stays in your shell
 
 ## What it shows
 
-The checks first, then the token's form, its times in UTC with how long ago or how soon, and the header and the claims in the order the token has them. A real run on 2026-11-18, with `Bearer` in front of the token:
+The checks first, then the token's form, its times in UTC with how long ago or how soon, and the header and the claims in the order the token has them. A real run on 2026-12-23, with `Bearer` in front of the token:
 
 ```
-certdoctor 0.3.0   tool jwt - JWT decoder
-judged at 2026-11-18T16:40:49Z
+certdoctor 0.4.0   tool jwt - JWT decoder
+judged at 2026-12-23T00:02:24Z
 
 NOTES
   Took off "Bearer" in front of the token.
@@ -48,27 +48,27 @@ NOTES
 CHECKS
   ? UNKNOWN  Not checked: checking the signature needs the issuer's key, which this tool does not
              take.
-  + PASS     Valid for 49 minutes more, until 2026-11-18 17:30:00 UTC.
-  + PASS     Valid since 2026-11-18 16:30:00 UTC.
+  + PASS     Valid for 48 minutes more, until 2026-12-23 00:51:00 UTC.
+  + PASS     Valid since 2026-12-22 23:51:00 UTC.
 
 TOKEN
   Form       Signed (JWS), 3 parts
   Algorithm  RS256
   Type       JWT
-  Key ID     2026-11-signing
+  Key ID     2026-12-signing
   Signature  256 bytes, not checked
   Length     614 characters
 
 TIMES
-    Issued (iat)      2026-11-18 16:30:00 UTC  10 minutes ago
-  + Not before (nbf)  2026-11-18 16:30:00 UTC  10 minutes ago
-  + Expires (exp)     2026-11-18 17:30:00 UTC  in 49 minutes
+    Issued (iat)      2026-12-22 23:51:00 UTC  11 minutes ago
+  + Not before (nbf)  2026-12-22 23:51:00 UTC  11 minutes ago
+  + Expires (exp)     2026-12-23 00:51:00 UTC  in 48 minutes
 
 HEADER
   {
     "alg": "RS256",
     "typ": "JWT",
-    "kid": "2026-11-signing"
+    "kid": "2026-12-signing"
   }
 
 PAYLOAD
@@ -76,9 +76,9 @@ PAYLOAD
     "iss": "https://login.example.com/",
     "sub": "user-1842",
     "aud": "api.example.com",
-    "iat": 1795019400,
-    "nbf": 1795019400,
-    "exp": 1795023000,
+    "iat": 1797983460,
+    "nbf": 1797983460,
+    "exp": 1797987060,
     "scope": "orders:read"
   }
 ```

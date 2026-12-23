@@ -36,11 +36,12 @@ certdoctor https://the-url-that-fails/
 For a chain with an expired certificate, the verdict says so directly:
 
 ```
-x 16 of 17 store(s) do not trust the presented chain, and 1 could not be assessed - a certificate in
-  the path is past its validity.
+x The server's certificate CN=*.badssl.com,OU=Domain Control Validated+OU=PositiveSSL Wildcard
+  expired on 2015-04-12 - this machine's clock reads 2026-12-23 (UTC). Failures in 2 of 6 diagnostic
+  layers.
 ```
 
-`L4` lists every certificate the server presented with its `valid ... to ...` dates and its fingerprint, so you can see which one expired. The first line of the report holds the time of the run, as this machine's clock gave it: when the dates look right and the time does not, the clock is the problem.
+`L4` lists every certificate the server presented with its `valid ... to ...` dates and its fingerprint, so you can see which one expired. The verdict gives this machine's clock beside the certificate's date: when the clock is not showing today's date, the clock is the problem.
 
 ## Fix it
 

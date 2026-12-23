@@ -110,40 +110,53 @@ certdoctor https://untrusted-root.badssl.com/
 ```
 
 > CN=BadSSL Untrusted Root Certificate Authority,O=BadSSL,L=San Francisco,ST=California,C=US signed
-> this certificate, and none of the 11 store(s) assessed here holds an anchor for it.
+> this certificate, and none of the 13 store(s) assessed here holds an anchor for it.
 
 ```
 certdoctor https://expired.badssl.com/
 ```
 
-> 16 of 17 store(s) do not trust the presented chain, and 1 could not be assessed - a certificate in
-> the path is past its validity.
+> The server's certificate CN=*.badssl.com,OU=Domain Control Validated+OU=PositiveSSL Wildcard
+> expired on 2015-04-12 - this machine's clock reads 2026-12-23 (UTC).
+
+The first one depends on your machine. When one of its stores already holds the certificate the
+server left out, the sentence counts the stores that have it and those that do not, and the `L4` line
+says what the server did not send.
 
 The second one is where the trust matrix earns its place. Every store it could read refuses, and
 every store that can be given the root carries the command that would add it there, with this
 machine's paths in it.
 curl built on Schannel, and git set to use Schannel, judge by this account's Windows store, so their
-rows point at that store's command rather than carrying one of their own. An excerpt from a Windows machine, as printed:
+rows point at that store's command rather than carrying one of their own. An excerpt from a Windows
+machine, with `...` where lines were left out:
 
 ```
-      system-store LocalMachine does NOT trust the presented chain (90 anchors)  detected
+      system-store LocalMachine does NOT trust the presented chain (94 anchors) - the store holds no
+        certificate that signed what the server sent  detected
         needs elevated rights: the LocalMachine store is read by every account and every service on
                                this machine, so changing it needs administrator rights
         run: certutil -addstore Root "<certificate.pem>"
         replace first: <certificate.pem>
         note: programs that carry a store of their own - git and java among them - do not read this
               one, so their rows need their own commands
-      java C:\Program Files\OpenJDK\jdk-21.0.2 does NOT trust the presented chain (106
-        anchors)  detected
+      ...
+      each of 8 java stores does NOT trust the presented chain - the store holds no certificate that
+        signed what the server sent  detected
         needs elevated rights: this store is outside this account's own files, so it belongs to
                                every account on the machine
-        run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
+        C:\Program Files\OpenJDK\jdk-21.0.2 (106 anchors)
+          run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
         replace first: <alias>, <certificate.pem>
         note: installing a newer build of this runtime brings its own store and does not carry this
               certificate across, and the line is for the Command Prompt (cmd.exe) - PowerShell runs
               it only with & and a space put before it
-      curl C:\Windows\system32\curl.exe does NOT trust the presented chain (90 anchors) - it judges
-        by system-store CurrentUser, which refuses it  detected
+      each of 2 curl stores does NOT trust the presented chain - it judges by system-store
+        CurrentUser, which refuses it, because the store holds no certificate that signed what the
+        server sent  detected
+        C:\Program Files\Git\ucrt64\bin\curl.exe (94 anchors)
+        C:\Windows\system32\curl.exe (94 anchors)
 ```
 
 The report is laid out 100 columns wide. Sentences wrap at their spaces. A command, a fingerprint, a

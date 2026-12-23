@@ -37,18 +37,18 @@ Tu z serwerem łączy się `openssl`, a dekoder czyta to, co ten wypisał. Żeby
 
 ## Co pokazuje
 
-Sprawdzenia dla całego wejścia, potem każdy certyfikat w kolejności, w jakiej go podano. Fragment prawdziwego przebiegu z 2026-11-18, łańcuch wysłany przez example.com:
+Sprawdzenia dla całego wejścia, potem każdy certyfikat w kolejności, w jakiej go podano. Fragment prawdziwego przebiegu z 2026-12-23, łańcuch wysłany przez example.com:
 
 ```
-certdoctor 0.3.0   tool cert - Certificate decoder
-judged at 2026-11-18T16:18:26Z
+certdoctor 0.4.0   tool cert - Certificate decoder
+judged at 2026-12-23T00:02:24Z
 
 NOTES
   Text outside the PEM blocks was not read.
 
 CHECKS
-  + PASS  All 4 are valid now. The first to end is certificate 1 (example.com), in 37 days, at
-          2026-12-25 22:56:35 UTC.
+  + PASS  All 4 are valid now. The first to end is certificate 1 (example.com), in 61 days, at
+          2027-02-22 23:53:08 UTC.
   + PASS  No certificate is signed with MD5 or SHA-1, apart from any root's signature on itself,
           which a client does not check (RFC 5280 section 6.1.1).
   + PASS  No RSA key is shorter than 2048 bits.
@@ -64,17 +64,17 @@ CERTIFICATE 1
   Subject               CN=example.com
   Issuer                CN=Cloudflare TLS Issuing ECC CA 3,O=SSL Corporation,C=US
   Host names            example.com, *.example.com
-  Valid from            2026-09-26 22:49:11 UTC                   52 days ago
-  Valid until           2026-12-25 22:56:35 UTC                   in 37 days
+  Valid from            2026-11-24 23:48:34 UTC                   28 days ago
+  Valid until           2027-02-22 23:53:08 UTC                   in 61 days
   Key                   ECDSA, P-256
   Signature             ECDSA-SHA256
   Authority             no
-  Serial number         01eee6aabb521d5e14fc315fd9985690
+  Serial number         77288510df7e2b1d5b1ebc349a11db61
   Key usage             digitalSignature
   Extended key usage    serverAuth
-  SHA-256               85ca6ab068e9bcce88b6c4aa3c47f7d17228134a457f870d3800e6223a0df07a
-  SHA-1                 899cb259e7de8df10033a2af48c22c2f6580a21d  the thumbprint Windows shows
-  SPKI pin              toyMGpiThuoVaTygu6QeCcnum2PKJknnGOsHalH7BzU=  SHA-256, for pinning
+  SHA-256               56986996436e5efd8e9355479c92c97ac3a5c1d25699783239674cb44d0c5220
+  SHA-1                 e8b1b1e1d330e2acf9a44dc236e5166d9c520428  the thumbprint Windows shows
+  SPKI pin              AXdNj4O2kjHbyBUU/c0caUTIKEQpis/vd1BYGtai5mg=  SHA-256, for pinning
   ...
 ```
 
