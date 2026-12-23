@@ -86,6 +86,15 @@ const (
 	// nothing of a paste over its limit.
 	CatToolInput Key = "cat.toolinput"
 	CatTooLong   Key = "cat.toolong"
+	// What Settings is made of (D32): one of a few to choose from, the line
+	// under a field in each thing it says, and the addresses kept.
+	CatSettings Key = "cat.settings"
+	CatChoice   Key = "cat.settings.choice"
+	CatNotes    Key = "cat.settings.notes"
+	CatRecent   Key = "cat.settings.recent"
+	CatWaiting  Key = "cat.settings.waiting"
+	CatDone     Key = "cat.settings.done"
+	CatRefused  Key = "cat.settings.refused"
 )
 
 var catalogue = map[Key]string{
@@ -150,11 +159,18 @@ var catalogue = map[Key]string{
 	CatWindow:     "Cert Doctor - every part of the window",
 	CatNoExample:  "The catalogue could not be shown: the example report its parts are drawn from did not read (%s).",
 	CatToolsPage:  "Tools - every part of a tool's page",
-	CatLongLabel:  "long words, cut short",
+	CatLongLabel:  "long words",
 	CatTabs:       "Places of the window",
 	CatToolList:   "Tool list",
 	CatToolParts:  "A tool's answer - checks and fields",
 	CatToolCode:   "A tool's answer - code and text",
 	CatToolInput:  "A tool's input",
 	CatTooLong:    "a paste over what it takes",
+	CatSettings:   "Settings - every part of the screen",
+	CatChoice:     "One of a few",
+	CatNotes:      "The line under a field",
+	CatRecent:     "The addresses kept",
+	CatWaiting:    "waiting",
+	CatDone:       "done",
+	CatRefused:    "not kept",
 }

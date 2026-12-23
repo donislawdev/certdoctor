@@ -118,7 +118,7 @@ Tester z niczym się nie łączy i nie czyta środowiska: lista i adres są tymi
 
 ## W oknie
 
-Otwórz **Tools** na pasku okna, wybierz **NO_PROXY tester**, wklej listę i adres i naciśnij **Test**.
+Otwórz **Narzędzia** na pasku okna, wybierz **Tester NO_PROXY**, wklej listę i adres i naciśnij **Sprawdź** (w oknie po angielsku: **Tools**, **NO_PROXY tester**, **Test**).
 
 ## Przełączniki
 

@@ -10,7 +10,7 @@ lead: "Narzędzie, które uruchamiasz tam, gdzie połączenia padają, widzi wew
 
 Cert Doctor nigdy nie zapisuje do magazynu zaufania, nigdy nie edytuje pliku konfiguracyjnego i nigdy nie uruchamia poleceń, które wypisuje. Zapisuje tylko to, o co poprosisz: raport, pod ścieżką podaną w `--out`, a z `--save-ca` certyfikat urzędu, któremu magazyn na tej maszynie już ufa, nigdy taki, który przysłał serwer. Narzędzie diagnostyczne, które po cichu zmienia magazyny zaufania, byłoby narzędziem, któremu nikt nie powinien dawać uprawnień administratora.
 
-Okno zachowuje jedno własne ustawienie, folder, do którego ostatnio zapisano raport. Gdzie, mówi opis [okna](/docs/window/).
+Okno trzyma swoje ustawienia w jednym pliku, a sprawdzane adresy zapamiętuje tylko wtedy, gdy to włączysz. Co jest w tym pliku i gdzie leży, mówi opis [okna](/docs/window/).
 
 ## Nie uruchamia napraw
 

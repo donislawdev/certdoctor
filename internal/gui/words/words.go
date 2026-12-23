@@ -1,7 +1,8 @@
-// Package words is the catalogue every word the window writes comes from.
-// English only, and no translations: a key and its text. What the report
-// says - the verdict, a layer's sentence, a finding - comes from the report
-// and is not here.
+// Package words is the catalogue every word the window writes comes from: a
+// key and its text, in English here and in a file of its own for each other
+// language (languages.go). What the report says - the verdict, a layer's
+// sentence, a finding - comes from the report, is in English in every
+// language of the window, and is not here.
 package words
 
 // Key names one piece of the window's own text.
@@ -70,6 +71,7 @@ const (
 	RunningElapsed Key = "running.elapsed"
 	RunningLayers  Key = "running.layers"
 	OptionsClosed  Key = "options.closed"
+	OptionsSet     Key = "options.set"
 	SaveJSON       Key = "save.json"
 	SaveJSONNote   Key = "save.json.note"
 	SaveHTML       Key = "save.html"
@@ -154,19 +156,21 @@ const (
 	SoftwareDidNotHelp  Key = "software.didnothelp"
 
 	// What goes to standard error when the toolkit's own words could not be
-	// given to it in English (OBS206), with the toolkit's reason. The window
-	// opens all the same.
-	ToolkitNotEnglish Key = "toolkit.notenglish"
+	// given to it in the language of the window (OBS206), with the toolkit's
+	// reason. The window opens all the same.
+	ToolkitOwnLanguage Key = "toolkit.ownlanguage"
 
 	// What goes to standard error when Windows would not narrow where the
 	// window looks for a library asked for by name to the system folder
 	// (OBS214, ADR152), with the system's reason. The window opens all the same.
 	LibrariesUnrestricted Key = "libraries.unrestricted"
 
-	// The two places of the window on its bar, and the Tools screen (D23,
-	// ADR141). What each tool is called is in tools.go, by its id.
+	// The places of the window on its bar, and the Tools screen (D23,
+	// ADR141). What each tool is called is in tools.go, by its id, and what
+	// Settings says is in settings.go.
 	NavDiagnose         Key = "nav.diagnose"
 	NavTools            Key = "nav.tools"
+	NavSettings         Key = "nav.settings"
 	ToolsTitle          Key = "tools.title"
 	ToolsLead           Key = "tools.lead"
 	ToolsHead           Key = "tools.head"
@@ -193,6 +197,7 @@ const (
 var english = map[Key]string{
 	NavDiagnose:         "Diagnose",
 	NavTools:            "Tools",
+	NavSettings:         "Settings",
 	ToolsTitle:          "Tools",
 	ToolsLead:           "Small tools for what stands around a connection. Each reads only what you give it here, connects to nothing and changes nothing.",
 	ToolsHead:           "Tools",
@@ -266,6 +271,7 @@ var english = map[Key]string{
 	RunningElapsed: "%s s of the %s s limit",
 	RunningLayers:  "Context, name lookup, proxy, TCP, TLS and every trust store on this machine",
 	OptionsClosed:  "System proxy settings, default time limits, names shown",
+	OptionsSet:     "Set: %s",
 	SaveJSON:       "JSON",
 	SaveJSONNote:   "The whole report as data, for another tool or for certdoctor --from",
 	SaveHTML:       "HTML",
@@ -332,7 +338,7 @@ var english = map[Key]string{
 	SoftwareNotReadable:   "The software renderer was not tried: a file of it beside the program could not be read (%s). Check who may read the opengl folder next to certdoctor-gui.exe.",
 	SoftwareStartFailed:   "The software renderer was not tried: starting the window again did not work (%s).",
 	SoftwareDidNotHelp:    "The software renderer from the opengl folder beside the program was loaded, and the graphics toolkit still could not open a window with it.",
-	ToolkitNotEnglish:     "The menus and dialogs the graphics toolkit draws itself may follow this system's language rather than English: %s",
+	ToolkitOwnLanguage:    "The menus and dialogs the graphics toolkit draws itself may be in another language than the window: %s",
 	LibrariesUnrestricted: "Windows did not let this window load its system libraries from the system folder only, so a file named like one of them next to certdoctor-gui.exe could be loaded in its place: %s",
 }
 
@@ -340,7 +346,7 @@ var english = map[Key]string{
 // report's closed list (docs/18 section 3c); an unknown one is shown as the
 // report spells it.
 func Kind(kind string) string {
-	if s, ok := kinds[kind]; ok {
+	if s, ok := said(spoken.Kinds, kinds, kind); ok {
 		return s
 	}
 	return kind
@@ -362,7 +368,7 @@ var kinds = map[string]string{
 // Reason is the name the window gives a reason for UNKNOWN. The reasons are
 // the report's closed list (docs/18 section 5).
 func Reason(code string) string {
-	if s, ok := reasons[code]; ok {
+	if s, ok := said(spoken.Reasons, reasons, code); ok {
 		return s
 	}
 	return code
@@ -381,17 +387,18 @@ var reasons = map[string]string{ //nolint:gosec // G101: labels for the reasons 
 	"credentials_required": "The proxy asks who you are",
 }
 
-// Toolkit is the English of the words the graphics toolkit writes itself -
-// the menu of a box to type in, the dialog that chooses a folder, the names
-// of the days - keyed by the toolkit's own message identifiers, the ones in
-// lang/translations/base.en.json of fyne v2.8.5. The window gives them to
-// the toolkit under every language it carries words in, so a window on a
-// Polish system says Copy rather than Kopiuj, as the rest of it does (D21,
-// OBS206). A copy, so no caller can change what the next one is given.
+// Toolkit is the words the graphics toolkit writes itself - the menu of a box
+// to type in, the dialog that chooses a folder, the names of the days - in the
+// language the window speaks, keyed by the toolkit's own message identifiers,
+// the ones in lang/translations/base.en.json of fyne v2.8.5. The window gives
+// them to the toolkit under every language it carries words in, so a window
+// set to English on a Polish system says Copy rather than Kopiuj, as the rest
+// of it does (D21, OBS206). A copy, so no caller can change what the next one
+// is given.
 func Toolkit() map[string]string {
 	words := make(map[string]string, len(toolkit))
-	for id, text := range toolkit {
-		words[id] = text
+	for id := range toolkit {
+		words[id], _ = said(spoken.Toolkit, toolkit, id)
 	}
 	return words
 }
@@ -438,20 +445,21 @@ var toolkit = map[string]string{
 	"wednesday.short":   "Wed",
 }
 
-// T is the text of a key. A key with no text comes back as itself in angle
-// brackets, so it cannot pass for a sentence.
+// written is every map the window's words are in, in English.
+var written = []map[Key]string{english, catalogue, evidence, saving, settings}
+
+// T is the text of a key, in the language the window speaks - and in English
+// for a key that language has no text of, as the catalogue's have none: that
+// screen is for whoever works on the window. A key with no text at all comes
+// back as itself in angle brackets, so it cannot pass for a sentence.
 func T(k Key) string {
-	if s, ok := english[k]; ok {
+	if s, ok := spoken.Words[k]; ok {
 		return s
 	}
-	if s, ok := catalogue[k]; ok {
-		return s
-	}
-	if s, ok := evidence[k]; ok {
-		return s
-	}
-	if s, ok := saving[k]; ok {
-		return s
+	for _, words := range written {
+		if s, ok := words[k]; ok {
+			return s
+		}
 	}
 	return "<" + string(k) + ">"
 }

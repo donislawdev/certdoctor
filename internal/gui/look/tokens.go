@@ -118,6 +118,10 @@ const (
 const (
 	// ControlHeight is the height of a button and of a box to type in.
 	ControlHeight = 36
+	// ChoiceHeight is the height of one of the few to choose from in a form:
+	// what is left inside a box as tall as the one text is typed into, once the
+	// room round the chosen one is taken off.
+	ChoiceHeight = ControlHeight - 2*FocusGap
 	// BadgeHeight is the height of a status badge. Its corner is half of it.
 	BadgeHeight = 22
 	// MarkInline is the side of a status mark beside a word, MarkLarge the
@@ -209,6 +213,11 @@ const (
 	// found the report needing 988.
 	WindowMinWidth  = 1000
 	WindowMinHeight = 640
+	// TitleBarRoom is what is left above a window for the bar the system draws
+	// over it. The toolkit does not say how high that is. It is 31 on Windows
+	// Server 2025 and 32 on macOS 27 (measured 2026-12-23), and a Linux
+	// desktop draws one of its own.
+	TitleBarRoom = 40
 )
 
 // Times the window shows something for.

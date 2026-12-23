@@ -162,6 +162,44 @@ func (r Request) AuthorityArgs(path string) []string {
 // saveCASwitch is the switch that saves the authority's certificate.
 const saveCASwitch = "save-ca"
 
+// Following is the request after the defaults its form began with changed from
+// before to after: an option still at its old default moves to the new one, and
+// one a person set to something else stays as they set it.
+func (r Request) Following(before, after Request) Request {
+	next := Request{Address: r.Address, Typed: map[string]string{}, Ticked: map[string]bool{}}
+	for _, o := range Offered {
+		typed, ticked := r.Typed[o.Switch], r.Ticked[o.Switch]
+		if typed == before.Typed[o.Switch] {
+			typed = after.Typed[o.Switch]
+		}
+		if ticked == before.Ticked[o.Switch] {
+			ticked = after.Ticked[o.Switch]
+		}
+		if o.Control() == Tick {
+			next.Ticked[o.Switch] = ticked
+			continue
+		}
+		next.Typed[o.Switch] = typed
+	}
+	return next
+}
+
+// Set is the options the request sets, in the order of the form: the ticked
+// ones, and those with something typed that Args passes on.
+func (r Request) Set() []Option {
+	var set []Option
+	for _, o := range Offered {
+		given := strings.TrimSpace(r.Typed[o.Switch]) != ""
+		if o.Control() == Tick {
+			given = r.Ticked[o.Switch]
+		}
+		if given {
+			set = append(set, o)
+		}
+	}
+	return set
+}
+
 // Ready reports whether there is an address to diagnose. Whether it is one
 // the command line can read is the command line's question, answered in its
 // own words.

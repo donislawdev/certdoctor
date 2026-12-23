@@ -180,23 +180,10 @@ func firstSentence(printed []byte) string {
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), request.Command+":"))
 		if line != "" {
-			return asSentence(withoutFullStop(line))
+			return words.Sentence(line)
 		}
 	}
 	return ""
-}
-
-// asSentence ends s in a full stop and starts it with a capital when it
-// starts with a word - the command line writes its errors the way Go does,
-// in lower case, and the dialog shows one as a sentence. Only a word: a
-// drive letter (c:) or a path is left exactly as it was written.
-func asSentence(s string) string {
-	first, size := utf8.DecodeRuneInString(s)
-	second, _ := utf8.DecodeRuneInString(s[size:])
-	if first >= 'a' && first <= 'z' && second >= 'a' && second <= 'z' {
-		s = string(first-'a'+'A') + s[size:]
-	}
-	return s + "."
 }
 
 // target is the path a file whose name ends with ending goes to, from the

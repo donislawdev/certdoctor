@@ -12,8 +12,9 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 )
 
-// THE WINDOW HAS TWO PLACES, Diagnose and Tools (D23), with the tabs between
-// them on the bar of every screen. Each place keeps its screen as it was left:
+// THE WINDOW HAS THREE PLACES, Diagnose, Tools (D23) and Settings (D32), with
+// the tabs between them on the bar of every screen. Each keeps its screen as it
+// was left:
 // a diagnosis that ends while Tools is shown lands on Diagnose without taking
 // the window from under the person, and a tool's page keeps what was typed in
 // it and its answer while a diagnosis is looked at (GUI rule 3).
@@ -48,9 +49,16 @@ func (win *window) showDiagnosis(s onScreen) bool {
 
 // goTo shows the place i of the window, as it was left.
 func (win *window) goTo(i int) {
+	if win.place == screens.PlaceSettings {
+		win.leaveSettings()
+	}
 	win.place = i
-	if i == screens.PlaceTools {
+	switch i {
+	case screens.PlaceTools:
 		win.showTools()
+		return
+	case screens.PlaceSettings:
+		win.showSettings()
 		return
 	}
 	if win.showDiagnosis(win.diagnosis) && win.diagnosis.page == win.start {
@@ -58,12 +66,15 @@ func (win *window) goTo(i int) {
 	}
 }
 
-// toolsPlace is the Tools screen, built the first time it is shown, and the
-// run of each tool page that is running.
+// toolsPlace is the Tools screen, built the first time it is shown, the run of
+// each tool that is running, by tool, and what came of the last run of each
+// whose answer is on its page - kept as the command line gave it, for a page
+// drawn again (redraw.go).
 type toolsPlace struct {
-	page fyne.CanvasObject
-	view *screens.ToolsView
-	runs map[string]*toolRun
+	page    fyne.CanvasObject
+	view    *screens.ToolsView
+	runs    map[string]*toolRun
+	answers map[string]flow.Process
 }
 
 // toolRun is one run of a tool, and how to end it.
@@ -95,7 +106,9 @@ func (win *window) showTools() {
 // buildTools makes the Tools screen and wires every tool's page.
 func (win *window) buildTools() {
 	win.tools.page, win.tools.view = screens.Tools(win.icon, win.version)
-	win.tools.runs = map[string]*toolRun{}
+	if win.tools.runs == nil {
+		win.tools.runs, win.tools.answers = map[string]*toolRun{}, map[string]flow.Process{}
+	}
 	for _, p := range win.tools.view.Pages {
 		p.Run.OnTapped = func() { win.runTool(p) }
 		p.Clear.OnTapped = func() { win.clearTool(p) }
@@ -124,20 +137,30 @@ func (win *window) runTool(p *screens.ToolPage) {
 	ctx, stop := context.WithTimeout(context.Background(), flow.ToolLimit)
 	run := &toolRun{stop: stop}
 	win.tools.runs[p.Tool.ID] = run
+	delete(win.tools.answers, p.Tool.ID)
 	p.ShowRunning()
 	win.toolReady(p)
 	win.wait(ctx, win.port, flow.ToolArgs(p.Tool.ID), flow.ToolInput(p.Tool.ID, p.Request()),
-		func(proc flow.Process) { win.toolAnswered(p, run, proc) })
+		func(proc flow.Process) { win.toolAnswered(p.Tool.ID, run, proc) })
 }
 
-// toolAnswered shows what came of a run of a tool - unless the run is no
-// longer the page's, because Clear ended it.
-func (win *window) toolAnswered(p *screens.ToolPage, run *toolRun, proc flow.Process) {
-	if win.tools.runs[p.Tool.ID] != run {
+// toolAnswered shows what came of a run of the tool id on the page it has now,
+// which may have been drawn again since the run began - unless the run is no
+// longer the tool's, because Clear ended it.
+func (win *window) toolAnswered(id string, run *toolRun, proc flow.Process) {
+	if win.tools.runs[id] != run {
 		return
 	}
 	run.stop()
-	delete(win.tools.runs, p.Tool.ID)
+	delete(win.tools.runs, id)
+	win.tools.answers[id] = proc
+	p := win.tools.view.Pages[id]
+	win.showAnswer(p, proc)
+	win.toolReady(p)
+}
+
+// showAnswer shows what came of a run of p's tool on its page.
+func (win *window) showAnswer(p *screens.ToolPage, proc flow.Process) {
 	a := flow.JudgeTool(p.Tool.ID, proc, win.version)
 	switch {
 	case a.Document != nil:
@@ -149,7 +172,6 @@ func (win *window) toolAnswered(p *screens.ToolPage, run *toolRun, proc flow.Pro
 	default:
 		p.ShowReady()
 	}
-	win.toolReady(p)
 }
 
 // clearTool empties a tool's page and ends its run, if it has one.
@@ -158,6 +180,7 @@ func (win *window) clearTool(p *screens.ToolPage) {
 		run.stop()
 		delete(win.tools.runs, p.Tool.ID)
 	}
+	delete(win.tools.answers, p.Tool.ID)
 	p.ClearInputs()
 	p.ShowReady()
 	win.toolReady(p)

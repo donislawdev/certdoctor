@@ -117,7 +117,7 @@ Dekoder mówi, co mówią certyfikaty. To, czy program im ufa, zależy od magazy
 
 ## W oknie
 
-Otwórz **Tools** na pasku okna, wybierz **Certificate decoder**, wklej certyfikat albo łańcuch w PEM i naciśnij **Decode**. Odpowiedź pokazuje te same sprawdzenia i certyfikaty. Plik DER, który jest binarny, czyta się wierszem poleceń i `--file`.
+Otwórz **Narzędzia** na pasku okna, wybierz **Dekoder certyfikatów**, wklej certyfikat albo łańcuch w PEM i naciśnij **Dekoduj** (w oknie po angielsku: **Tools**, **Certificate decoder**, **Decode**). Odpowiedź pokazuje te same sprawdzenia i certyfikaty. Plik DER, który jest binarny, czyta się wierszem poleceń i `--file`.
 
 ## Dla skryptów
 

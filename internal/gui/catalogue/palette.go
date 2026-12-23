@@ -44,6 +44,8 @@ func Pairs() []Pair {
 	for _, back := range []look.Role{look.Page, look.Surface, look.Raised, look.Hovered} {
 		pair(look.InkMuted, back, text)
 	}
+	// A name not chosen in a box of a few to choose from.
+	pair(look.InkMuted, look.Sunken, text)
 	// The example inside an empty box to type in.
 	pair(look.InkFaint, look.Sunken, text)
 	// A status word on the page (the list of layers), on a card (the
@@ -79,6 +81,9 @@ func Pairs() []Pair {
 	pair(look.OnFocus, look.Focus, text)
 	// The bar beside the chosen entry of a list, on that entry's face.
 	pair(look.Chosen, look.Raised, shape)
+	// And the bar under the one chosen, on the window's bar and in a box.
+	pair(look.Chosen, look.Surface, shape)
+	pair(look.Chosen, look.Sunken, shape)
 	return out
 }
 

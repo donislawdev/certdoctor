@@ -17,13 +17,13 @@ import (
 
 // fill puts in w what the launch line asked for: under --catalogue the hidden
 // catalogue of the window's parts, and otherwise the window of version on its
-// start screen, running the command line through port. software says the
-// window is drawn by the software renderer shipped beside it.
-func fill(w fyne.Window, picture fyne.Resource, l launch, version string, software bool, port flow.Port) error {
+// start screen, running the command line through port, with what s says it
+// starts with.
+func fill(w fyne.Window, picture fyne.Resource, l launch, version string, s setup, port flow.Port) error {
 	if l.catalogue {
 		return showCatalogue(w, picture)
 	}
-	newWindow(w, picture, version, software, port).showStart()
+	newWindow(w, picture, version, s, port).showStart()
 	return nil
 }
 

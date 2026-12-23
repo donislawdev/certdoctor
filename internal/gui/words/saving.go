@@ -78,7 +78,7 @@ var saving = map[Key]string{
 	SaveEndedCode:    "certdoctor ended with exit code %d (%s) without writing it.",
 	SaveEnded:        "certdoctor ended without writing it.",
 	SaveDone:         "Saved",
-	SaveDoneWhat:     "The report is in this file, and Save report opens in its folder next time.",
+	SaveDoneWhat:     "The report is in this file.",
 
 	AuthorityOffer:       "Some of the commands below need the certificate of the authority at the top of this chain. A store on this machine already trusts that authority, so Cert Doctor can save its certificate to a file and write the file into the commands.",
 	AuthorityButton:      "Save the authority's certificate...",

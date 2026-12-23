@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "language": "pl",
+  "text_percent": 130,
+  "keep_window_size": true,
+  "window_size": {"width": 1300, "height": 900},
+  "start_with.pac-url": "http://proxy.example/proxy.pac",
+  "start_with.timeout": "120",
+  "start_with.probe-timeout": "0.5",
+  "start_with.redact": true,
+  "report_folder": "/srv/reports",
+  "last_folder": "/srv/last",
+  "keep_addresses": true,
+  "addresses": ["https://two.example:8443", "https://[2001:db8::1]"]
+}

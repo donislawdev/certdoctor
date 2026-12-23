@@ -67,13 +67,15 @@ staring at `PKIX path building failed` finds out it exists.
   masked always.
 - **Change nothing and call nobody** - it writes only what you ask for, at a path you name: the
   report, and with `--save-ca` the certificate of an authority this machine already trusts. The
-  window keeps one setting of its own. It connects only where you pointed it: no telemetry, no
+  window keeps its own settings in one file. It connects only where you pointed it: no telemetry, no
   update check.
 - **Ship the command line as one static binary** - nothing to install next to it, and it runs as it
   is inside Alpine and Ubuntu images.
 - **Show the same report in a window** - `certdoctor-gui`, for Windows, Linux and macOS: type the
   address, press Diagnose, read the report and save it as HTML, Markdown or JSON. The window runs the
-  command line next to it, so it knows nothing the command line does not.
+  command line next to it, so it knows nothing the command line does not. It speaks English and Polish,
+  and its **Settings** tab holds the language, the size of the text and what every diagnosis starts
+  with. The report itself is in English.
 - **Decode and test offline** - a [JWT decoder](https://certdoctor.donislawdev.com/tools/jwt-decoder/),
   a [certificate decoder](https://certdoctor.donislawdev.com/tools/certificate-decoder/) for PEM, CRT
   and DER files and whole chains, a [CSR decoder](https://certdoctor.donislawdev.com/tools/csr-decoder/)
@@ -658,12 +660,17 @@ No. It reads, connects where you pointed it, and writes only the files you ask f
 `--out`, and with `--save-ca` the certificate of an authority a store on this machine already
 trusts. The commands it prints are for you to run, after reading them.
 
-The window keeps one thing for itself: the folder you last saved a report to, in a file called
-`preferences.json` in your user folder - `AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows,
-`~/.config/fyne/dev.donislaw.certdoctor` on Linux (under `$XDG_CONFIG_HOME` when that is set) and
-`~/Library/Preferences/fyne/dev.donislaw.certdoctor` on macOS. Fyne, the toolkit the window is built
-with, creates that folder when the window starts, and an empty one of the same name in your user cache
-folder. Delete both when you remove the window.
+The window keeps its settings in a file called `settings.json` in your user folder -
+`AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows, `~/.config/fyne/dev.donislaw.certdoctor` on
+Linux (under `$XDG_CONFIG_HOME` when that is set) and
+`~/Library/Preferences/fyne/dev.donislaw.certdoctor` on macOS. It holds what you chose on the
+**Settings** tab, the folder you last saved a report to and the size the window was closed at. It holds
+no report. The addresses you diagnose are kept only when you turn that on there: the last ten, each
+without its path and without a password. **Forget** on the same tab erases the addresses, the last folder
+and the size. The `certdoctor` command never reads this file.
+
+Fyne, the toolkit the window is built with, creates that folder when the window starts, and an empty one
+of the same name in your user cache folder. Delete both when you remove the window.
 
 The folder window that Choose opens belongs to your system, and the system may remember things about
 it. Windows, for one, notes the last folder and the size of that window for every program, in the

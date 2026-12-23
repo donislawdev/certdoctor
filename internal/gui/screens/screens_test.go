@@ -144,7 +144,7 @@ func everyScreen(t *testing.T) []screen {
 	for _, open := range []bool{false, true} {
 		for _, software := range []bool{false, true} {
 			all = append(all, screen{fmt.Sprintf("start (options open %v, software %v)", open, software), func() fyne.CanvasObject {
-				o, _ := Start(ic, "0.1.0", open, software)
+				o, _ := Start(ic, "0.1.0", Opening{Options: open, Software: software, Recent: open, Unread: software})
 				return o
 			}})
 		}
@@ -192,7 +192,7 @@ func everyScreen(t *testing.T) []screen {
 			return o
 		}})
 	}
-	return append(all, toolScreens(t, ic)...)
+	return append(append(all, settingsScreens(ic)...), toolScreens(t, ic)...)
 }
 
 // longPrinted stands for what certdoctor printed before it stopped: one long

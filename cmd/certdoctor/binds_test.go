@@ -116,3 +116,28 @@ func TestTheFormatsTheHelpNamesAreTheOnesTheParserTakes(t *testing.T) {
 		t.Errorf("the parser takes %v and the surface declares %v", got, switches.Formats)
 	}
 }
+
+// TestTheWindowKeepsTheLimitsThisCommandLineTakes - the window judges a limit
+// by switches.IsBudget when it keeps one as a default, and this parser judges
+// it when the run starts. Two answers would be a setting that saves and then
+// fails every run.
+func TestTheWindowKeepsTheLimitsThisCommandLineTakes(t *testing.T) {
+	taken := 0
+	for _, typed := range []string{
+		"0", "-0", "60", "0.001", "0.0009", "2.5", "1e2", "86400", "86400.5", "86401", "-1", "1,5", "ten", "",
+		"NaN", "Inf", "1e300", "1e999", "0x10", "0x1p4", "1_000", " 5",
+	} {
+		for _, name := range []string{"--timeout", "--probe-timeout"} {
+			_, fault := parse([]string{"https://example.com", name + "=" + typed})
+			if takes := fault == nil; takes != switches.IsBudget(typed) {
+				t.Errorf("%s=%q: the command line takes it %v, and the window keeps it %v", name, typed, takes, !takes)
+			}
+			if fault == nil {
+				taken++
+			}
+		}
+	}
+	if taken == 0 {
+		t.Fatal("no limit was taken, so nothing above was compared")
+	}
+}

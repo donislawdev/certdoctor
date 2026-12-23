@@ -78,6 +78,13 @@ var layerMap = []layerRule{
 	{location: "internal/gui/words/"},
 	{location: "internal/gui/model/", mayImportBelow: []string{"internal/core/status/"}},
 	{location: "internal/gui/request/", mayImportBelow: []string{"internal/core/switches/", "internal/gui/words/"}},
+	// What the window keeps between two starts, without the toolkit and
+	// without the disk (D32, ADR187): the rules, which the entry point asks
+	// and the screens draw.
+	{
+		location:       "internal/gui/settings/",
+		mayImportBelow: []string{"internal/core/switches/", "internal/gui/request/", "internal/gui/words/"},
+	},
 	// The run from the request to the answer, without the toolkit. It names
 	// the command line's exit codes, the third contract of the command line
 	// the window may know - the owner's decision of 2026-11-09 - so that a
@@ -103,7 +110,7 @@ var layerMap = []layerRule{
 		// from it alone: a tool's code is never in the window.
 		location: "internal/gui/screens/",
 		mayImportBelow: []string{"internal/gui/parts/", "internal/gui/look/", "internal/gui/words/", "internal/gui/model/",
-			"internal/gui/request/", "internal/tool/spec/"},
+			"internal/gui/request/", "internal/gui/settings/", "internal/tool/spec/"},
 	},
 	{
 		location: "internal/gui/catalogue/",
@@ -152,10 +159,12 @@ var layerMap = []layerRule{
 		// The window's entry point (D21). It knows the command line only
 		// through the document it writes (ADR121), so it sees the window's own
 		// packages, the icon and the module root for the version - never the
-		// core, the run or an adapter. And the command line's entry point is
-		// not given the window, because its own rule does not name it.
+		// core or the run - and one adapter, the one that writes: its
+		// settings are written by the program's one writer rather than by a
+		// second beside it (ADR187). The command line's entry point is not
+		// given the window, because its own rule does not name it.
 		location:       "cmd/certdoctor-gui/",
-		mayImportBelow: []string{"internal/gui/", "assets/icon/"},
+		mayImportBelow: []string{"internal/gui/", "assets/icon/", "internal/adapter/output/"},
 		mayImportRoot:  true,
 	},
 	{

@@ -12,9 +12,9 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
-// TestTheWindowsCatalogueHoldsEveryPage - what --catalogue shows is the three
-// pages of the catalogue, one under the other, in a scroll: none left out,
-// and the box whose focused state is drawn handed back to hold the keyboard.
+// TestTheWindowsCatalogueHoldsEveryPage - what --catalogue shows is every page
+// of the catalogue, one under the other, in a scroll: none left out, and the
+// box whose focused state is drawn handed back to hold the keyboard.
 func TestTheWindowsCatalogueHoldsEveryPage(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(look.Theme())
 	o, focus := All(appIcon(t), sampleReport(t))
@@ -24,7 +24,7 @@ func TestTheWindowsCatalogueHoldsEveryPage(t *testing.T) {
 	if focus == nil {
 		t.Error("the catalogue hands back no box to hold the keyboard")
 	}
-	for _, title := range []words.Key{words.CatParts, words.CatPalette, words.CatType} {
+	for _, title := range []words.Key{words.CatParts, words.CatToolsPage, words.CatSettings, words.CatPalette, words.CatType} {
 		if !holds(o, words.T(title)) {
 			t.Errorf("the catalogue has no page %q", words.T(title))
 		}

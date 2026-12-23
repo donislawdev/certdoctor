@@ -2,15 +2,28 @@
 title: Okno
 slug: okno
 seoTitle: certdoctor-gui - diagnoza certyfikatów w oknie
-description: "certdoctor-gui pokazuje ten sam raport w oknie na Windowsie, Linuksie i macOS: wpisz adres, naciśnij Diagnose, przeczytaj raport i zapisz go."
+description: "certdoctor-gui pokazuje ten sam raport w oknie na Windowsie, Linuksie i macOS: wpisz adres, naciśnij Diagnozuj, przeczytaj raport i zapisz go."
 lead: "Ta sama diagnoza bez terminala, dla każdego, kto woli wpisać adres w pole."
 ---
 
 ## Co robi
 
-Wpisz adres, który nie działa, naciśnij **Diagnose** i przeczytaj raport: zdanie z przyczyną na górze, warstwy po lewej, dowody każdej z nich obok. Zapisz raport jako HTML, Markdown albo JSON do zgłoszenia.
+Wpisz adres, który nie działa, naciśnij **Diagnozuj** i przeczytaj raport: zdanie z przyczyną na górze, warstwy po lewej, dowody każdej z nich obok. Zapisz raport jako HTML, Markdown albo JSON do zgłoszenia.
 
 Okno uruchamia wiersz poleceń, który leży obok niego, i pokazuje to, co on zgłasza, więc nie wie niczego, czego nie wie wiersz poleceń, i oba nigdy się nie różnią. Opcje, które oferuje, to flagi wiersza poleceń.
+
+## Ustawienia
+
+Zakładka **Ustawienia** (po angielsku **Settings**), obok Diagnozy i Narzędzi, zawiera to, z czym okno startuje. Zmiana działa od razu, więc nie ma czego zapisywać.
+
+- **Język** (po angielsku **Language**) - angielski albo polski, albo ten, którego używa system. Raport i odpowiedzi narzędzi zostają po angielsku, bo to tekst, który wypisuje wiersz poleceń.
+- **Rozmiar tekstu** - od 100% do 150%. Razem z tekstem rośnie wszystko w oknie.
+- **Rozmiar okna** - czy okno ma się otwierać w takim rozmiarze, w jakim je zamknięto.
+- **Nowa diagnoza** - skrypt PAC, limity czasu i maskowanie, z którymi zaczyna się każda diagnoza. Nadal można je zmienić dla jednego uruchomienia.
+- **Folder** - ten, który okno proponuje przy zapisie raportu.
+- **Adresy** - czy okno ma podpowiadać dziesięć ostatnio sprawdzonych adresów. Wyłączone, dopóki tego nie włączysz.
+
+Te ustawienia dotyczą tylko okna. Polecenie `certdoctor` ich nie czyta, więc skrypt daje ten sam wynik na każdej maszynie.
 
 ## Gdzie działa
 
@@ -30,6 +43,10 @@ Na Linuksie okno potrzebuje sesji pulpitu z OpenGL. Ładuje `libGL.so.1` i `libw
 
 ## Co zachowuje
 
-Jedno ustawienie: folder, do którego ostatnio zapisano raport, w `preferences.json` w folderze użytkownika - `AppData\Roaming\fyne\dev.donislaw.certdoctor` na Windowsie, `~/.config/fyne/dev.donislaw.certdoctor` na Linuksie i `~/Library/Preferences/fyne/dev.donislaw.certdoctor` na macOS. Fyne, biblioteka, w której zbudowano okno, tworzy ten folder, gdy okno startuje, a także pusty folder o tej samej nazwie w folderze pamięci podręcznej użytkownika. Usuń oba, gdy usuwasz okno.
+Swoje ustawienia, w jednym pliku `settings.json` w folderze użytkownika - `AppData\Roaming\fyne\dev.donislaw.certdoctor` na Windowsie, `~/.config/fyne/dev.donislaw.certdoctor` na Linuksie i `~/Library/Preferences/fyne/dev.donislaw.certdoctor` na macOS. Plik zawiera to, co wybrano w zakładce Ustawienia, folder, do którego ostatnio zapisano raport, i rozmiar, w jakim zamknięto okno. Nie ma w nim żadnego raportu.
 
-**Choose** w okienku zapisu pliku otwiera okno wyboru folderu Twojego systemu: okno Eksploratora na Windowsie, panel otwierania na macOS, okno pulpitu na Linuksie. System może coś o nim zapamiętać. Windows na przykład zapisuje w rejestrze, osobno dla każdego programu, ostatni folder i rozmiar tego okna. Cert Doctor tego zapisu ani nie czyta, ani nie zmienia.
+Sprawdzane adresy są zapamiętywane tylko wtedy, gdy to włączysz: dziesięć ostatnich, każdy bez ścieżki i bez hasła. **Zapomnij** w zakładce Ustawienia usuwa adresy, ostatni folder i rozmiar okna.
+
+Fyne, biblioteka, w której zbudowano okno, tworzy ten folder, gdy okno startuje, a także pusty folder o tej samej nazwie w folderze pamięci podręcznej użytkownika. Usuń oba, gdy usuwasz okno.
+
+**Wybierz** w okienku zapisu pliku otwiera okno wyboru folderu Twojego systemu: okno Eksploratora na Windowsie, panel otwierania na macOS, okno pulpitu na Linuksie. System może coś o nim zapamiętać. Windows na przykład zapisuje w rejestrze, osobno dla każdego programu, ostatni folder i rozmiar tego okna. Cert Doctor tego zapisu ani nie czyta, ani nie zmienia.

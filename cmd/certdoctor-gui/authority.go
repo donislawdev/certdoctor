@@ -44,7 +44,7 @@ func (a authorityCopy) cancel() { a.Cancel() }
 // the file in its commands, and the dialog away.
 func (a authorityCopy) written(win *window) bool {
 	if win.flow.Adopt(a.Authority) {
-		win.showReport()
+		win.showReport(win.flow.Outcome().Open)
 	}
 	return true
 }

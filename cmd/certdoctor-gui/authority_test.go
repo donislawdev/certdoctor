@@ -28,7 +28,7 @@ import (
 func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 	win, h := reported(t)
 	folder := t.TempDir()
-	win.prefs.SetString(lastFolder, folder)
+	win.keep.SavedTo(folder)
 	button := buttonIn(win.w.Content(), words.T(words.AuthorityButton))
 	if button == nil {
 		t.Fatal("the example report has no Save the authority's certificate")
@@ -68,7 +68,7 @@ func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 	}
 
 	second.done(flow.Process{Out: exampleReport(t), Code: 4})
-	if win.saving != nil || second.ctx.Err() == nil || win.flow.Outcome().Saved != path || win.prefs.String(lastFolder) != folder {
+	if win.saving != nil || second.ctx.Err() == nil || win.flow.Outcome().Saved != path || win.keep.LastFolder != folder {
 		t.Fatalf("the file saved left the dialog %v, the run %v, the report saying %q", win.saving, second.ctx.Err(), win.flow.Outcome().Saved)
 	}
 	if buttonIn(win.w.Content(), words.T(words.AuthorityButton)) != nil {

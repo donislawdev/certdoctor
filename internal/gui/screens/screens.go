@@ -8,12 +8,10 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
-	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -26,10 +24,11 @@ import (
 //
 // THE TABS BETWEEN THE WINDOW'S PLACES ARE ON IT TOO, with place the one this
 // screen belongs to: every screen of a diagnosis is Diagnose, the tools are
-// Tools (D23). On every screen for the reason the links are.
+// Tools (D23), and Settings is one screen (D32). On every screen for the reason
+// the links are.
 func head(icon fyne.Resource, version string, place int) (fyne.CanvasObject, []Link, *parts.Tabs) {
 	l := newLinks()
-	tabs := parts.NewTabs([]string{words.T(words.NavDiagnose), words.T(words.NavTools)}, place)
+	tabs := parts.NewTabs(Places(), place)
 	return parts.Header(icon, words.T(words.AppName), version, tabs, buttonsOf(l)...), l, tabs
 }
 
@@ -37,7 +36,31 @@ func head(icon fyne.Resource, version string, place int) (fyne.CanvasObject, []L
 const (
 	PlaceDiagnose = iota
 	PlaceTools
+	PlaceSettings
 )
+
+// Places are the names of the window's places, in the order of its tabs.
+func Places() []string {
+	return []string{words.T(words.NavDiagnose), words.T(words.NavTools), words.T(words.NavSettings)}
+}
+
+// column is a screen of one column: its sections one under another, scrolled
+// as one under the bar.
+type column struct {
+	page   fyne.CanvasObject
+	scroll *parts.Scroll
+	links  []Link
+	tabs   *parts.Tabs
+}
+
+// columnOf is a screen of sections as wide as the start screen's column, under
+// the bar of place.
+func columnOf(icon fyne.Resource, version string, place int, sections ...fyne.CanvasObject) column {
+	bar, links, tabs := head(icon, version, place)
+	scroll := parts.VScroll(parts.PadXY(look.InsetPage, 0, parts.Column(look.ColumnWidth,
+		parts.Inset(0, look.InsetPage, 0, look.InsetPage, parts.Stack(look.GapCard, sections...)))))
+	return column{page: container.NewBorder(bar, nil, nil, nil, scroll), scroll: scroll, links: links, tabs: tabs}
+}
 
 // Link is a button that leaves the window for a page in the browser, and the
 // address of that page. What a press does is the window's to say.
@@ -81,104 +104,6 @@ func buttonsOf(l []Link) []fyne.CanvasObject {
 	return buttons
 }
 
-// StartForm is what the start screen hands to whoever runs the window: the
-// address field, the one primary action, the fold holding the options, and
-// the form read as a request.
-type StartForm struct {
-	Address  *widget.Entry
-	Diagnose *parts.Button
-	Options  *parts.Pressable
-	Links    []Link
-	Tabs     *parts.Tabs
-	typed    map[string]*widget.Entry
-	ticked   map[string]*widget.Check
-}
-
-// Request reads the form as it stands now.
-func (f *StartForm) Request() request.Request {
-	r := request.Request{Address: f.Address.Text, Typed: map[string]string{}, Ticked: map[string]bool{}}
-	for name, e := range f.typed {
-		r.Typed[name] = e.Text
-	}
-	for name, c := range f.ticked {
-		r.Ticked[name] = c.Checked
-	}
-	return r
-}
-
-// Start is the first screen: what to diagnose, and the switches of the
-// command line the window offers, one field each, in the order and with the
-// words the window's list of them gives (ADR121 point 3). Diagnose is the one
-// primary action.
-//
-// software says the window is drawn by the software renderer shipped beside
-// it rather than by the graphics driver (ADR125 point 2). Said here, on the
-// screen a person sees first after a double click, because the standard error
-// that says it too is one they do not see - and only when it is so.
-func Start(icon fyne.Resource, version string, optionsOpen, software bool) (fyne.CanvasObject, *StartForm) {
-	form := &StartForm{
-		Address:  widget.NewEntry(),
-		Diagnose: parts.NewButton(parts.Primary, words.T(words.Diagnose), theme.SearchIcon(), nil),
-		typed:    map[string]*widget.Entry{},
-		ticked:   map[string]*widget.Check{},
-	}
-	form.Address.SetPlaceHolder(words.T(words.TargetExample))
-
-	var fields []fyne.CanvasObject
-	for _, o := range request.Offered {
-		fields = append(fields, parts.Field(words.T(o.Label), form.control(o), words.T(o.Hint)))
-	}
-	target := parts.Card(words.T(words.TargetCardNew), nil,
-		parts.Stack(look.GapTight,
-			parts.RowGrow(look.GapButtons, 0, form.Address, form.Diagnose),
-			parts.Para(parts.CaptionMuted, words.T(words.TargetHint)),
-		),
-	)
-	form.Options = parts.Fold(words.T(words.OptionsCard), words.T(words.OptionsClosed), optionsOpen,
-		parts.Para(parts.CaptionMuted, words.T(words.OptionsNote)),
-		parts.Form(fields...),
-	)
-	intro := parts.Stack(look.GapRow,
-		parts.Text(parts.Title, words.T(words.StartTitle)),
-		parts.Para(parts.BodyMuted, words.T(words.StartLead)),
-	)
-	sections := []fyne.CanvasObject{intro, target, form.Options, parts.Para(parts.CaptionMuted, words.T(words.StartPromise))}
-	if software {
-		sections = append(sections, parts.Para(parts.CaptionMuted, words.T(words.SoftwareDrawing)))
-	}
-	body := parts.Column(look.ColumnWidth, parts.Inset(0, look.InsetPage, 0, look.InsetPage,
-		parts.Stack(look.GapCard, sections...)))
-	bar, links, tabs := head(icon, version, PlaceDiagnose)
-	form.Links, form.Tabs = links, tabs
-	page := container.NewBorder(bar, nil, nil, nil,
-		parts.VScroll(parts.PadXY(look.InsetPage, 0, body)))
-	return page, form
-}
-
-// control is the field one option is set with, kept by its switch so the form
-// can be read back. A number of seconds is a short field with its unit beside
-// it, showing the number an empty field means.
-func (f *StartForm) control(o request.Option) fyne.CanvasObject {
-	switch o.Control() {
-	case request.Tick:
-		tick := widget.NewCheck("", nil)
-		f.ticked[o.Switch] = tick
-		return parts.Height(look.ControlHeight, parts.Own(tick))
-	case request.Seconds:
-		seconds := widget.NewEntry()
-		seconds.SetPlaceHolder(strconv.Itoa(o.Default))
-		f.typed[o.Switch] = seconds
-		return parts.Row(look.GapInline,
-			parts.Width(look.FieldWidthShort, seconds),
-			parts.Middle(parts.Text(parts.BodyMuted, words.T(words.OptTimeoutUnit))))
-	default:
-		line := widget.NewEntry()
-		line.SetPlaceHolder(words.T(o.Example))
-		f.typed[o.Switch] = line
-		return line
-	}
-}
-
 // ReportView is the report screen as whoever runs the window wires it: back
 // to the form, save what this run made, run it again - and the layer shown.
 type ReportView struct {
@@ -212,6 +137,9 @@ type Authority struct {
 
 // Chosen is the layer the screen shows.
 func (v *ReportView) Chosen() int { return v.rail.Chosen() }
+
+// Choose shows the layer at i, as pressing it on the list does.
+func (v *ReportView) Choose(i int) { v.rail.Choose(i) }
 
 // show puts the page of layer i beside the rail.
 func (v *ReportView) show(i int) {
@@ -426,11 +354,9 @@ func Running(icon fyne.Resource, version, target string) (fyne.CanvasObject, *Ru
 		parts.RowGrow(look.GapButtons, 0, parts.Middle(v.time), v.Cancel),
 		parts.Para(parts.CaptionMuted, words.T(words.RunningNote)),
 	)
-	body := parts.Column(look.ColumnWidth, parts.Inset(0, look.InsetPage, 0, look.InsetPage, card))
-	bar, links, tabs := head(icon, version, PlaceDiagnose)
-	v.Links, v.Tabs = links, tabs
-	return container.NewBorder(bar, nil, nil, nil,
-		parts.VScroll(parts.PadXY(look.InsetPage, 0, body))), v
+	c := columnOf(icon, version, PlaceDiagnose, card)
+	v.Links, v.Tabs = c.links, c.tabs
+	return c.page, v
 }
 
 // TroubleView is what the trouble screen hands to whoever runs the window:
@@ -445,9 +371,7 @@ type TroubleView struct {
 func Trouble(icon fyne.Resource, version, title, what, todo, printed string) (fyne.CanvasObject, *TroubleView) {
 	v := &TroubleView{Back: parts.NewButton(parts.Primary, words.T(words.Back), theme.NavigateBackIcon(), nil)}
 	card := parts.Problem(title, what, todo, printed, v.Back)
-	body := parts.Column(look.ColumnWidth, parts.Inset(0, look.InsetPage, 0, look.InsetPage, card))
-	bar, links, tabs := head(icon, version, PlaceDiagnose)
-	v.Links, v.Tabs = links, tabs
-	return container.NewBorder(bar, nil, nil, nil,
-		parts.VScroll(parts.PadXY(look.InsetPage, 0, body))), v
+	c := columnOf(icon, version, PlaceDiagnose, card)
+	v.Links, v.Tabs = c.links, c.tabs
+	return c.page, v
 }

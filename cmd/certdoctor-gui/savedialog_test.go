@@ -65,7 +65,7 @@ func TestSaveReportOpensItsMenuAndTheDialogForTheChoice(t *testing.T) {
 func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 	win, h := reported(t)
 	folder := t.TempDir()
-	win.prefs.SetString(lastFolder, folder)
+	win.keep.SavedTo(folder)
 	win.saveAs(request.SaveFormats[0])
 	d := win.saving
 	name := "certdoctor-example.com-20261109T120000Z.html"
@@ -96,9 +96,9 @@ func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 	}
 
 	run.done(flow.Process{Code: 0, Printed: []byte("certdoctor: report written\n")})
-	if d.saving.Step() != flow.SaveDone || run.ctx.Err() == nil || win.prefs.String(lastFolder) != folder {
+	if d.saving.Step() != flow.SaveDone || run.ctx.Err() == nil || win.keep.LastFolder != folder {
 		t.Fatalf("a copy written left the dialog at %d, its run's context %v, the folder kept %q",
-			d.saving.Step(), run.ctx.Err(), win.prefs.String(lastFolder))
+			d.saving.Step(), run.ctx.Err(), win.keep.LastFolder)
 	}
 	if win.w.Canvas().Focused() != d.view.Close {
 		t.Error("the copy written does not give the keyboard to Close")
@@ -115,7 +115,7 @@ func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 func TestAFileInTheWayIsReplacedOnlyWhenAskedTo(t *testing.T) {
 	win, h := reported(t)
 	folder := t.TempDir()
-	win.prefs.SetString(lastFolder, folder)
+	win.keep.SavedTo(folder)
 	asked := []string{}
 	win.present = func(p string) bool {
 		asked = append(asked, p)
@@ -145,7 +145,7 @@ func TestAFileInTheWayIsReplacedOnlyWhenAskedTo(t *testing.T) {
 	if d.saving.Said() != "Moving the finished report to "+path+": Access is denied." {
 		t.Errorf("the refusal is said as %q", d.saving.Said())
 	}
-	if win.prefs.String(lastFolder) != folder {
+	if win.keep.LastFolder != folder {
 		t.Error("a copy that was not written moved the folder kept")
 	}
 	d.view.Cancel.Tapped(nil)
@@ -175,13 +175,13 @@ func TestClosingTheWindowEndsTheCopy(t *testing.T) {
 	// take their sizes from it, and the test theme has none of them.
 	test.NewTempApp(t).Settings().SetTheme(look.Theme())
 	h := &held{}
-	win := newWindow(test.NewWindow(nil), nil, "0.1.0", false, h)
+	win := newWindow(test.NewWindow(nil), nil, "0.1.0", testSetup(), h)
 	win.wait = h.wait
 	win.present = func(string) bool { return false }
 	win.form.Address.SetText("https://example.com")
 	win.diagnose()
 	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
-	win.prefs.SetString(lastFolder, t.TempDir())
+	win.keep.SavedTo(t.TempDir())
 	win.saveAs(request.SaveFormats[0])
 	win.saving.view.Save.Tapped(nil)
 	win.w.Close()
@@ -217,7 +217,7 @@ func findButton(o fyne.CanvasObject, label string) fyne.CanvasObject {
 // through URI.Path, read in fyne v2.8.5.
 func TestChooseOpensTheFolderDialogOverTheDialog(t *testing.T) {
 	win, _ := reported(t)
-	win.prefs.SetString(lastFolder, t.TempDir())
+	win.keep.SavedTo(t.TempDir())
 	win.saveAs(request.SaveFormats[0])
 	win.ask = func(_ context.Context, _ chooser.Question, done func(chooser.Answer)) {
 		done(chooser.Answer{Unanswered: true})

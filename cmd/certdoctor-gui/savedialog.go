@@ -17,20 +17,26 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 )
 
-// lastFolder is the preference that keeps the folder a file was last saved
-// to - a copy of the report or the authority's certificate: what the window
-// keeps on disk besides a report, with its size (D21).
+// lastFolder is the toolkit's preference that kept the folder a file was last
+// saved to in v0.4.0 and before, when the window had no file for its settings.
+// Read once by the first start that finds no such file, and then removed
+// (settings.go, keepSettings).
 const lastFolder = "save.folder"
 
-// saveMenu opens the formats Save report offers under its button, right edges
-// in line, with the keyboard on the first. Escape puts it away and gives the
-// keyboard back to the button.
+// saveMenu opens the formats Save report offers under its button.
 func (win *window) saveMenu(button *parts.Button) {
+	win.menu(button, screens.SaveChoices(), func(i int) { win.saveAs(request.SaveFormats[i]) })
+}
+
+// menu opens items under button, right edges in line, with the keyboard on the
+// first, and calls chosen with the one pressed once the menu is away. Escape
+// puts it away and gives the keyboard back to the button.
+func (win *window) menu(button *parts.Button, items []parts.MenuItem, chosen func(i int)) {
 	var pop *widget.PopUp
-	menu, rows := parts.Menu(screens.SaveChoices(),
+	menu, rows := parts.Menu(items,
 		func(i int) {
 			pop.Hide()
-			win.saveAs(request.SaveFormats[i])
+			chosen(i)
 		},
 		func() {
 			pop.Hide()
@@ -68,15 +74,15 @@ type saving interface {
 
 // saveDialog is one save dialog standing over the report: what it saves, the
 // view it is drawn with, and - while a run writes the file - the end of that
-// run and the clock that moves its time. leave is there while the system's
-// folder window is asked for a folder, and ends that question (choosing.go).
+// run and the clock that moves its time. folder is the folder it asks the
+// system's folder window for (choosing.go).
 type saveDialog struct {
 	win    *window
 	saving saving
 	view   *screens.SaveView
 	pop    *widget.PopUp
 	stop   context.CancelFunc
-	leave  context.CancelFunc
+	folder *folderQuestion
 	clock  *fyne.Animation
 	// current is the run writing the file now, so the late answer of one
 	// cancelled before it neither ends it nor is taken for its answer.
@@ -95,12 +101,13 @@ func (win *window) saveAs(f request.Format) {
 // openSave stands the dialog content draws over the report, wired to s.
 func (win *window) openSave(s saving, content fyne.CanvasObject, view *screens.SaveView) {
 	d := &saveDialog{win: win, saving: s, view: view}
+	d.folder = &folderQuestion{win: win, field: view.Folder, button: view.Choose, title: view.ChooseTitle(), drawn: d.show}
 	d.pop = widget.NewModalPopUp(content, win.w.Canvas())
 	view.Folder.OnChanged = func(string) { d.changed() }
 	view.Name.OnChanged = func(string) { d.changed() }
 	view.Folder.OnSubmitted = func(string) { d.press() }
 	view.Name.OnSubmitted = func(string) { d.press() }
-	view.Choose.OnTapped = d.choose
+	view.Choose.OnTapped = d.folder.ask
 	view.Cancel.OnTapped = d.cancel
 	view.Save.OnTapped = d.press
 	view.Close.OnTapped = d.close
@@ -138,16 +145,19 @@ func (reportCopy) cancel() {}
 // written leaves the dialog up, saying where the copy is.
 func (reportCopy) written(*window) bool { return false }
 
-// startFolder is where the dialog opens: the folder a file was last saved
-// to, or the person's home folder the first time. It is not looked at on
-// disk - a folder gone since is said to be gone by the command line when it
-// tries, in its own words.
+// startFolder is where the dialog opens: the folder chosen on the Settings
+// screen, or the one a file was last saved to, or the person's home folder the
+// first time. It is not looked at on disk - a folder gone since is said to be
+// gone by the command line when it tries, in its own words.
 func (win *window) startFolder() string {
+	if folder := win.keep.SaveFolder(); folder != "" {
+		return folder
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		home = ""
+		return ""
 	}
-	return win.prefs.StringWithFallback(lastFolder, home)
+	return home
 }
 
 // changed is the folder or the name typed again.
@@ -183,7 +193,8 @@ func (d *saveDialog) finish(id int, p flow.Process) {
 	d.end()
 	d.saving.finish(id, p)
 	if d.saving.Step() == flow.SaveDone {
-		d.win.prefs.SetString(lastFolder, filepath.Dir(d.saving.Path()))
+		d.win.keep.SavedTo(filepath.Dir(d.saving.Path()))
+		d.win.keepSettings()
 		if d.saving.written(d.win) {
 			d.close()
 			return
@@ -204,7 +215,7 @@ func (d *saveDialog) show() {
 // which a person opens from any step the form can be used on.
 func (d *saveDialog) draw() {
 	v := d.view
-	if d.leave != nil {
+	if d.folder.asking() {
 		v.Choosing()
 		return
 	}
@@ -233,9 +244,8 @@ func (d *saveDialog) draw() {
 // for it, and while a run writes the file, it ends the run - each time the
 // dialog is back to its folder and name. Otherwise the dialog is put away.
 func (d *saveDialog) cancel() {
-	if d.leave != nil {
-		d.stopAsking()
-		d.show()
+	if d.folder.asking() {
+		d.folder.stop()
 		return
 	}
 	if d.saving.Step() == flow.SaveWriting {
@@ -259,7 +269,7 @@ func (d *saveDialog) close() {
 // deadline once it has ended, and stops its clock. A question still put to the
 // system's folder window ends with it.
 func (d *saveDialog) end() {
-	d.stopAsking()
+	d.folder.stop()
 	if d.clock != nil {
 		d.clock.Stop()
 		d.clock = nil

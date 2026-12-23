@@ -33,7 +33,7 @@ func TestTheSearchCheckCanFail(t *testing.T) {
 	}{
 		{"called first", head + call + "\treadLaunch(args)\n\treturn 0\n}\n", ""},
 		{"called second", head + "\treadLaunch(args)\n" + call + "\treturn 0\n}\n", "is not the call"},
-		{"another call first in the same shape", head + "\tif err := speakEnglish(); err != nil {\n\t\tsay(err)\n\t}\n" +
+		{"another call first in the same shape", head + "\tif err := speak(chosen); err != nil {\n\t\tsay(err)\n\t}\n" +
 			call + "\treturn 0\n}\n", "is not the call"},
 		{"not called", head + "\treadLaunch(args)\n\treturn 0\n}\n", "is not the call"},
 		{"its answer dropped", head + "\t_ = searchSystemOnly()\n\treturn 0\n}\n", "is not the call"},
