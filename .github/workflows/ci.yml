@@ -264,18 +264,22 @@ jobs:
           cache: linters
       # Compiled away from this job's cache, which then keeps the one file rather
       # than the few hundred packages it is built from. The copy the cache
-      # brings back is used when it says it is this very version, which is what
-      # go version reads out of it.
+      # brings back is used when it says it is this very version, built with the
+      # Go this job runs - go version reads both out of it. The Go is asked for
+      # because a change of go.mod is when the cache of the previous Go comes
+      # back, and a linter built with an older one refuses the tree
+      # (CheckGoVersion in pkg/goutil/version.go of golangci-lint v2.16.0).
       - name: the linter, pinned
         shell: bash
         run: |
           set -euo pipefail
           pinned=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           export GOBIN="$HOME/.cache/certdoctor-ci"
+          built_with=": $(go env GOVERSION)"$'\n'
           wanted="mod ${pinned%/cmd/*} ${pinned##*@} "
           kept="$(go version -m "$GOBIN/golangci-lint" 2>/dev/null | tr '\t' ' ' || true)"
           case "$kept" in
-            *"$wanted"*) echo "the cache holds $pinned" ;;
+            *"$built_with"*"$wanted"*) echo "the cache holds $pinned" ;;
             *) GOMODCACHE="$RUNNER_TEMP/linter-modules" GOCACHE="$RUNNER_TEMP/linter-build" go install "$pinned" ;;
           esac
       # Run first and on its own, because a plain run ACCEPTS a configuration
