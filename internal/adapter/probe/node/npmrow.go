@@ -10,6 +10,7 @@ import (
 
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/report"
+	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 )
 
 // rowFor writes the row of one npm.
@@ -116,7 +117,7 @@ func blocksOf(text string) []byte {
 	var out []byte
 	rest := []byte(text)
 	for {
-		block, after := pem.Decode(rest)
+		block, after := certfacts.NextPEM(rest)
 		if block == nil {
 			return out
 		}

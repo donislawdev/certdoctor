@@ -24,6 +24,10 @@ This file records only what a person would notice by running the program. Intern
 
 ### Fixed
 
+- One damaged entry in a certificate bundle could hide every certificate below it - an entry with
+  nothing between its BEGIN and END lines and a note after END, for example. The trust matrix then
+  said that a store did not trust a server it does trust, and the certificate and CSR decoders left
+  out what stood below. Everything below such an entry is now read.
 - When Cert Doctor could not read a line of `.yarnrc`, `.yarnrc.yml` or pnpm's `config.yaml`, the
   report quoted that line, which could show a token written on it. The report now gives only the
   line's number. If you shared a report made by 0.4.0 that quotes such a line, look at what it shows.

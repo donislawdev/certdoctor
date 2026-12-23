@@ -10,6 +10,10 @@
 // it - and the adapter of L4 imports it through a door of its own in the layer
 // map, beside the tools' contract.
 //
+// And the reader that walks a bundle of them (NextPEM), which the trust stores
+// and the tools use for the same reason: two readers would find two different
+// numbers of certificates in one file.
+//
 // NOT EVERY RULE ABOUT A CERTIFICATE BELONGS HERE. internal/adapter/probe has
 // its own "self-signed" for the trust stores, which compares the names as raw
 // bytes rather than as rendered strings (OBS232). Folding it in would change

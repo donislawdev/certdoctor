@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/report"
+	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 )
 
 // Verify fills in what one store makes of a presented chain.
@@ -289,7 +290,7 @@ func anchorsIn(anchorsPEM []byte, selfSignedOnly bool) (roots, held *x509.CertPo
 	rest := anchorsPEM
 	for {
 		var block *pem.Block
-		block, rest = pem.Decode(rest)
+		block, rest = certfacts.NextPEM(rest)
 		if block == nil {
 			return roots, held, stored, anchors, skipped
 		}

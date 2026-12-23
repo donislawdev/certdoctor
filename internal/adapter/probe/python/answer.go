@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
+	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 )
 
 // script is what an interpreter is asked to run, and it is a CONSTANT - nothing
@@ -379,7 +380,7 @@ func (a answer) bundle(more ...[]byte) []byte {
 	for _, certificates := range more {
 		for rest := certificates; ; {
 			var block *pem.Block
-			if block, rest = pem.Decode(rest); block == nil {
+			if block, rest = certfacts.NextPEM(rest); block == nil {
 				break
 			}
 			if block.Type == "CERTIFICATE" {
