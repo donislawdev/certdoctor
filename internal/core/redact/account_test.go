@@ -100,6 +100,10 @@ func TestAnAccountInAPathIsNotAHost(t *testing.T) {
 	}
 }
 
+// controlAccount is the account of the control run, as controlSecret is its
+// secret.
+const controlAccount = "CONTROLACCOUNT"
+
 // FuzzAnAccountInAPathNeverSurvives: whatever the account is called and
 // whatever stands around the path, the name is not in what comes out.
 func FuzzAnAccountInAPathNeverSurvives(f *testing.F) {
@@ -107,6 +111,9 @@ func FuzzAnAccountInAPathNeverSurvives(f *testing.F) {
 		{"bob", "", "/ca.pem"},
 		{"bob bobby", "read ", "/ca.pem, then stopped"},
 		{"b.o-b_1", "file://", "//home/" + "bobby/x"},
+		// Found by a run on 2026-12-23: a digit as the name, and a second account
+		// after it, whose pseudonym has a digit of its own.
+		{"2", "0 0", "//home/" + "x"},
 		{"\u017a\u00f3\u0142w", "https://api.example/x?y=", "/"},
 		{"bob", "C://", "/\x00"},
 	} {
@@ -116,14 +123,17 @@ func FuzzAnAccountInAPathNeverSurvives(f *testing.F) {
 		if !isAccountName(name) || !strings.HasPrefix(after, "/") {
 			return
 		}
-		// What masking puts there itself, and what stands in the text for a
-		// reason of its own, prove nothing when they are found.
-		if strings.Contains(before, name) || strings.Contains(after, name) ||
-			strings.Contains("/home/ C:/Users/ [name-1] [host-1] [redacted]", name) {
+		// What stands in the text for a reason of its own proves nothing when
+		// it is found.
+		if strings.Contains(before, name) || strings.Contains(after, name) {
 			return
 		}
 		for _, home := range []string{" /home/", " C:/Users/"} {
-			control := New(Everything).Text(before + home + "x" + after)
+			// And neither does what masking puts there itself, which is what the
+			// control holds. ITS ACCOUNT IS ONE NO INPUT HAS: a control named as
+			// the second account in the text was holds [name-1] alone, and the
+			// account "2" was then found in the [name-2] of the other.
+			control := New(Everything).Text(before + home + controlAccount + after)
 			if strings.Contains(control, name) {
 				continue
 			}
