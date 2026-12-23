@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -142,21 +143,9 @@ func pipReleaseOf(interpreter string) ([2]int, bool) {
 	if err != nil {
 		return [2]int{}, false
 	}
-	parts := strings.SplitN(strings.TrimSpace(string(out)), ".", 3)
-	if len(parts) < 2 {
-		return [2]int{}, false
-	}
 	var release [2]int
-	for i := range release {
-		digits := parts[i]
-		if end := strings.IndexFunc(digits, func(r rune) bool { return r < '0' || r > '9' }); end >= 0 {
-			digits = digits[:end]
-		}
-		n, err := strconv.Atoi(digits)
-		if err != nil {
-			return [2]int{}, false
-		}
-		release[i] = n
+	if _, err := fmt.Sscanf(string(out), "%d.%d", &release[0], &release[1]); err != nil {
+		return [2]int{}, false
 	}
 	return release, true
 }
@@ -165,7 +154,9 @@ func pipReleaseOf(interpreter string) ([2]int, bool) {
 func pythonOnPath(t *testing.T) string {
 	t.Helper()
 	for _, name := range []string{"python3", "python"} {
-		if python, err := exec.LookPath(name); err == nil {
+		// Asked to run and not only looked up: Windows puts a python3 on PATH
+		// that offers the Store and starts no interpreter.
+		if python, err := exec.LookPath(name); err == nil && exec.Command(python, "-c", "").Run() == nil {
 			return python
 		}
 	}

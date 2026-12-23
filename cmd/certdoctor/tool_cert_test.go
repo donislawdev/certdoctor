@@ -45,24 +45,46 @@ func testCertificate(t testing.TB) []byte {
 // holds a line to being text lets it through - and PEM arrives piped, in a
 // request as text and in a request as base64.
 func TestTheCertificateToolReadsBytesEveryWay(t *testing.T) {
-	der := testCertificate(t)
-	pemText := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
-	request := func(input string) *string {
-		return ptr(`{"schema_version":"1.0","tool":"cert","inputs":{"certificates":` + input + `}}`)
+	everyWay(t, "cert", "certificates", "CERTIFICATE", testCertificate(t), func(t *testing.T, form string, data []byte) {
+		var read struct {
+			Form         string `json:"form"`
+			Certificates []struct {
+				Subject string `json:"subject"`
+			} `json:"certificates"`
+		}
+		if err := json.Unmarshal(data, &read); err != nil || read.Form != form || len(read.Certificates) != 1 ||
+			read.Certificates[0].Subject != "CN=cli.example.test" {
+			t.Errorf("data %s (%v)", data, err)
+		}
+	})
+}
+
+// everyWay gives one tool the same bytes in the four ways they arrive - a DER
+// file as it is, PEM piped, and a request document carrying text and carrying
+// base64 - and hands check the data that came out, beside the form the tool has
+// to say it was given.
+func everyWay(t *testing.T, tool, input, block string, der []byte, check func(t *testing.T, form string, data []byte)) {
+	t.Helper()
+	pemText := string(pem.EncodeToMemory(&pem.Block{Type: block, Bytes: der}))
+	request := func(value string) *string {
+		return ptr(`{"schema_version":"1.0","tool":"` + tool + `","inputs":{"` + input + `":` + value + `}}`)
 	}
-	quoted, _ := json.Marshal(pemText)
+	quoted, err := json.Marshal(pemText)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name string
 		run  *harness
 		form string
 	}{
-		{"a DER file", toolRun(nil, nil, map[string]string{"c.cer": string(der)}, "tool", "cert", "--file", "c.cer",
+		{"a DER file", toolRun(nil, nil, map[string]string{"input.der": string(der)}, "tool", tool, "--file", "input.der",
 			"--json"), "der"},
-		{"PEM piped", toolRun(ptr(pemText), nil, nil, "tool", "cert", "--json"), "pem"},
-		{"a request with text", toolRun(request(`{"text":`+string(quoted)+`}`), nil, nil, "tool", "cert", "--request",
+		{"PEM piped", toolRun(ptr(pemText), nil, nil, "tool", tool, "--json"), "pem"},
+		{"a request with text", toolRun(request(`{"text":`+string(quoted)+`}`), nil, nil, "tool", tool, "--request",
 			"-", "--json"), "pem"},
 		{"a request with bytes", toolRun(request(`{"base64":"`+base64.StdEncoding.EncodeToString(der)+`"}`), nil, nil,
-			"tool", "cert", "--request", "-", "--json"), "der"},
+			"tool", tool, "--request", "-", "--json"), "der"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if c.run.code != exitcode.OK {
@@ -72,16 +94,10 @@ func TestTheCertificateToolReadsBytesEveryWay(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the window could not read what the command line wrote: %v", err)
 			}
-			var data struct {
-				Form         string `json:"form"`
-				Certificates []struct {
-					Subject string `json:"subject"`
-				} `json:"certificates"`
+			if doc.Tool != tool {
+				t.Errorf("the document says it is of the tool %q", doc.Tool)
 			}
-			if err := json.Unmarshal(doc.Data, &data); err != nil || data.Form != c.form ||
-				len(data.Certificates) != 1 || data.Certificates[0].Subject != "CN=cli.example.test" {
-				t.Errorf("tool %q, data %s (%v)", doc.Tool, doc.Data, err)
-			}
+			check(t, c.form, doc.Data)
 		})
 	}
 }

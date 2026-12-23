@@ -7,10 +7,14 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/dns"
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/render"
+	"github.com/donislawdev/certdoctor/internal/core/allowed"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/core/report"
+	"github.com/donislawdev/certdoctor/internal/core/resolve"
+	coretcp "github.com/donislawdev/certdoctor/internal/core/tcp"
 )
 
 // harness is one invocation with the outside world replaced.
@@ -101,4 +105,31 @@ func invokeAdjusted(env map[string]string, level report.PrivilegeLevel, adjust f
 	}
 	h.code = guarded(context.Background(), args, live)
 	return h
+}
+
+// oneResolver gives a run one resolver to ask, and nothing it asks is answered.
+func oneResolver(e *environment) {
+	e.nameservers = func() (dns.Nameservers, error) {
+		return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
+	}
+	e.queryID = func() uint16 { return 1 }
+	e.exchange = func(*allowed.Targets) resolve.Exchange {
+		return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
+	}
+}
+
+// oneAddress is oneResolver with the system's own lookup finding one address
+// and that address accepting a connection. One lens answering is enough to give
+// L3 an address, and without a connection that SUCCEEDS L4 is handed nothing,
+// so a test about it would pass by never asking its question.
+func oneAddress(e *environment) {
+	oneResolver(e)
+	e.system = func(*allowed.Targets) resolve.SystemLookup {
+		return func(context.Context, string) resolve.SystemAnswer {
+			return resolve.SystemAnswer{Addresses: []string{"192.0.2.10"}}
+		}
+	}
+	e.connect = func(*allowed.Targets) coretcp.Connect {
+		return func(context.Context, string, int) (io.Closer, error) { return closedAtOnce{}, nil }
+	}
 }

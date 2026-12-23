@@ -21,6 +21,7 @@ import (
 
 const (
 	semgrepGate      = ".github/scripts/semgrep_gate.py"
+	semgrepScan      = ".github/scripts/semgrep_scan.sh"
 	scannerImage     = ".github/scripts/osv_scanner_image.sh"
 	scannerDigest    = ".github/osv-scanner-digest"
 	osvPullRequest   = ".github/workflows/osv-pull-request.yml"
@@ -225,9 +226,15 @@ func TestTheScannerImageScriptRunsOnlyTheRecordedImage(t *testing.T) {
 func TestTheScannersAreWiredAsDecided(t *testing.T) {
 	root := moduleRoot(t)
 	files := map[string]string{}
-	for _, rel := range []string{ciWorkflow, osvPullRequest, osvWeekly, dependencyReview, dependabotConfig, osvExceptions} {
+	for _, rel := range []string{ciWorkflow, semgrepScan, osvPullRequest, osvWeekly, dependencyReview, dependabotConfig} {
 		files[rel] = readRel(t, root, rel)
 	}
+	// There is no such file while no advisory has to be let through.
+	exceptions, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(osvExceptions)))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s: %v", osvExceptions, err)
+	}
+	files[osvExceptions] = string(exceptions)
 	requireNoViolations(t, checkScannerWiring(files), "the scanners as decided")
 }
 
@@ -237,9 +244,9 @@ func TestTheScannerWiringGuardCanFail(t *testing.T) {
 		"            --no-call-analysis=go\n"
 	violations := checkScannerWiring(map[string]string{
 		ciWorkflow: "on: push\njobs:\n  semgrep:\n    steps:\n" +
-			"      # --metrics=off\n" +
-			"      - run: pip install -r .github/requirements-semgrep.txt\n" +
-			"      - run: semgrep scan --config p/default --json\n",
+			"      - run: bash .github/scripts/semgrep_scan.sh report.json\n",
+		semgrepScan: "# --metrics=off\n" +
+			"docker run --volume \"$PWD:/src\" semgrep/semgrep semgrep scan --config p/default --json\n",
 		osvPullRequest: "jobs:\n  scan:\n    steps:\n" +
 			"      - uses: google/osv-scanner-action/osv-scanner-action@abc\n" +
 			"      - run: bash .github/scripts/osv_scanner_image.sh\n",
@@ -250,9 +257,14 @@ func TestTheScannerWiringGuardCanFail(t *testing.T) {
 		osvExceptions:    "[[IgnoredVulns]]\nid = \"GHSA-dddd-eeee-ffff\"\n",
 	})
 	requireViolation(t, violations, "never says --metrics=off")
-	requireViolation(t, violations, "never says .github/scripts/semgrep_gate.py")
-	if strings.Contains(fmt.Sprint(violations), "never says --config p/default") {
-		t.Error("the semgrep job of the fixture was not read at all, so the two lines above prove nothing")
+	requireViolation(t, violations, "never says python3 .github/scripts/semgrep_gate.py")
+	requireViolation(t, violations, "never says pinned_image.sh .github/semgrep/Dockerfile semgrep/semgrep")
+	requireViolation(t, violations, "never says --volume \"$PWD:/src:ro\"")
+	requireViolation(t, violations, "never says --user")
+	for _, there := range []string{"never says --config p/default", "never says bash .github/scripts/semgrep_scan.sh"} {
+		if strings.Contains(fmt.Sprint(violations), there) {
+			t.Error("the semgrep job and script of the fixture were not read at all, so the lines above prove nothing")
+		}
 	}
 	requireViolation(t, violations, "GHSA-aaaa-bbbb-cccc is let through here and has no entry")
 	if strings.Contains(fmt.Sprint(violations), "GHSA-dddd-eeee-ffff") {
@@ -292,10 +304,14 @@ func checkScannerWiring(files map[string]string) []Violation {
 	}
 
 	semgrep := uncommented(jobBlocks(files[ciWorkflow])["semgrep"])
-	says(ciWorkflow, semgrep, "-r .github/requirements-semgrep.txt", "the version has to come from the file Dependabot reads")
-	says(ciWorkflow, semgrep, "--config p/default", "the rules come from the registry rather than from this repository")
-	says(ciWorkflow, semgrep, "--metrics=off", "this repository sends no telemetry about its own source")
-	says(ciWorkflow, semgrep, semgrepGate, "the report decides, not the scanner's exit code")
+	says(ciWorkflow, semgrep, "bash "+semgrepScan, "that script is what runs the scanner as it was measured")
+	says(ciWorkflow, semgrep, "python3 "+semgrepGate, "the report decides, not the scanner's exit code")
+	scan := uncommented(files[semgrepScan])
+	says(semgrepScan, scan, "pinned_image.sh .github/semgrep/Dockerfile semgrep/semgrep", "the version has to come from the file Dependabot reads")
+	says(semgrepScan, scan, "--volume \"$PWD:/src:ro\"", "somebody else's program gets to read this tree and not to write it")
+	says(semgrepScan, scan, "--user \"$(id -u):$(id -g)\"", "somebody else's program does not run as root")
+	says(semgrepScan, scan, "--config p/default", "the rules come from the registry rather than from this repository")
+	says(semgrepScan, scan, "--metrics=off", "this repository sends no telemetry about its own source")
 
 	for _, rel := range []string{osvPullRequest, osvWeekly} {
 		body := uncommented(files[rel])

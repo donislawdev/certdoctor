@@ -1,0 +1,126 @@
+# Go at the version go.mod names, the C headers the window needs on Linux, and
+# a cache that belongs to one job.
+#
+# WHY THE CACHE IS NOT THE ONE setup-go KEEPS. That one has the same name in
+# every job on one system. The first job to finish writes it and nothing can
+# write it again, so it held whatever the quickest job had compiled, and every
+# other job compiled the window's C code from nothing. Measured on 2026-12-23:
+# six minutes of the seven the Windows build of the window took, and two
+# minutes of go vet on Linux. So here each job names its own, and it holds what
+# that job compiles.
+#
+# WHO WRITES IT. Only a run on main, and only one that started from nothing, so
+# what is kept is exactly what the job needs and does not grow with every
+# change. A pull request reads and never writes: it could otherwise fill the ten
+# gigabytes GitHub keeps for a repository with copies nobody else can read.
+#
+# A TAG READS NOTHING. What people download is compiled from the source and
+# from nothing an earlier run left behind.
+#
+# WHAT AN OLD CACHE CAN DO TO A RESULT: slow it down, and nothing else. Go looks
+# every object up by the content of all that went into it, the compiler
+# included. The one thing it does not look at is a C header of the system, which
+# is one more reason for the rule about tags.
+name: go
+description: Go, the C headers the window needs on Linux, and this job's own build cache
+
+inputs:
+  cache:
+    description: >-
+      The name this job's cache is kept under. Two jobs that compile different
+      things never share one. Empty for a job that keeps none.
+    default: ""
+  window:
+    description: Whether the job compiles the window's packages, which on Linux need C headers
+    default: "true"
+
+outputs:
+  complete:
+    description: true when the cache holds what this job compiled at these very dependencies
+    value: ${{ steps.keep.outputs.cache-hit || steps.read.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: set up go
+      id: go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    # THE GRAPHICS HEADERS THE WINDOW NEEDS ON LINUX (ADR124 (f)). The window's
+    # program imports the toolkit's desktop driver, which compiles the GLFW
+    # library in C for both X11 and Wayland, and a runner with a C compiler
+    # builds it with cgo - go vet, the tests, the coverage gate and every
+    # analyser that loads the same packages. Measured in ubuntu:26.04 one
+    # package at a time: with the first two alone the build stops at
+    # wayland-client-core.h, with three at xkbcommon/xkbcommon.h.
+    - name: the graphics headers the window needs
+      if: runner.os == 'Linux' && inputs.window == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+
+    # The dependencies and the Go version are in the name through go.mod and
+    # go.sum. The week is there because the runner's C compiler moves with its
+    # image, and a cache that is never written again would stop matching it.
+    - name: what this job's cache is called
+      id: name
+      if: inputs.cache != '' && !startsWith(github.ref, 'refs/tags/')
+      shell: bash
+      env:
+        JOB: ${{ inputs.cache }}
+        MODULES: ${{ hashFiles('go.mod', 'go.sum') }}
+        GO_CACHE: ${{ steps.go.outputs.GOCACHE }}
+        MODULE_CACHE: ${{ steps.go.outputs.GOMODCACHE }}
+      run: |
+        set -euo pipefail
+        job="go-${JOB}-${RUNNER_OS}-${RUNNER_ARCH}-"
+        {
+          echo "job=${job}"
+          echo "modules=${job}${MODULES}-"
+          echo "key=${job}${MODULES}-$(date -u +%G-%V)"
+          echo "paths<<END"
+          echo "$GO_CACHE"
+          echo "$MODULE_CACHE"
+          echo "~/.cache/golangci-lint"
+          echo "~/.cache/staticcheck"
+          echo "~/.cache/certdoctor-ci"
+          echo "END"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: this job's cache, written when main has none for this week
+      id: keep
+      if: steps.name.outputs.key != '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.name.outputs.paths }}
+        key: ${{ steps.name.outputs.key }}
+
+    # The newest one main kept when there is none for this week or for these
+    # dependencies: Go takes from it what still matches and compiles the rest.
+    - name: this job's cache, as main left it
+      id: read
+      if: steps.name.outputs.key != '' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.name.outputs.paths }}
+        key: ${{ steps.name.outputs.key }}
+        restore-keys: |
+          ${{ steps.name.outputs.modules }}
+          ${{ steps.name.outputs.job }}
+
+    # Go throws out what nobody has used for five days, at most once a day, at
+    # the end of the first command that finds it is time (trimLimit and
+    # trimInterval in src/cmd/go/internal/cache/cache.go of Go 1.27.5). A
+    # restored cache is mostly older than that day, so the first go command
+    # would throw out what the ones after it came for. This writes down that
+    # it was done today.
+    - name: go leaves the restored cache alone
+      if: steps.name.outputs.key != ''
+      shell: bash
+      env:
+        GO_CACHE: ${{ steps.go.outputs.GOCACHE }}
+      run: if [ -d "$GO_CACHE" ]; then date +%s > "$GO_CACHE/trim.txt"; fi

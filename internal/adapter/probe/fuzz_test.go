@@ -45,6 +45,9 @@ func FuzzNothingInAStoreHidesACertificateAfterIt(f *testing.F) {
 	for _, seed := range [][]byte{
 		nil, good, good[:len(good)/2], bundleOf(f, leaf), bundleOf(f, []byte{0x30, 0x00}), []byte("# my roots\n"),
 		[]byte("-----BEGIN PRIVATE KEY-----\nMAA=\n-----END PRIVATE KEY-----"), []byte("-----BEGIN X-----\nA: b\n\n"),
+		// Found by this target on 2026-12-23: Go's reader answers that nothing
+		// is left below an entry like this one (certfacts.NextPEM).
+		[]byte("-----BEGIN -----\n-----END :"),
 		bytes.ReplaceAll(good, []byte("\n"), []byte("\r\n")), {0xff, 0xfe, 0x2d, 0x00},
 	} {
 		f.Add(seed)

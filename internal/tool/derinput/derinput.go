@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/core/status"
+	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 	"github.com/donislawdev/certdoctor/internal/tool/prose"
 	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
@@ -125,7 +126,7 @@ func (k Kind) readBlocks(raw []byte) (Input, error) {
 	in := Input{Form: FormPEM}
 	rest, block, outside := raw, 0, false
 	for {
-		b, next := pem.Decode(rest)
+		b, next := certfacts.NextPEM(rest)
 		if b == nil {
 			break
 		}

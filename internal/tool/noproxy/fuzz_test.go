@@ -3,7 +3,6 @@ package noproxy
 import (
 	"encoding/json"
 	"errors"
-	"slices"
 	"testing"
 	"unicode/utf8"
 
@@ -45,23 +44,11 @@ func FuzzAsk(f *testing.F) {
 		if _, err := json.Marshal(d); err != nil {
 			t.Fatalf("the data does not marshal: %v", err)
 		}
-		if len(out.Checks) != 1 || !out.Checks[0].Status.Valid() {
+		if len(out.Checks) != 1 {
 			t.Fatalf("checks %+v", out.Checks)
 		}
-		words := append([]string{out.Checks[0].Summary}, out.Notes...)
-		for _, b := range out.View {
-			if !slices.Contains(spec.BlockKinds, b.Kind) {
-				t.Fatalf("block %q is of the kind %q", b.Title, b.Kind)
-			}
-			words = append(words, b.Title, b.Body)
-			for _, f := range b.Fields {
-				words = append(words, f.Label, f.Value, f.Note)
-			}
-		}
-		for _, w := range words {
-			if !utf8.ValidString(w) {
-				t.Fatalf("the outcome carries text that is not UTF-8: %q", w)
-			}
+		if broken := out.Breach(); broken != "" {
+			t.Fatal(broken)
 		}
 	})
 }

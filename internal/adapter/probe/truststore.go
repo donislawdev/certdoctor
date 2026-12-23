@@ -7,6 +7,8 @@ import (
 	"encoding/asn1"
 	"encoding/pem"
 	"slices"
+
+	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 )
 
 // This file is what Python's truststore hands Windows, for the programs that
@@ -22,7 +24,7 @@ import (
 func EndsAChain(bundle []byte) bool {
 	for rest := bundle; ; {
 		var block *pem.Block
-		if block, rest = pem.Decode(rest); block == nil {
+		if block, rest = certfacts.NextPEM(rest); block == nil {
 			return false
 		}
 		if certificate, err := x509.ParseCertificate(block.Bytes); err != nil || SelfSigned(certificate) {
@@ -59,7 +61,7 @@ func AuthoritiesOnly(bundle []byte) []byte {
 	var kept bytes.Buffer
 	for rest := bundle; ; {
 		var block *pem.Block
-		if block, rest = pem.Decode(rest); block == nil {
+		if block, rest = certfacts.NextPEM(rest); block == nil {
 			break
 		}
 		if certificate, err := x509.ParseCertificate(block.Bytes); err == nil && !authority(certificate) {

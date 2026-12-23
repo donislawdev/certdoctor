@@ -431,8 +431,10 @@ var intraLayerEdges = map[string][]string{
 	"internal/tool/csr": {"internal/tool/spec", "internal/tool/certfacts", "internal/tool/derinput",
 		"internal/tool/prose"},
 	// The shared reader of PEM, base64 and DER hands back the contract's
-	// refusal and check, and says a count in the tools' words.
-	"internal/tool/derinput": {"internal/tool/spec", "internal/tool/prose"},
+	// refusal and check, and says a count in the tools' words. It walks PEM
+	// blocks with the one reader the trust stores are walked with, so a
+	// damaged entry hides as little from a tool as from the diagnosis.
+	"internal/tool/derinput": {"internal/tool/spec", "internal/tool/certfacts", "internal/tool/prose"},
 	// The NO_PROXY tester hands back the contract's shape. The readings it
 	// asks stand below its layer, through its door in packageDoors.
 	"internal/tool/noproxy": {"internal/tool/spec"},

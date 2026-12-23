@@ -32,8 +32,9 @@ version: 2
 #      digest from the Set up job section of that red run and check it against
 #      the release before writing it.
 #
-#   4. A new semgrep release can move the packages it pins, and the entries in
-#      .github/osv-scanner.toml it fixes are removed then.
+#   4. docker in /.github/semgrep moves the semgrep that reads this tree. A
+#      release can read more than the one before it, so a finding that is new
+#      with it is about code already here.
 #
 #   5. docker in /.github/hugo moves the Hugo that builds the website, tag and
 #      digest together. The site build refuses on any warning, deprecations
@@ -46,8 +47,12 @@ version: 2
 # Go module bump is a licence question per module, and a group would hide
 # several of those behind one review.
 updates:
+  # "/" is .github/workflows. The actions of our own name actions too, and are
+  # read only when their directory is given.
   - package-ecosystem: github-actions
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: weekly
     cooldown:
@@ -71,11 +76,8 @@ updates:
       # built, and moving the copy is done by hand.
       - dependency-name: github.com/go-gl/gl
 
-  # The Python tools CI installs: semgrep in ci.yml and the SPDX validator in
-  # release.yml, each in a requirements file pinned to versions and hashes.
-  # requirements-semgrep.in beside them makes Dependabot run pip-compile, so
-  # what it proposes for semgrep is a set pip resolved rather than every line
-  # raised on its own past what semgrep allows.
+  # The Python tool CI installs: the SPDX validator in release.yml, in a
+  # requirements file pinned to versions and hashes.
   - package-ecosystem: pip
     directory: "/.github"
     schedule:
@@ -87,10 +89,13 @@ updates:
         patterns:
           - "*"
 
-  # The Hugo that builds the website: the image on the FROM line of
-  # .github/hugo/Dockerfile, which .github/scripts/build_site.sh runs.
+  # The images CI runs a program from, each on the FROM line of a Dockerfile
+  # nothing builds: the Hugo that builds the website and the semgrep that reads
+  # the tree. .github/scripts/pinned_image.sh reads them.
   - package-ecosystem: docker
-    directory: "/.github/hugo"
+    directories:
+      - "/.github/hugo"
+      - "/.github/semgrep"
     schedule:
       interval: weekly
     cooldown:

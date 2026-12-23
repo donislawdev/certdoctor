@@ -3,20 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/donislawdev/certdoctor/internal/adapter/dns"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
-	"github.com/donislawdev/certdoctor/internal/adapter/render"
 	"github.com/donislawdev/certdoctor/internal/core/allowed"
 	corehandshake "github.com/donislawdev/certdoctor/internal/core/handshake"
 	"github.com/donislawdev/certdoctor/internal/core/layer"
 	"github.com/donislawdev/certdoctor/internal/core/report"
-	"github.com/donislawdev/certdoctor/internal/core/resolve"
-	coretcp "github.com/donislawdev/certdoctor/internal/core/tcp"
 	"github.com/donislawdev/certdoctor/internal/core/trust"
 )
 
@@ -105,44 +99,21 @@ func TestTheSentenceForATargetWithoutTLSSurvivesRedaction(t *testing.T) {
 // looks exactly like a plaintext one from the counter's side.
 func runAgainst(t *testing.T, target string, extra ...string) (shakes, probes int, rows map[string]layerAnswer) {
 	t.Helper()
-	h := &harness{written: map[string][]byte{}}
-	guarded(context.Background(), append([]string{target, "--format", "json"}, extra...), environment{
-		stdout:     &h.stdout,
-		stderr:     &h.stderr,
-		capability: func(bool) render.Capability { return render.Capability{} },
-		now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-		platform:   report.Platform{OS: "testos", Arch: "testarch"},
-		privilege:  report.PrivilegeUnknown,
-		lookupEnv:  func(string) (string, bool) { return "", false },
-		writeFile:  func(string, []byte) error { return nil },
-		nameservers: func() (dns.Nameservers, error) {
-			return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
-		},
-		queryID: func() uint16 { return 1 },
-		system: func(*allowed.Targets) resolve.SystemLookup {
-			return func(context.Context, string) resolve.SystemAnswer {
-				return resolve.SystemAnswer{Addresses: []string{"192.0.2.10"}}
-			}
-		},
-		exchange: func(*allowed.Targets) resolve.Exchange {
-			return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
-		},
-		connect: func(*allowed.Targets) coretcp.Connect {
-			return func(context.Context, string, int) (io.Closer, error) { return closedAtOnce{}, nil }
-		},
-		shake: func(*allowed.Targets) corehandshake.Shake {
+	h := invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+		oneAddress(e)
+		e.shake = func(*allowed.Targets) corehandshake.Shake {
 			return func(context.Context, string, int, string) (corehandshake.Presented, error) {
 				shakes++
 				return corehandshake.Presented{}, corehandshake.ErrRejected
 			}
-		},
-		trustProbes: func(probe.Target) map[string]trust.Probe {
+		}
+		e.trustProbes = func(probe.Target) map[string]trust.Probe {
 			return map[string]trust.Probe{"git": func(context.Context, [][]byte) ([]report.TrustStore, error) {
 				probes++
 				return nil, nil
 			}}
-		},
-	})
+		}
+	}, append([]string{target, "--format", "json"}, extra...)...)
 
 	var document struct {
 		Layers []layerAnswer `json:"layers"`

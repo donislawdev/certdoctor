@@ -50,13 +50,7 @@ func TestTheShippedBinarySendsNoTLSToATargetWithoutIt(t *testing.T) {
 		t.Errorf("a run against a reachable target without TLS ended with %d: %s", r.code, r.stderr)
 	}
 
-	var document struct {
-		Layers []layerRow `json:"layers"`
-	}
-	if err := json.Unmarshal([]byte(r.stdout), &document); err != nil {
-		t.Fatalf("decoding: %v", err)
-	}
-	for _, row := range document.Layers {
+	for _, row := range layersOf(t, r) {
 		if row.ID != string(layer.TLS) && row.ID != string(layer.TrustMatrix) {
 			continue
 		}

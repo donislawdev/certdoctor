@@ -20,12 +20,17 @@
 # window is built only here, on the system it is for, and the installer is
 # installed only here, so a change that breaks either is caught before it is
 # merged rather than when a tag is pushed. The branch protection on main
-# requires the three window builds. The checks that compare the tag with the
-# code and the changelog, and the publish job, stay fenced behind the tag.
+# requires the window's builds on Windows and on Linux. The checks that compare
+# the tag with the code and the changelog, and the publish job, stay fenced
+# behind the tag.
+#
+# A push to main runs one job, window-cache, which keeps what the window compiles
+# to for the pull requests after it. A tag takes nothing from any cache.
 name: release
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
   pull_request:
@@ -35,13 +40,17 @@ on:
 permissions:
   contents: read
 
+# A push to a pull request makes the run before it pointless. A tag's run is
+# always left to finish.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     name: the tree is green and the tag agrees with the code
+    # Not on a push to main, which runs the window-cache job and nothing else.
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -52,9 +61,9 @@ jobs:
         with:
           persist-credentials: false
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          window: "${{ github.event_name != 'pull_request' }}"
 
       # Asked of the program rather than read out of the source, so this cannot
       # drift from what --version and every report will say.
@@ -139,21 +148,14 @@ jobs:
           fi
           echo "the tag and the code agree on ${code}"
 
-      # The suite below compiles the window with cgo, and GLFW in it needs these
-      # four packages on Linux - the same step the ci test job carries, for the
-      # reason it gives (ADR124 (f)). Missing here, the first run of this
-      # workflow after the window arrived stopped at wayland-client-core.h.
-      - name: the graphics headers the window needs
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
-
       # Last, because it is the slow one and every check above can refuse in
       # seconds. A release built from a red tree is the one kind of release that
       # cannot be taken back, because the binaries are already on somebody's
-      # disk. The same command the ci test job runs on Linux.
+      # disk. The same command the ci test job runs on Linux, and on a pull
+      # request the ci test job runs it, on this very commit, and has to pass
+      # before anything is merged.
       - name: test with the race detector
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           CGO_ENABLED: "1"
@@ -166,7 +168,7 @@ jobs:
   # every archive in one place, the window's with the command line's own build.
   window:
     name: build the window on ${{ matrix.runner }}
-    needs: check
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -190,18 +192,9 @@ jobs:
         with:
           persist-credentials: false
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-
-      # The same four packages the ci test job installs, for the same reason
-      # it gives: GLFW compiles for X11 and Wayland both (ADR124 (f)).
-      - name: the graphics headers the window needs
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          cache: window
 
       # Into RUNNER_TEMP and never into the checkout, for the reason the build
       # job gives. On Windows the script also fetches the software renderer and
@@ -219,6 +212,42 @@ jobs:
           path: ${{ runner.temp }}/window
           if-no-files-found: error
 
+  # What the window compiles to, kept for the window's builds on pull requests:
+  # the same script, the same cache name, the same compiler. Without it each of
+  # them compiled the toolkit and its C code from nothing, and on Windows that
+  # was six minutes of seven (.github/actions/go says who writes a cache and who
+  # reads one). A cache that is complete leaves this job nothing to do.
+  #
+  # Not on macOS. The window compiles there in about a minute, and the wait for
+  # one of GitHub's macOS machines is longer than that and sometimes has no end.
+  window-cache:
+    name: keep what the window compiles to on ${{ matrix.runner }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: windows/amd64
+          - runner: ubuntu-latest
+            target: linux/amd64
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: set up go
+        id: go
+        uses: ./.github/actions/go
+        with:
+          cache: window
+      - name: build the window
+        if: steps.go.outputs.complete != 'true'
+        shell: bash
+        run: bash .github/scripts/build_window.sh "${{ matrix.target }}" "$RUNNER_TEMP/window"
+
   build:
     name: build the command line and pack every archive
     needs: [check, window]
@@ -230,9 +259,9 @@ jobs:
         with:
           persist-credentials: false
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          window: "false"
 
       # Each into a directory of its own name, certdoctor-gui_<os>_<arch>,
       # which is what build_release.sh reads. download-artifact does that when

@@ -70,8 +70,12 @@ type DocumentField struct {
 }
 
 // NewDocument is what tool, judged at evaluatedAt by the program's version,
-// writes for out.
+// writes for out. An outcome that breaks the contract is refused here, where the
+// run can still say so, rather than by whoever reads the document.
 func NewDocument(tool Tool, version, evaluatedAt string, out Outcome) (Document, error) {
+	if broken := out.Breach(); broken != "" {
+		return Document{}, fmt.Errorf("the answer of %s cannot be written: %s", tool.ID, broken)
+	}
 	data, err := json.Marshal(out.Data)
 	if err != nil {
 		return Document{}, fmt.Errorf("the data of %s does not marshal: %w", tool.ID, err)

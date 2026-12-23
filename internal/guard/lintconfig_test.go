@@ -102,6 +102,8 @@ func TestTheLinterGuardCanFail(t *testing.T) {
 		{"a linter off on the command line", good, strings.Replace(ci, "golangci-lint\" run ./...", "golangci-lint\" run --disable gosec ./...", 1), "--disable"},
 		{"another configuration", good, strings.Replace(ci, "golangci-lint\" run ./...", "golangci-lint\" run -c other.yml ./...", 1), "-c"},
 		{"Windows not run", good, strings.Replace(ci, "          GOOS: windows\n", "", 1), "as Windows builds"},
+		{"a kept linter of another Go", good, strings.Replace(ci, "        run: GOBIN=",
+			"        run: go version -m \"$RUNNER_TEMP/bin/golangci-lint\" || GOBIN=", 1), "go env GOVERSION"},
 		{"never run", good, strings.ReplaceAll(ci, "golangci-lint\" run ./...", "golangci-lint\" version"), "never runs"},
 		{"no job", good, "on: push\njobs:\n  test:\n    steps:\n      - run: go test ./...\n", "never runs"},
 	}
@@ -251,7 +253,20 @@ func checkLintConfig(files map[string]string) []Violation {
 		sort.Strings(seen)
 		at(ciWorkflow, "the linters job pins different versions of golangci-lint ("+strings.Join(seen, ", ")+"), so one schema is verified and another is run")
 	}
-	return violations
+	return append(violations, checkKeptLinter(job)...)
+}
+
+// checkKeptLinter holds the linters job to asking which Go built the linter it
+// takes from the cache, when it takes one. A pull request that moves Go gets
+// back what main kept under the previous one, and a linter built with an older
+// Go refuses the tree - so the job would be red over the cache and not over
+// the change.
+func checkKeptLinter(job string) []Violation {
+	if !strings.Contains(job, "go version -m") || strings.Contains(job, "go env GOVERSION") {
+		return nil
+	}
+	return []Violation{{ciWorkflow, 0, "the linters job uses the linter a cache brings back without asking which Go built it - " +
+		"compare what `go version -m` says with `go env GOVERSION`"}}
 }
 
 // checkLintExclusions allows one exclusion rule - test files, for the linters

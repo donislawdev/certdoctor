@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/donislawdev/certdoctor/internal/core/layer"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -35,12 +34,7 @@ func TestARowTakingAnotherRowsAnswerSaysWhichOnEverySurface(t *testing.T) {
 		t.Fatalf("the fixture is not a valid finding: %s", broken)
 	}
 
-	r := everyStatusReport()
-	for i := range r.Layers {
-		if r.Layers[i].ID == layer.TrustMatrix {
-			r.Layers[i].Findings = []report.Finding{finding, bodyFixtures[report.FindingTrustStore]}
-		}
-	}
+	r := reportWith(finding, bodyFixtures[report.FindingTrustStore])
 
 	document, err := Encode(r)
 	if err != nil {

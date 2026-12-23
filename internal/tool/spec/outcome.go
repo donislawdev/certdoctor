@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -23,6 +24,41 @@ type Outcome struct {
 	Data any
 	// View is what a person is shown, as blocks of the closed list below.
 	View []Block
+}
+
+// Breach says how an outcome breaks what every surface draws it by - a status
+// outside the four, a block of no known kind, a word that is not text - and is
+// empty when it breaks nothing.
+//
+// A word that is not UTF-8 is the one a reader would never notice:
+// encoding/json swaps the byte for U+FFFD and returns no error, so the document
+// would say something the tool never said.
+func (o Outcome) Breach() string {
+	words := append([]string{}, o.Notes...)
+	for _, c := range o.Checks {
+		if !c.Status.Valid() {
+			return fmt.Sprintf("the check %q has the status %q", c.ID, c.Status)
+		}
+		words = append(words, c.ID, c.Summary)
+	}
+	for _, b := range o.View {
+		if !slices.Contains(BlockKinds, b.Kind) {
+			return fmt.Sprintf("the block %q is of the kind %q", b.Title, b.Kind)
+		}
+		words = append(words, b.Title, b.Body, b.Language)
+		for _, f := range b.Fields {
+			if f.Status != "" && !f.Status.Valid() {
+				return fmt.Sprintf("the row %q has the status %q", f.Label, f.Status)
+			}
+			words = append(words, f.Label, f.Value, f.Note)
+		}
+	}
+	for _, w := range words {
+		if !utf8.ValidString(w) {
+			return fmt.Sprintf("it carries bytes that are not text: %q", w)
+		}
+	}
+	return ""
 }
 
 // Check is one judgement.

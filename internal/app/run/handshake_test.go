@@ -425,43 +425,13 @@ func TestABrokenHandshakeAnswerReachesNoTrustStore(t *testing.T) {
 
 func TestLayerFourHandShakesOnlyWithTheAddressesLayerThreeReached(t *testing.T) {
 	var seenByL4 []string
-	at := func() time.Time { return time.Date(2026, 8, 17, 12, 0, 0, 0, time.UTC) }
-
-	w := Wiring{
-		Environment: envOf(nil),
-		Resolution: resolve.Input{
-			Name:      "example.com",
-			Resolvers: []string{"192.0.2.53"},
-			Now:       at,
-			QueryID:   func() uint16 { return 7 },
-			System: func(context.Context, string) resolve.SystemAnswer {
-				return resolve.SystemAnswer{Addresses: []string{"192.0.2.10", "192.0.2.11"}}
-			},
-			Exchange: func(context.Context, string, []byte) ([]byte, error) {
-				return nil, resolve.ErrTimeout
-			},
-			PerQuery: 2 * time.Second,
-		},
-		Reach: tcp.Input{
-			Port: 443, PerAddress: 2 * time.Second, Now: at,
-			// One address accepts and one refuses, which is the only fixture that
-			// can tell "the addresses L3 reached" apart from "the addresses L1
-			// found". A fixture where everything connects would pass either way.
-			Connect: func(_ context.Context, address string, _ int) (io.Closer, error) {
-				if address == "192.0.2.10" {
-					return openedThenClosed{}, nil
-				}
-				return nil, tcp.ErrRefused
-			},
-		},
-		Handshake: handshake.Input{
-			Port: 443, ServerName: "example.com", PerAddress: 2 * time.Second, Now: at,
-			Shake: func(_ context.Context, address string, _ int, name string) (handshake.Presented, error) {
-				seenByL4 = append(seenByL4, address+" as "+name)
-				return handshake.Presented{}, handshake.ErrRejected
-			},
-		},
-		Authorise: func([]string) {},
+	// One address accepts and one refuses, which is the only fixture that can tell
+	// "the addresses L3 reached" apart from "the addresses L1 found". A fixture
+	// where everything connects would pass either way.
+	w := seamWiring("example.com", 443, func([]string) {}, nil)
+	w.Handshake.Shake = func(_ context.Context, address string, _ int, name string) (handshake.Presented, error) {
+		seenByL4 = append(seenByL4, address+" as "+name)
+		return handshake.Presented{}, handshake.ErrRejected
 	}
 
 	layers := Wire(w)

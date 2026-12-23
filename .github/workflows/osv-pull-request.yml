@@ -1,6 +1,6 @@
 # Stops a pull request that brings in a vulnerability the main branch does not
 # already have, in any package manifest of the tree - go.mod and the pinned
-# Python packages the release and semgrep jobs install.
+# Python packages the release job installs.
 #
 # A pull request is stopped only for what it adds. What main already carries
 # is reported once a week to the Security tab by osv-weekly.yml, and does not
