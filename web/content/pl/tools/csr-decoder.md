@@ -23,11 +23,11 @@ Klucz prywatny wklejony razem z żądaniem nie jest czytany ani pokazywany. Cert
 
 ## Co pokazuje
 
-Prawdziwy przebieg z 2026-11-18, żądanie zrobione przez `openssl req` bez subject alternative name:
+Prawdziwy przebieg z 2026-12-23, żądanie zrobione przez `openssl req` bez subject alternative name:
 
 ```
-certdoctor 0.3.0   tool csr - CSR decoder
-judged at 2026-11-18T16:18:27Z
+certdoctor 0.4.0   tool csr - CSR decoder
+judged at 2026-12-23T00:02:24Z
 
 CHECKS
   ! WARN  The request asks for no subject alternative name, so unless the authority adds names
@@ -50,7 +50,7 @@ REQUEST
     Subject     CN=www.example.com
   ! Host names  none
     Key         RSA, 2048 bits
-    SPKI pin    DBycrPcJ8QiqLcrZYlNlgD6Sj3mcRR3uxF43sb+Fox0=  SHA-256, the same in the certificate
+    SPKI pin    lcZ9L5VK1A9Rcik2dLydZ2pqBqvpAnoj/idVGVWf9WY=  SHA-256, the same in the certificate
                                                               issued
     Signature   SHA256-RSA                                verified with its own key
     Version     0

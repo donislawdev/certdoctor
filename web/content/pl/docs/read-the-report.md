@@ -9,8 +9,8 @@ lead: "Najpierw przyczyna, za nią liczby, niżej dowody, a na końcu uwagi."
 ## Pierwsze linie
 
 ```
-certdoctor 0.3.0   https://untrusted-root.badssl.com/
-2026-11-12T08:15:13Z   windows/amd64   privilege: elevated   took 20.46s
+certdoctor 0.4.0   https://untrusted-root.badssl.com/
+2026-12-23T00:01:19Z   windows/amd64   privilege: user   took 36.897s
 ```
 
 Wersja narzędzia i adres, potem kiedy wykonano przebieg, na jakim systemie, z jakimi uprawnieniami i jak długo trwał. Uprawnienia mają znaczenie, bo niektóre magazyny wyglądają inaczej dla administratora, a inaczej dla zwykłego konta.
@@ -19,8 +19,7 @@ Wersja narzędzia i adres, potem kiedy wykonano przebieg, na jakim systemie, z j
 
 ```
 x CN=BadSSL Untrusted Root Certificate Authority,O=BadSSL,L=San Francisco,ST=California,C=US signed
-  this certificate, and none of the 10 store(s) assessed here holds an anchor for it. 1 of 6
-  diagnostic layers could not be assessed.
+  this certificate, and none of the 13 store(s) assessed here holds an anchor for it.
 exit 4 DIAGNOSIS
 ```
 
@@ -33,10 +32,10 @@ Raport jest po angielsku, bo tak go wypisuje program, a ta strona tłumaczy, co 
 Pod werdyktem każda warstwa ma jedną linię ze statusem i podsumowaniem, a pod nią dowody:
 
 ```
-  + PASS     L0  Context          read 27 environment variables that decide trust and proxying
-  + PASS     L3  TCP              1 of 1 address(es) accepted a connection
-  x FAIL     L5  Trust matrix     15 of 17 store(s) do not trust the presented chain, and 2 could
-                                  not be assessed
+  + PASS  L0  Context          read 27 environment variables that decide trust and proxying
+  + PASS  L3  TCP              1 of 1 address(es) accepted a connection
+  x FAIL  L5  Trust matrix     24 of 26 store(s) do not trust the presented chain, and 2 could not
+                               be assessed
 ```
 
 [Warstwy](/docs/layers/) mówią, co sprawdza każda z nich. Status jest jednym z czterech:
@@ -48,15 +47,21 @@ Pod werdyktem każda warstwa ma jedną linię ze statusem i podsumowaniem, a pod
 ## Wiersz macierzy zaufania
 
 ```
-      java C:\Program Files\OpenJDK\jdk-21.0.2 does NOT trust the presented chain (106
-        anchors)  detected
+      each of 8 java stores does NOT trust the presented chain - the store holds no certificate that
+        signed what the server sent  detected
         needs elevated rights: this store is outside this account's own files, so it belongs to
                                every account on the machine
-        run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
+        C:\Program Files\OpenJDK\jdk-21.0.2 (106 anchors)
+          run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
         replace first: <alias>, <certificate.pem>
+        note: installing a newer build of this runtime brings its own store and does not carry this
+              certificate across, and the line is for the Command Prompt (cmd.exe) - PowerShell runs
+              it only with & and a space put before it
 ```
 
-Każdy wiersz to jeden magazyn: który program, która instalacja, czy ufa łańcuchowi i ile certyfikatów zaufanych zawiera. Wiersz z odmową może mieć:
+Każdy wiersz to jeden magazyn: który program, która instalacja, czy ufa łańcuchowi i ile certyfikatów zaufanych zawiera. Magazyny jednego programu, które z tego samego powodu odpowiadają tak samo, mają wspólny wiersz, jak tutaj - pod nim każdy ma swoją ścieżkę, liczbę certyfikatów i własne polecenie, a `...` stoi tam, gdzie coś pominięto. Wiersz z odmową może mieć:
 
 - `run:` - polecenie, które dodaje certyfikat do tego magazynu, ze ścieżkami z tej maszyny,
 - `replace first:` - co podstawić przed uruchomieniem, na przykład plik, do którego zapisano certyfikat,

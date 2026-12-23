@@ -32,6 +32,8 @@ x The server presented 1 certificate(s) and did not send the issuer of the first
   - this is a fact about the server rather than about this machine.
 ```
 
+When a store on this machine already holds the missing certificate, the verdict counts the stores that have it and those that do not. The server is still the one to fix: the `L4` line says that it did not send the issuer.
+
 A report made with `--redact --format md` is the evidence to attach to a ticket for whoever runs the server.
 
 ## Fix it

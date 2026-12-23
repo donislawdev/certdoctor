@@ -8,8 +8,8 @@ lead: "The cause first, the numbers after it, the evidence below, and the notes 
 ## The first lines
 
 ```
-certdoctor 0.3.0   https://untrusted-root.badssl.com/
-2026-11-12T08:15:13Z   windows/amd64   privilege: elevated   took 20.46s
+certdoctor 0.4.0   https://untrusted-root.badssl.com/
+2026-12-23T00:01:19Z   windows/amd64   privilege: user   took 36.897s
 ```
 
 The version of the tool and the URL, then when the run was made, on which system, with which rights and how long it took. The rights matter because some stores look different to an administrator and to an ordinary account.
@@ -18,8 +18,7 @@ The version of the tool and the URL, then when the run was made, on which system
 
 ```
 x CN=BadSSL Untrusted Root Certificate Authority,O=BadSSL,L=San Francisco,ST=California,C=US signed
-  this certificate, and none of the 10 store(s) assessed here holds an anchor for it. 1 of 6
-  diagnostic layers could not be assessed.
+  this certificate, and none of the 13 store(s) assessed here holds an anchor for it.
 exit 4 DIAGNOSIS
 ```
 
@@ -30,10 +29,10 @@ One sentence naming the cause, in the words of the layer that decided it. That l
 Below the verdict, every layer has one line with its status and a summary, followed by the evidence:
 
 ```
-  + PASS     L0  Context          read 27 environment variables that decide trust and proxying
-  + PASS     L3  TCP              1 of 1 address(es) accepted a connection
-  x FAIL     L5  Trust matrix     15 of 17 store(s) do not trust the presented chain, and 2 could
-                                  not be assessed
+  + PASS  L0  Context          read 27 environment variables that decide trust and proxying
+  + PASS  L3  TCP              1 of 1 address(es) accepted a connection
+  x FAIL  L5  Trust matrix     24 of 26 store(s) do not trust the presented chain, and 2 could not
+                               be assessed
 ```
 
 [The layers](/docs/layers/) says what each one checks. A status is one of four:
@@ -45,15 +44,21 @@ An `UNKNOWN` always carries its reason. A store that could not be read, a probe 
 ## A row of the trust matrix
 
 ```
-      java C:\Program Files\OpenJDK\jdk-21.0.2 does NOT trust the presented chain (106
-        anchors)  detected
+      each of 8 java stores does NOT trust the presented chain - the store holds no certificate that
+        signed what the server sent  detected
         needs elevated rights: this store is outside this account's own files, so it belongs to
                                every account on the machine
-        run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
+        C:\Program Files\OpenJDK\jdk-21.0.2 (106 anchors)
+          run: "C:\Program Files\OpenJDK\jdk-21.0.2\bin\keytool" -importcert -trustcacerts -keystore "C:\Program Files\OpenJDK\jdk-21.0.2\lib\security\cacerts" -storepass changeit -alias "<alias>" -file "<certificate.pem>"
+        ...
         replace first: <alias>, <certificate.pem>
+        note: installing a newer build of this runtime brings its own store and does not carry this
+              certificate across, and the line is for the Command Prompt (cmd.exe) - PowerShell runs
+              it only with & and a space put before it
 ```
 
-Each row is one store: which program, which installation, whether it trusts the chain and how many anchors it holds. A row that refuses can carry:
+Each row is one store: which program, which installation, whether it trusts the chain and how many anchors it holds. Stores of one program that give the same answer for the same reason share a row, as here - each has its path, its anchors and its own command under it, and `...` marks the ones left out. A row that refuses can carry:
 
 - `run:` - the command that adds the certificate to that store, with this machine's paths in it,
 - `replace first:` - what you put in before running it, such as the file you saved the certificate to,

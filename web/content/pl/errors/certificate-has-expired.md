@@ -36,11 +36,12 @@ certdoctor https://adres-ktory-nie-dziala/
 Dla łańcucha z wygasłym certyfikatem werdykt mówi to wprost:
 
 ```
-x 16 of 17 store(s) do not trust the presented chain, and 1 could not be assessed - a certificate in
-  the path is past its validity.
+x The server's certificate CN=*.badssl.com,OU=Domain Control Validated+OU=PositiveSSL Wildcard
+  expired on 2015-04-12 - this machine's clock reads 2026-12-23 (UTC). Failures in 2 of 6 diagnostic
+  layers.
 ```
 
-`L4` wymienia każdy certyfikat, który pokazał serwer, z datami `valid ... to ...` i odciskiem palca, więc widać, który wygasł. Pierwsza linia raportu zawiera czas przebiegu według zegara tej maszyny: gdy daty wyglądają dobrze, a czas nie, winny jest zegar.
+`L4` wymienia każdy certyfikat, który pokazał serwer, z datami `valid ... to ...` i odciskiem palca, więc widać, który wygasł. Werdykt podaje obok daty certyfikatu odczyt zegara tej maszyny: gdy zegar nie pokazuje dzisiejszej daty, winny jest zegar.
 
 ## Napraw to
 

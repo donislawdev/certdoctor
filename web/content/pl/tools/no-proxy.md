@@ -85,11 +85,11 @@ Prosto ze zmiennej, na Linuksie i macOS:
 printf '%s\n%s\n' "$NO_PROXY" https://api.example.com | certdoctor tool noproxy
 ```
 
-Prawdziwy przebieg z 2026-11-18, dla `.example.com,localhost` i `https://example.com/`:
+Prawdziwy przebieg z 2026-12-23, dla `.example.com,localhost` i `https://example.com/`:
 
 ```
-certdoctor 0.3.0   tool noproxy - NO_PROXY tester
-judged at 2026-11-18T16:18:27Z
+certdoctor 0.4.0   tool noproxy - NO_PROXY tester
+judged at 2026-12-23T00:02:24Z
 
 CHECKS
   ! WARN  The programs disagree about example.com: 5 of the 7 go to it directly, 1 through the proxy
@@ -101,7 +101,8 @@ ADDRESS
   Port    443          the https default - the address names none
 
 DIRECTLY, WITHOUT THE PROXY
-  curl and git            entry ".example.com"  8.23.0
+  curl and git            entry ".example.com"  libcurl 8.18 to 8.23
+  curl and git            entry ".example.com"  libcurl 8.24 and later
   .NET                    entry ".example.com"  10 and earlier
   .NET                    entry ".example.com"  11 and later
   Python urllib           entry ".example.com"  3.10 and later

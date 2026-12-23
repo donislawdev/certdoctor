@@ -33,6 +33,8 @@ x The server presented 1 certificate(s) and did not send the issuer of the first
   - this is a fact about the server rather than about this machine.
 ```
 
+Gdy któryś magazyn na tej maszynie ma już brakujący certyfikat, werdykt liczy magazyny, które go mają, i te, które go nie mają. Naprawić trzeba nadal serwer: linia `L4` mówi, że nie przysłał wystawcy.
+
 Raport zrobiony z `--redact --format md` jest dowodem do załączenia w zgłoszeniu dla tego, kto prowadzi serwer.
 
 ## Napraw to
