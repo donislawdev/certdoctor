@@ -31,8 +31,9 @@ then does the part no other tool does: it asks **each trust store on the machine
 whether it trusts what the server presented, and prints the command that would fix each store that
 does not, with the real paths from your machine in it. `curl -v` and `openssl s_client` answer for
 one program. Cert Doctor answers for the Windows store or the Linux CA bundle, every Java installation,
-every `git`, every `curl`, every `node`, every Python and the `pip` of each it finds, and .NET and
-PowerShell on Windows - and tells you whether the fault is on this machine at all.
+every `git`, every `curl`, every `node`, every Python and the `pip` of each it finds, the Azure CLI,
+`gcloud`, Conda and the AWS CLI, and .NET and PowerShell on Windows - and tells you whether the fault
+is on this machine at all.
 
 ⭐ **If it ended a "works on my machine" argument, leave a star.** That is how the next person
 staring at `PKIX path building failed` finds out it exists.
@@ -43,9 +44,10 @@ staring at `PKIX path building failed` finds out it exists.
   intermediate certificate is named as the server's fault, with the evidence to paste into a ticket.
 - **One row per trust store, not per runtime** - the Windows store as your account sees it and as
   services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `node`,
-  `npm`, `yarn`, `pnpm`, Python and `pip` it finds, and on Windows .NET, PowerShell 7, Windows
-  PowerShell and each WSL distribution that is running. On the machine it was built on, one run in
-  November 2026 read seventeen stores, eight of them Java runtimes.
+  `npm`, `yarn`, `pnpm`, Python and `pip` it finds, every Azure CLI, `gcloud`, Conda and AWS CLI with
+  the list each brings along, and on Windows .NET, PowerShell 7, Windows PowerShell and each WSL
+  distribution that is running. On the machine it was built on, one run in November 2026 read
+  seventeen stores, eight of them Java runtimes.
 - **Print the command that fixes each store** - `certutil`, `keytool` with the real `cacerts` path of
   that JDK, an append to git's own bundle - and say when it needs administrator rights. It prints
   them. It never runs them.
@@ -384,6 +386,7 @@ it is several trust stores disagreeing.
 | `x509: certificate signed by unknown authority` | programs written in Go | the platform store - the Windows store, or the Linux CA bundle |
 | `407 Proxy Authentication Required` | anything going through a proxy | which proxy applies to this URL, and whether it wants credentials |
 | `certificate verify failed: unable to get local issuer certificate` | Python, `pip` | every Python on PATH, by the list its `ssl` module trusts, and the `pip` of each by its own rule - this machine's store through truststore from pip 24.2, one CA file before it |
+| `certificate verify failed: unable to get local issuer certificate`, `SSL validation failed for ...` | the Azure CLI, `gcloud`, Conda, the AWS CLI | every one on PATH, by the list it brings along or by the file its settings name - none of them asks this machine's store on its own |
 | `certificate verify failed: Missing Authority Key Identifier`, `Basic Constraints of CA cert not marked critical` | Python 3.13 and newer | which certificate in the chain breaks which of OpenSSL's strict rules, which Python 3.13 turned on |
 | `SELF_SIGNED_CERT_IN_CHAIN` | Node.js, `npm`, `yarn`, `pnpm` | every `node` on PATH, by the list that binary trusts, and every `npm`, `yarn` and `pnpm`, by that node's list or by the one its own settings name - pnpm 12 asks this machine's store instead |
 
@@ -577,15 +580,18 @@ what it was given is not something it can read.
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
 
-- **The trust matrix knows fourteen families today** - the platform store on Windows and Linux, Java,
-  `git`, `curl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, and .NET, PowerShell 7, Windows
-  PowerShell and WSL distributions on Windows. OpenSSL comes next, then .NET and PowerShell on Linux
+- **The trust matrix knows eighteen families today** - the platform store on Windows and Linux, Java,
+  `git`, `curl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, the Azure CLI, `gcloud`, Conda and
+  the AWS CLI, and .NET, PowerShell 7, Windows PowerShell and WSL distributions on Windows. OpenSSL
+  comes next, then .NET and PowerShell on Linux
   and macOS, Docker, Maven and Gradle, and apt. A WSL distribution gets one row, for its CA bundle,
   and only while it is running, because looking into a stopped one would start it. To have the Java,
   Node.js or Python inside it judged, run the Linux Cert Doctor there.
   The rows of npm, yarn and pnpm read this machine's settings and your own,
   not a project's, because which project's they use depends on the directory they are started in.
-  yarn 2 and 3, and a pnpm started through Corepack, get a row that says why they were not judged. A
+  yarn 2 and 3, and a pnpm started through Corepack, get a row that says why they were not judged. So
+  do an Azure CLI from pip or Homebrew and version 1 of the AWS CLI. The AWS credentials file is never
+  opened, because it holds secret keys, so a `ca_bundle` written there is not seen. A
   Python started through
   an app alias in `WindowsApps` was measured with the Python install manager, not with Python from
   the Microsoft Store. OpenSSL's strict rules are applied as OpenSSL 3 has them, and two of them were measured

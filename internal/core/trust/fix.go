@@ -53,19 +53,11 @@ func fixFor(store report.TrustStore, chainComplete, closedElsewhere bool, m Mach
 		return pipFix(store, m, elevated, why)
 	case report.RuntimeNpm, report.RuntimeYarn, report.RuntimePnpm:
 		return managerFix(store, m, elevated, why)
+	case report.RuntimeAzureCLI, report.RuntimeGcloud, report.RuntimeConda, report.RuntimeAWSCLI:
+		return appendingFix(store, m, elevated, why, carrierCaveat(store))
 	case "curl", "git":
-		command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
-		if withheld != "" {
-			return nil, withheld
-		}
-		return &report.Fix{
-			Command:           command,
-			Placeholders:      m.placeholders(false),
-			RequiresElevation: elevated,
-			Elevation:         why,
-			Caveat: "whatever maintains this bundle - a package manager, or reinstalling the runtime - rewrites the file " +
-				"and removes the certificate again, and this program does not know what maintains it here",
-		}, ""
+		return appendingFix(store, m, elevated, why, "whatever maintains this bundle - a package manager, or reinstalling "+
+			"the runtime - rewrites the file and removes the certificate again, and this program does not know what maintains it here")
 	}
 	// A runtime with a probe and no template gets NO command rather than a
 	// guessed one. The registry test refuses to let that state ship.
@@ -122,19 +114,7 @@ func managerFix(store report.TrustStore, m Machine, elevated bool, why string) (
 	if slices.Contains(store.SelectedBy, "ca") && !slices.Contains(store.SelectedBy, "cafile") {
 		return nil, inlineListOf(store.Runtime)
 	}
-	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
-	if withheld != "" {
-		return nil, withheld
-	}
-	return &report.Fix{
-		Command:           command,
-		Placeholders:      m.placeholders(false),
-		RequiresElevation: elevated,
-		Elevation:         why,
-		Caveat: fmt.Sprintf("%s reads this file each time it starts, so %s commands started afterwards trust the "+
-			"certificate, and whatever maintains the file - a script, an installer - may write it again without it",
-			store.Runtime, store.Runtime),
-	}, ""
+	return appendingFix(store, m, elevated, why, namedFileCaveat(store.Runtime))
 }
 
 // inlineListOf is the sentence a package manager's row carries when its list is
@@ -298,18 +278,8 @@ func pythonFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 		return thisAccountsRootFix(certificate, m, "Windows asks for confirmation in a dialog before it adds a root to "+
 			"this account's store, and a Python program reads the stores again each time it makes a TLS context"), ""
 	case store.StoreForm == report.StoreFile && store.StorePath != "":
-		command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
-		if withheld != "" {
-			return nil, withheld
-		}
 		elevated, why := elevationFor(store.StorePath, m)
-		return &report.Fix{
-			Command:           command,
-			Placeholders:      m.placeholders(false),
-			RequiresElevation: elevated,
-			Elevation:         why,
-			Caveat:            sharedFileCaveat,
-		}, ""
+		return appendingFix(store, m, elevated, why, sharedFileCaveat)
 	}
 	return nil, ""
 }
@@ -342,17 +312,7 @@ func pipFix(store report.TrustStore, m Machine, elevated bool, why string) (*rep
 	if store.Variant != report.PipTruststore && !namesItsFile(store) {
 		return nil, certifiAlone
 	}
-	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
-	if withheld != "" {
-		return nil, withheld
-	}
-	return &report.Fix{
-		Command:           command,
-		Placeholders:      m.placeholders(false),
-		RequiresElevation: elevated,
-		Elevation:         why,
-		Caveat:            sharedFileCaveat,
-	}, ""
+	return appendingFix(store, m, elevated, why, sharedFileCaveat)
 }
 
 // namesItsFile says a pip row's file was named for verification rather than
@@ -406,6 +366,23 @@ func distributionBundleFix(store report.TrustStore, m Machine) (*report.Fix, str
 			"and drop a certificate appended here - a copy named *.crt in /usr/local/share/ca-certificates, or one in " +
 			"/etc/pki/ca-trust/source/anchors, is what survives the rebuild, and programs that carry a store of their " +
 			"own - java among them - do not read this file",
+	}, ""
+}
+
+// appendingFix is the command that adds the certificate to the end of the file a
+// row judged, for every program whose store is such a file. What undoes it
+// differs from program to program, so each says its own caveat.
+func appendingFix(store report.TrustStore, m Machine, elevated bool, why, caveat string) (*report.Fix, string) {
+	command, withheld := appendPEM(store.StorePath, store.FileEnd, m)
+	if withheld != "" {
+		return nil, withheld
+	}
+	return &report.Fix{
+		Command:           command,
+		Placeholders:      m.placeholders(false),
+		RequiresElevation: elevated,
+		Elevation:         why,
+		Caveat:            caveat,
 	}, ""
 }
 

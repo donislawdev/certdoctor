@@ -58,7 +58,7 @@ var cmdTarget = regexp.MustCompile(`(?m)^(.*?)"%(?:~dp0|dp0%)\\([^"%]+)" +%\*\r?
 // windowsStarter reads one yarn.cmd or pnpm.cmd.
 func (r managerRun) windowsStarter(path string, pathDirs []string) launcher {
 	l := launcher{path: path}
-	text, err := readText(r.ports.Source, path)
+	text, err := probe.ReadText(r.ports.Source, path)
 	if err != nil {
 		l.why = fmt.Sprintf("%s could not be read (%v), so what it starts is not known", path, err)
 		return l
@@ -141,7 +141,7 @@ func (r managerRun) unixStarter(path string, pathDirs []string) launcher {
 		// it is asked: the package beside it says which release it is.
 		return l
 	}
-	text, err := readText(r.ports.Source, script)
+	text, err := probe.ReadText(r.ports.Source, script)
 	if err != nil {
 		l.why = fmt.Sprintf("%s could not be read (%v), so what it starts is not known", script, err)
 		return l

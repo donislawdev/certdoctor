@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 )
 
 // This file is what yarn 1 makes of its configuration - ADR177. Read 2026-12-21
@@ -88,7 +90,7 @@ func (r configReading) classicPlaces(prefix, name, node, home string,
 	user := filepath.Join(r.home, "."+name)
 	if named, _ := variables.own(keyUserConfig); named.value != nil && named.value != "" {
 		text, _ := named.value.(string)
-		if !absolute(text, r.platform) {
+		if !probe.NamesOnePlace(text, r.platform) {
 			return nil, r.fromTheStart(named.said(), text)
 		}
 		user = filepath.Clean(text)
@@ -215,14 +217,14 @@ func (r configReading) yarnrcLayer(path string) (configLayer, string) {
 		return nil, why
 	}
 	var layer configLayer
-	for _, line := range strings.Split(text, "\n") {
+	for i, line := range strings.Split(text, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if bare := strings.TrimLeft(line, " "); bare == "" || bare[0] == '#' {
 			continue
 		}
 		key, value, ok := yarnrcPair(line)
 		if !ok {
-			return nil, fmt.Sprintf("%s holds a line this program does not read, %q", path, line)
+			return nil, probe.UnreadLine(path, i+1)
 		}
 		layer.set(key, value, origin{file: path})
 	}

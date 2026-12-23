@@ -178,14 +178,21 @@ func aNodeRow(instance string) report.TrustStore {
 		StoreForm: report.StoreBuiltin, TrustsPresentedChain: &trusted, TrustAnchorCount: 1}
 }
 
+// askingAgain asks a node of a test's machine once more, as Probe does.
+func askingAgain(ports probe.Ports, chain [][]byte) func(string, Environment) report.TrustStore {
+	return func(node string, env Environment) report.TrustStore {
+		return storeFor(context.Background(), ports, node, env, chain, atNoon())
+	}
+}
+
 // npmRowsOf writes the npm rows of a machine and checks each against the
 // contract, so no test below passes on a row the report would refuse.
 func npmRowsOf(t *testing.T, m npmMachine, env Environment, dirs []string, nodes []report.TrustStore,
 	chain [][]byte) []report.TrustStore {
 	t.Helper()
 	ports := m.ports()
-	run := managerRun{ctx: context.Background(), ports: ports, env: env, reading: newConfigReading(ports, env), chain: chain,
-		now: atNoon(), nodes: nodes}
+	run := managerRun{ports: ports, env: env, asked: askingAgain(ports, chain), reading: newConfigReading(ports, env),
+		chain: chain, now: atNoon(), nodes: nodes}
 	rows := run.rows(dirs)
 	for i := range rows {
 		if broken := (report.Finding{Kind: report.FindingTrustStore, Summary: "one row", Source: report.SourceDetected,

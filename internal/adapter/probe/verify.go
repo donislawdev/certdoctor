@@ -49,6 +49,21 @@ func VerifySelfSignedAnchors(store *report.TrustStore, anchorsPEM []byte, chain 
 	verify(store, anchorsPEM, chain, now, true)
 }
 
+// RefusesForEmptyList writes the refusal of a program given a list with no
+// certificate in it, and says whether it did. said names the list.
+//
+// IT IS A REFUSAL, not a list this program could not read: the program finds no
+// certificate in it either, and trusts nothing.
+func RefusesForEmptyList(store *report.TrustStore, list []byte, chain [][]byte, said string) bool {
+	if len(chain) == 0 || bytes.Contains(list, []byte("-----BEGIN")) {
+		return false
+	}
+	refused := false
+	store.TrustsPresentedChain, store.TrustFailure = &refused, report.UnknownAuthority
+	store.RefusalDetail = said + " holds no certificate, so " + store.Runtime + " trusts none"
+	return true
+}
+
 // verify is the one rule both functions above apply - selfSignedOnly is the
 // only thing that differs between them. It hands back the chains it built and
 // every certificate the store holds, for a runtime that judges those further,

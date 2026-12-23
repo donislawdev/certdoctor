@@ -59,6 +59,20 @@ func FirstBundle(source func(string) (io.ReadCloser, error), candidates []string
 	return "", nil, nil
 }
 
+// AsPlatformSpells is a file a program reads, written as the platform store's row
+// writes it when it is that row's file after links - so the rows are counted as
+// one store, and hand a person one command.
+func AsPlatformSpells(source func(string) (io.ReadCloser, error), resolve func(string) (string, error),
+	platform, path string) string {
+	if platform != "linux" {
+		return path
+	}
+	if bundle, _, _ := FirstBundle(source, LinuxBundles); bundle != "" && IdentityKey(resolve, bundle) == IdentityKey(resolve, path) {
+		return bundle
+	}
+	return path
+}
+
 // Distribution is the ID os-release gives, or the fallback.
 //
 // THE FIRST RELEASE FILE THAT EXISTS IS THE ONLY ONE READ - os-release(5): use

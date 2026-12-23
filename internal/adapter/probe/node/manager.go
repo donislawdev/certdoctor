@@ -1,8 +1,6 @@
 package node
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -27,9 +25,11 @@ import (
 // managerRun is what the rows of the package managers of one run are written
 // from.
 type managerRun struct {
-	ctx   context.Context
 	ports probe.Ports
 	env   Environment
+	// asked is the row of one node under this environment, the way Probe writes
+	// it, for a manager whose node has to be asked once more.
+	asked func(node string, env Environment) report.TrustStore
 	// reading is npm's own reading of its configuration, and yarn and pnpm make
 	// theirs beside it - they take another directory for ~.
 	reading configReading
@@ -181,15 +181,10 @@ func where(file string) string {
 // for yarn 1 and 4 and pnpm 8 to 11 with probe S45: an intermediate alone in the
 // file was refused by every one of them.
 //
-// A LIST WITH NO CERTIFICATE IN IT IS A REFUSAL, not a list this program could
-// not read: Node finds no certificate in it either, and trusts nothing - S43,
-// ca set to nothing.
+// AN EMPTY LIST IS A REFUSAL HERE TOO - S43, ca set to nothing.
 func (r managerRun) onGivenList(store report.TrustStore, list givenList) report.TrustStore {
 	store = r.on(store, list)
-	if !bytes.Contains(list.pem, []byte("-----BEGIN")) && len(r.chain) > 0 {
-		refused := false
-		store.TrustsPresentedChain, store.TrustFailure = &refused, report.UnknownAuthority
-		store.RefusalDetail = list.said() + " holds no certificate, so " + store.Runtime + " trusts none"
+	if probe.RefusesForEmptyList(&store, list.pem, r.chain, list.said()) {
 		return store
 	}
 	probe.VerifySelfSignedAnchors(&store, list.pem, r.chain, r.now)
@@ -242,7 +237,7 @@ func (r managerRun) onNode(store report.TrustStore, runsOn string) report.TrustS
 func (r managerRun) nodeListsOf(manager, node report.TrustStore) report.TrustStore {
 	env := r.env
 	env.RejectUnauthorized = ""
-	store := storeFor(r.ctx, r.ports, node.Instance, env, r.chain, r.now)
+	store := r.asked(node.Instance, env)
 	store.Runtime, store.Instance = manager.Runtime, manager.Instance
 	return store
 }
@@ -297,7 +292,7 @@ var ownNode = regexp.MustCompile(`^/(?:[^/]+/)*node(?:-[0-9]+)?$`)
 // first node on PATH, or a path of its own. Any other interpreter is not node,
 // and what it would do is not known.
 func (r managerRun) interpreterOf(script string, pathDirs []string) (string, string) {
-	text, err := readText(r.ports.Source, script)
+	text, err := probe.ReadText(r.ports.Source, script)
 	if err != nil {
 		return "", fmt.Sprintf("%s could not be read (%v), so which node runs it is not known", script, err)
 	}
@@ -329,7 +324,7 @@ type nodePackage struct {
 // not there among them - and the sentence is why what it says is no answer.
 func packageAt(reading configReading, dir string) (nodePackage, string, error) {
 	path := filepath.Join(dir, "package.json")
-	text, err := readText(reading.source, path)
+	text, err := probe.ReadText(reading.source, path)
 	if err != nil {
 		return nodePackage{}, "", err
 	}

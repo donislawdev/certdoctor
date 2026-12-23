@@ -138,6 +138,7 @@ github.com/donislawdev/certdoctor/internal/adapter/probe/node 100
 # reached with a stand-in.
 github.com/donislawdev/certdoctor/internal/adapter/probe/python 100
 github.com/donislawdev/certdoctor/internal/adapter/probe/dotnet 100
+github.com/donislawdev/certdoctor/internal/adapter/probe/carrier 100
 
 # The platform's own store arrived 2026-10-14, Windows only (ADR103). Measured
 # under go1.27.2: 86.5 on Windows and 92.3 in golang:1.27-alpine, where the

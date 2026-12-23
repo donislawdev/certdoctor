@@ -244,7 +244,7 @@ func (r configReading) pnpm11(target probe.Target) (trustSettings, string) {
 	if v, named := r.pnpmVariable("ca"); named {
 		return trustSettings{}, r.carriedBy(v.from.variable)
 	}
-	if p.settings.keys["ca"] {
+	if p.settings.Keys["ca"] {
 		return trustSettings{}, "ca in " + p.settings.path + " is pnpm's own list, written where this program does not read one"
 	}
 	list, why := r.pnpm11List(p)
@@ -300,7 +300,7 @@ func (r configReading) pnpm11List(p pnpmPlaces) (*givenList, string) {
 		return nil, ""
 	case strings.Contains(text, "${"):
 		return nil, v.said() + " names a variable, and whether pnpm fills it there is not known here"
-	case !absolute(text, r.platform):
+	case !probe.NamesOnePlace(text, r.platform):
 		return nil, r.fromTheStart(v.said(), text)
 	}
 	return r.quietly(filepath.Clean(text), v)
@@ -367,7 +367,7 @@ func (r configReading) pnpmUserFile(settings yamlTop, tilde bool) (string, strin
 		return "", r.homeless()
 	case !named:
 		return filepath.Join(r.home, ".npmrc"), ""
-	case !tilde && !absolute(text, r.platform):
+	case !tilde && !probe.NamesOnePlace(text, r.platform):
 		return "", r.fromTheStart(v.said(), text)
 	}
 	return r.placed(v.said(), text)
@@ -401,8 +401,9 @@ func (r configReading) pnpmSwitch(p pnpmPlaces) (trustSettings, string) {
 		return trustSettings{}, ""
 	}
 	if v, named := p.settings.scalars.own("strictSsl"); named {
+		word, _ := p.settings.Word("strictSsl")
 		switch {
-		case p.settings.quoted["strictSsl"] || v.value != "true" && v.value != "false":
+		case word.Quoted || v.value != "true" && v.value != "false":
 			return trustSettings{}, v.said() + " is neither true nor false, and what pnpm makes of it is not known"
 		case v.value == "false":
 			return offBy(v, "false"), ""

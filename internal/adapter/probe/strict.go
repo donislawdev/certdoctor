@@ -25,6 +25,10 @@ const (
 	flagPartialChain OpenSSLFlags = 0x80000
 )
 
+// PythonStrictFlags are the flags Python sets from 3.13 on, and urllib3 from
+// 2.4.0 on under such a Python - 0x88020, measured by S28 on every one of them.
+const PythonStrictFlags = flagX509Strict | flagTrustedFirst | flagPartialChain
+
 // Strict says OpenSSL holds every certificate of the chain to its strict rules,
 // which can refuse a chain the verifier here accepts - measured by S28.
 func (f OpenSSLFlags) Strict() bool { return f&flagX509Strict != 0 }

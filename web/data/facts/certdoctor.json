@@ -33,6 +33,9 @@
     "PIP_CERT",
     "PIP_TRUSTED_HOST",
     "AWS_CA_BUNDLE",
+    "AZURE_CLI_DISABLE_CONNECTION_VERIFICATION",
+    "CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION",
+    "CONDA_SSL_VERIFY",
     "KUBERNETES_SERVICE_HOST",
     "container"
   ],
@@ -277,7 +280,11 @@
     "pip",
     "dotnet",
     "pwsh",
-    "powershell"
+    "powershell",
+    "azure-cli",
+    "gcloud",
+    "conda",
+    "aws-cli"
   ],
   "tools": {
     "categories": [

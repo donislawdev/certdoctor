@@ -1,8 +1,6 @@
 package python
 
 import (
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -240,64 +238,6 @@ func TestAPinnedServerCertificateIsNoRootForPipOnWindows(t *testing.T) {
 	}
 }
 
-// authority IS check_ca - an authority by its basic constraints, and never one
-// whose key usage leaves out signing certificates.
-func TestOnlyAnAuthorityIsHandedToWindows(t *testing.T) {
-	b := newBench(t)
-	cases := []struct {
-		name string
-		der  []byte
-		want bool
-	}{
-		{"a root", b.root, true},
-		{"an intermediate", b.inter, true},
-		{"a server's certificate", b.leaf, false},
-	}
-	strayCA, _ := mint(t, "a CA that may not sign certificates", 10, nil, nil, true, func(c *x509.Certificate) {
-		c.KeyUsage = x509.KeyUsageDigitalSignature
-	})
-	// basic constraints alone say "not an authority" when no key usage says anything.
-	bare, _ := mint(t, "bare.test", 11, nil, nil, false, func(c *x509.Certificate) { c.KeyUsage = 0 })
-	cases = append(cases, []struct {
-		name string
-		der  []byte
-		want bool
-	}{{"a CA whose key usage leaves out signing", strayCA, false},
-		{"a server's certificate with no key usage", bare, false}}...)
-	for _, c := range cases {
-		certificate, err := x509.ParseCertificate(c.der)
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		if got := authority(certificate); got != c.want {
-			t.Errorf("%s: authority says %v", c.name, got)
-		}
-	}
-	if kept := authoritiesOnly([]byte(pemOf(b.root, b.leaf, b.inter))); string(kept) != pemOf(b.root, b.inter) {
-		t.Errorf("the bundle kept %q", kept)
-	}
-
-	// WITHOUT BASIC CONSTRAINTS check_ca takes a self-issued version 1
-	// certificate, and one whose key usage allows signing - built as structs,
-	// since crypto/x509 writes version 3 alone and authority reads only fields.
-	usage := []pkix.Extension{{Id: keyUsage}}
-	for _, c := range []struct {
-		name string
-		cert *x509.Certificate
-		want bool
-	}{
-		{"a self-issued version 1", &x509.Certificate{Version: 1, RawSubject: []byte("a"), RawIssuer: []byte("a")}, true},
-		{"a version 1 issued by another", &x509.Certificate{Version: 1, RawSubject: []byte("a"), RawIssuer: []byte("b")}, false},
-		{"a key usage allowing signing", &x509.Certificate{Version: 3, Extensions: usage,
-			KeyUsage: x509.KeyUsageCertSign}, true},
-		{"neither", &x509.Certificate{Version: 3}, false},
-	} {
-		if got := authority(c.cert); got != c.want {
-			t.Errorf("%s: authority says %v", c.name, got)
-		}
-	}
-}
-
 // A LIST THAT HAS A ROOT AND STILL COULD NOT JUDGE DOES NOT DEFER - a leaf that
 // will not parse is no refusal of the list, and Windows could read it no better.
 func TestPipOnWindowsDoesNotDeferWhatItCouldNotRead(t *testing.T) {
@@ -333,9 +273,6 @@ func TestPipOnWindowsDoesNotDeferBesideACertificateGoCannotRead(t *testing.T) {
 		if pip.DefersTo != nil || pip.TrustsPresentedChain != nil {
 			t.Errorf("%s the list is %s and defers to %+v", name, trustOf(pip), pip.DefersTo)
 		}
-	}
-	if kept := authoritiesOnly([]byte(pemOf(b.root, junk, b.leaf))); string(kept) != pemOf(b.root, junk) {
-		t.Errorf("the bundle handed to Windows kept %q", kept)
 	}
 }
 

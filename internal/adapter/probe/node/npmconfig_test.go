@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 )
 
 // The files the cases below name, on the Linux machine of npm_test.go.
@@ -180,32 +181,11 @@ func TestPathOfIsParseFieldForAPath(t *testing.T) {
 		{"linux", "/home/jdoe", "${X?}/corp.pem", "", "names a variable as"},
 	}
 	for _, c := range cases {
-		r := configReading{platform: c.platform, home: c.home, lookup: variablesLookup(nil, c.platform)}
+		r := configReading{platform: c.platform, home: c.home, lookup: probe.VariablesLookup(nil, c.platform)}
 		got, why := r.pathOf("cafile", c.raw)
 		if got != c.want || !strings.Contains(why, c.says) || c.says == "" && why != "" {
 			t.Errorf("%s %q gave %q (%q), want %q (%q)", c.platform, c.raw, got, why, c.want, c.says)
 		}
-	}
-}
-
-// A VARIABLE'S NAME KEEPS NO CASE ON WINDOWS, and Windows keeps names that
-// begin with "=".
-func TestTheVariablesAreReadAsAProcessSeesThem(t *testing.T) {
-	variables := []string{"=C:=C:\\work", "Home=/home/jdoe", "HOME=/home/bob", "JUSTNAME"}
-	if v, set := variablesLookup(variables, "linux")("HOME"); !set || v != "/home/bob" {
-		t.Errorf("Linux read HOME as %q", v)
-	}
-	if v, set := variablesLookup(variables, "windows")("HOME"); !set || v != "/home/jdoe" {
-		t.Errorf("Windows read HOME as %q, want the first of any case", v)
-	}
-	if v, set := variablesLookup(variables, "windows")("=C:"); !set || v != "C:\\work" {
-		t.Errorf("Windows read =C: as %q", v)
-	}
-	if _, set := variablesLookup(variables, "linux")("JUSTNAME"); set {
-		t.Error("a variable without = was read")
-	}
-	if _, _, ok := splitVariable(""); ok {
-		t.Error("an empty variable was split")
 	}
 }
 
@@ -223,7 +203,7 @@ func TestHomeIsWhatNodeReadsAsTheHomeDirectory(t *testing.T) {
 		{"linux", []string{"HOME=home"}, ""},
 	}
 	for _, c := range cases {
-		if got := homeOf(variablesLookup(c.variables, c.platform), c.platform); got != c.want {
+		if got := homeOf(probe.VariablesLookup(c.variables, c.platform), c.platform); got != c.want {
 			t.Errorf("%s %v gave %q, want %q", c.platform, c.variables, got, c.want)
 		}
 	}

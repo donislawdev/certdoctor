@@ -1,13 +1,13 @@
 ---
 title: The trust matrix
 seoTitle: Trust matrix - which trust stores on this machine refuse
-description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, npm, Python, pip, .NET, WSL - and prints the fix for each."
+description: "Cert Doctor asks every trust store on the machine - Windows, Linux, each JDK, git, curl, node, Python, pip, Azure CLI, .NET, WSL - and prints the fix."
 lead: "The browser works, curl works, the application does not. That is several trust stores disagreeing, and the trust matrix shows which."
 ---
 
 ## Why there is more than one answer
 
-Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list, and npm, yarn and pnpm up to version 11 trust that list unless their configuration gives them one of their own. Python and pip each read the list they were set up with. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
+Every runtime keeps its own idea of whom to trust. Java keeps a `cacerts` file in every installation, and a developer machine often has several JDKs, of which somebody fixed one. Git for Windows carries its own bundle. Node.js is built with its own list, and npm, yarn and pnpm up to version 11 trust that list unless their configuration gives them one of their own. Python and pip each read the list they were set up with. The Azure CLI, gcloud, Conda and the AWS CLI each bring a list of their own. .NET and PowerShell on Windows ask the Windows store. A certificate your company added to the Windows store reaches some of these and not others, which is why one program connects and the next one does not.
 
 The trust matrix asks each of them the same question about the same chain: does this store trust what the server presented?
 
@@ -28,6 +28,7 @@ One row per store, not per runtime:
 | `pnpm` | every `pnpm` on PATH, the same way up to pnpm 11. pnpm 12 needs no node and is judged by this machine's own store |
 | `python` | every Python on PATH, by the list its `ssl` module trusts |
 | `pip` | the `pip` of each Python, by its own rule |
+| `azure-cli`, `gcloud`, `conda`, `aws-cli` | every Azure CLI, Google Cloud CLI, Conda and AWS CLI version 2 on PATH, by the list it carries, or by the file its settings or a variable name |
 | `dotnet`, `pwsh`, `powershell` | on Windows, every `dotnet`, PowerShell 7 and Windows PowerShell on PATH, by this account's Windows store |
 
 The report lists the families it asked, so a missing row always means nobody looked, never that a store agreed. On the machine Cert Doctor was built on, one run in November 2026 read seventeen stores, eight of them Java runtimes.
@@ -41,7 +42,7 @@ A store that refuses because it does not know the authority gets the command tha
 | Windows, `LocalMachine` | `certutil -addstore Root "<certificate.pem>"`, which needs administrator rights |
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, after which Windows asks you to confirm |
 | a JDK or JRE | that installation's own `keytool -importcert` into its own `cacerts`, with the real paths |
-| git, curl, a Linux bundle, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
+| git, curl, a Linux bundle, the list of an Azure CLI, gcloud, Conda or AWS CLI, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
 | a WSL distribution | one line you run in Windows, which adds the certificate to the distribution's bundle and leaves a copy in the folder that bundle is rebuilt from |
 | node | `NODE_USE_SYSTEM_CA=1` when the system's own list would close the chain, otherwise an append to the file `NODE_EXTRA_CA_CERTS` names, or setting that variable |
 | Python on Windows | this account's Windows store, because that is where its list comes from |
@@ -98,6 +99,23 @@ pnpm 12 also refuses a server whose own certificate says it is a certificate aut
 
 Some of them get a row that says why they were not judged: yarn 2 and 3, a pnpm started through Corepack, which starts the version each project names, a pnpm with a list set only for the registry you diagnose, and any of them whose `ca` is set where Cert Doctor does not read one, such as a variable or pnpm 11's `config.yaml`. A yarn started through Corepack is judged when nothing set on this machine would make its versions answer differently. A project's own files are not read, for the same reason as npm's.
 
+## How the Azure CLI, gcloud, Conda and the AWS CLI are read
+
+Each of these programs brings a Python of its own and a list of authorities inside its installation, and does not ask this machine's store on its own. Cert Doctor finds the installation from the launcher on PATH, reads its files and settings, and starts none of them. A file one of these settings names replaces the program's list, and where several are set, the first in the row wins:
+
+| Program | What names another list |
+|---|---|
+| Azure CLI | `REQUESTS_CA_BUNDLE`, then `CURL_CA_BUNDLE` |
+| gcloud | `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, then the property `core/custom_ca_certs_file`. With a proxy in gcloud's own properties, the two variables do nothing |
+| Conda | `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, then `ssl_verify` from `CONDA_SSL_VERIFY` or a `.condarc` file |
+| AWS CLI version 2 | `AWS_CA_BUNDLE`, `ca_bundle` of the profile in use, then `REQUESTS_CA_BUNDLE` |
+
+A Conda with `ssl_verify` set to `truststore` asks the operating system as well as its list, and its row says `truststore`. On Windows, when its own list refuses, the row points at this account's Windows store.
+
+The command appends the certificate to the file the program reads. When that file is the program's own list, an update of the program writes it again without the certificate, and the row says so. [Azure CLI, gcloud, Conda and AWS CLI certificates](/guides/azure-cli-gcloud-conda-aws-certificates/) says how to keep the change.
+
+Some of them get a row that says why they were not judged: an Azure CLI from pip or Homebrew, version 1 of the AWS CLI, and any of them with a package that makes its Python ask the operating system, such as `pip-system-certs`. The AWS credentials file can name a `ca_bundle` too. Cert Doctor never opens that file, because it holds secret keys, and the command on the row says so.
+
 ## When a program checks nothing
 
 A program can be set up to accept whatever certificate a server sends. Its connection then works through a forged server too, so it is not a store that agrees. Its row says `checks no certificate`, names the setting and where it is set, and carries no command, because no store decides anything for it. Cert Doctor reads these settings:
@@ -109,6 +127,9 @@ A program can be set up to accept whatever certificate a server sends. Its conne
 | npm | `strict-ssl` set to false in an `.npmrc` file or an `npm_config_strict_ssl` variable. `NODE_TLS_REJECT_UNAUTHORIZED=0` does not reach npm, which asks for the check itself |
 | yarn, pnpm | the settings in the last column of the table above. `NODE_TLS_REJECT_UNAUTHORIZED=0` does not reach them either |
 | pip | `trusted-host` in a pip configuration file, or `PIP_TRUSTED_HOST`, when it names the server you diagnose |
+| Azure CLI | `AZURE_CLI_DISABLE_CONNECTION_VERIFICATION` set to any text, `0` and `false` included |
+| gcloud | the property `auth/disable_ssl_validation`, or `CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION`, when neither `REQUESTS_CA_BUNDLE` nor `CURL_CA_BUNDLE` is set |
+| Conda | `ssl_verify` set to false, or `CONDA_SSL_VERIFY`, when neither of those two variables is set |
 | curl | `insecure` in curl's configuration file, such as `.curlrc`, when nothing else in that file could change it |
 
 The layer's sentence counts these programs apart from the stores. When nothing else is wrong, the sentence at the top of the report names the first of them after "but".

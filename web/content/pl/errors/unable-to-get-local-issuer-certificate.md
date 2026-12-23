@@ -44,6 +44,7 @@ Dodaj certyfikat główny do listy, którą czyta program, który pada, poleceni
 - git - [Git i certyfikaty SSL](/guides/git-ssl-certificate/)
 - curl - [curl i jego pakiet CA](/guides/curl-ca-bundle/)
 - Python i pip - [certyfikaty Pythona i pipa](/guides/python-pip-certificates/)
+- Azure CLI, gcloud, Conda i AWS CLI - [ich własne listy urzędów](/guides/azure-cli-gcloud-conda-aws-certificates/)
 - Node.js, npm, yarn i pnpm - [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/)
 
 Jeśli to certyfikat główny twojej firmy, strona [inspekcja TLS](/guides/tls-inspection-corporate-proxy/) mówi, jak zdobyć właściwy certyfikat.

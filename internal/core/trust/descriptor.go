@@ -14,7 +14,11 @@
 // SAME structural verdict, and only a trust store tells them apart.
 package trust
 
-import "github.com/donislawdev/certdoctor/internal/core/report"
+import (
+	"slices"
+
+	"github.com/donislawdev/certdoctor/internal/core/report"
+)
 
 // Source says where a claim about somebody else's runtime came from.
 //
@@ -98,7 +102,13 @@ type Descriptor struct {
 // machine - the same "declared and never filled in" shape ADR16 refuses for
 // schema fields and ADR30 refuses for schema versions. An entry arrives with the
 // code that answers it.
-var descriptors = []Descriptor{
+//
+// IT IS IN TWO FILES because the second half is one family of programs with one
+// probe - descriptor_carriers.go - and the order of the two is the order of the
+// report.
+var descriptors = slices.Concat(runtimeDescriptors, carrierDescriptors)
+
+var runtimeDescriptors = []Descriptor{
 	{
 		// FIRST, because it is the store several other rows defer to - curl on
 		// Schannel says in so many words that this row answers for it.
@@ -466,9 +476,7 @@ var descriptors = []Descriptor{
 
 // All returns every declared descriptor, in declaration order.
 func All() []Descriptor {
-	out := make([]Descriptor, len(descriptors))
-	copy(out, descriptors)
-	return out
+	return slices.Clone(descriptors)
 }
 
 // Breach names what is wrong with a descriptor, or returns the empty string for
