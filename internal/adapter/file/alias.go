@@ -25,7 +25,7 @@ type AppAlias func(path string) (string, error)
 // the path, and a UNC path opened is a connection - docs/14 section 3a.
 func GuardedAppAlias(inner AppAlias, resolve Resolve, record Record) AppAlias {
 	return func(path string) (string, error) {
-		if err := refuseRemote(path, resolve, record); err != nil {
+		if err := refuseRemote(path, "reached", resolve, record); err != nil {
 			return "", err
 		}
 		if inner == nil {

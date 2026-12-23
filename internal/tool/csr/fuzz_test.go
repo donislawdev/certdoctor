@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"slices"
 	"testing"
 	"unicode/utf8"
 
@@ -40,29 +39,8 @@ func FuzzDecode(f *testing.F) {
 		if bytes.Contains(data, []byte(`\ufffd`)) {
 			t.Fatalf("the data carries bytes that are not text: %s", data)
 		}
-		words := append([]string{}, out.Notes...)
-		for _, c := range out.Checks {
-			if !c.Status.Valid() {
-				t.Fatalf("check %q has the status %q", c.ID, c.Status)
-			}
-			words = append(words, c.ID, c.Summary)
-		}
-		for _, b := range out.View {
-			if !slices.Contains(spec.BlockKinds, b.Kind) {
-				t.Fatalf("block %q is of the kind %q", b.Title, b.Kind)
-			}
-			words = append(words, b.Title, b.Body)
-			for _, f := range b.Fields {
-				if f.Status != "" && !f.Status.Valid() {
-					t.Fatalf("row %q has the status %q", f.Label, f.Status)
-				}
-				words = append(words, f.Label, f.Value, f.Note)
-			}
-		}
-		for _, w := range words {
-			if !utf8.ValidString(w) {
-				t.Fatalf("the outcome carries text that is not UTF-8: %q", w)
-			}
+		if broken := out.Breach(); broken != "" {
+			t.Fatal(broken)
 		}
 	})
 }

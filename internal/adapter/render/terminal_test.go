@@ -692,41 +692,8 @@ func reportWithHostileTextEverywhere() report.Report {
 }
 
 func TestTheTerminalRendersTheSecondKindOfFinding(t *testing.T) {
-	r := everyStatusReport()
-	for i := range r.Layers {
-		if r.Layers[i].ID != layer.Resolution {
-			continue
-		}
-		r.Layers[i].Findings = []report.Finding{
-			{
-				Kind:    report.FindingNameResolution,
-				Summary: "this system resolves example.com to 2 addresses",
-				Source:  report.SourceDetected,
-				NameResolution: &report.NameResolution{
-					Name:       "example.com",
-					View:       report.ViewSystem,
-					Addresses:  []string{"192.0.2.10", "2001:db8::10"},
-					DurationMS: 27,
-				},
-			},
-			{
-				Kind:    report.FindingNameResolution,
-				Summary: "192.0.2.53 answered NODATA for example.com AAAA",
-				Source:  report.SourceDetected,
-				NameResolution: &report.NameResolution{
-					Name:         "example.com",
-					View:         report.ViewDirect,
-					Resolver:     "192.0.2.53",
-					QueryType:    "AAAA",
-					ResponseCode: "NODATA",
-					DurationMS:   4,
-				},
-			},
-		}
-	}
-
 	var page strings.Builder
-	if err := (Terminal{}).Render(&page, r); err != nil {
+	if err := (Terminal{}).Render(&page, resolutionReport()); err != nil {
 		t.Fatalf("rendering failed: %v", err)
 	}
 	out := page.String()

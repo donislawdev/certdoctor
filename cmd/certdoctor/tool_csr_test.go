@@ -6,14 +6,11 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"strings"
 	"testing"
 
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
-	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
 
 // testRequest is a certificate signing request for cli.example.test, as DER.
@@ -35,46 +32,19 @@ func testRequest(t testing.TB) []byte {
 // DER file, PEM piped, and a request document carrying the input csr as text
 // and as base64 all reach the decoder, and the window reads what comes out.
 func TestTheRequestToolReadsBytesEveryWay(t *testing.T) {
-	der := testRequest(t)
-	pemText := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
-	request := func(input string) *string {
-		return ptr(`{"schema_version":"1.0","tool":"csr","inputs":{"csr":` + input + `}}`)
-	}
-	quoted, _ := json.Marshal(pemText)
-	for _, c := range []struct {
-		name string
-		run  *harness
-		form string
-	}{
-		{"a DER file", toolRun(nil, nil, map[string]string{"r.csr": string(der)}, "tool", "csr", "--file", "r.csr",
-			"--json"), "der"},
-		{"PEM piped", toolRun(ptr(pemText), nil, nil, "tool", "csr", "--json"), "pem"},
-		{"a request with text", toolRun(request(`{"text":`+string(quoted)+`}`), nil, nil, "tool", "csr", "--request",
-			"-", "--json"), "pem"},
-		{"a request with bytes", toolRun(request(`{"base64":"`+base64.StdEncoding.EncodeToString(der)+`"}`), nil, nil,
-			"tool", "csr", "--request", "-", "--json"), "der"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if c.run.code != exitcode.OK {
-				t.Fatalf("exit %d: %s", c.run.code, c.run.stderr.String())
-			}
-			doc, err := spec.ReadDocument(c.run.stdout.Bytes())
-			if err != nil {
-				t.Fatalf("the window could not read what the command line wrote: %v", err)
-			}
-			var data struct {
-				Form    string `json:"form"`
-				Request struct {
-					Subject  string   `json:"subject"`
-					DNSNames []string `json:"dns_names"`
-				} `json:"request"`
-			}
-			if err := json.Unmarshal(doc.Data, &data); err != nil || data.Form != c.form || doc.Tool != "csr" ||
-				data.Request.Subject != "CN=cli.example.test" || len(data.Request.DNSNames) != 1 {
-				t.Errorf("tool %q, data %s (%v)", doc.Tool, doc.Data, err)
-			}
-		})
-	}
+	everyWay(t, "csr", "csr", "CERTIFICATE REQUEST", testRequest(t), func(t *testing.T, form string, data []byte) {
+		var read struct {
+			Form    string `json:"form"`
+			Request struct {
+				Subject  string   `json:"subject"`
+				DNSNames []string `json:"dns_names"`
+			} `json:"request"`
+		}
+		if err := json.Unmarshal(data, &read); err != nil || read.Form != form ||
+			read.Request.Subject != "CN=cli.example.test" || len(read.Request.DNSNames) != 1 {
+			t.Errorf("data %s (%v)", data, err)
+		}
+	})
 }
 
 // TestARequestIsNotAskedForAtATerminalAndACertificateIsSentOn: a request has

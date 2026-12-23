@@ -56,7 +56,7 @@ test-function                 143
 test-functions-near-ceiling     4
 file                          431
 files-near-ceiling              0
-test-file                    1308
+test-file                    1243
 test-files-near-ceiling         4
 
 # Levels deep.

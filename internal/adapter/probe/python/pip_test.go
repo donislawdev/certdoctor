@@ -1,7 +1,6 @@
 package python
 
 import (
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -28,18 +27,7 @@ func onCertifi(certifi string) *pipAnswer {
 // row and its pip row.
 func both(t *testing.T, platform string, a answer, chain [][]byte, set func(w *world)) (report.TrustStore, report.TrustStore) {
 	t.Helper()
-	w := newWorld(platform)
-	interpreter := filepath.Join(abs("/usr/bin"), "python3")
-	if platform == "windows" {
-		interpreter = filepath.Join(abs("/Python314"), "python.exe")
-	}
-	w.path = []string{filepath.Dir(interpreter)}
-	w.disk.put(interpreter, "ELF")
-	w.replies[interpreter] = replyOf(t, a)
-	if set != nil {
-		set(w)
-	}
-	stores := w.rows(t, chain)
+	stores := rowsOfOne(t, platform, a, chain, set)
 	if len(stores) != 2 {
 		t.Fatalf("got %d rows for one interpreter with pip: %+v", len(stores), stores)
 	}

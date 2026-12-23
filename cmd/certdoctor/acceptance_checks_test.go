@@ -365,6 +365,44 @@ type layerRow struct {
 	} `json:"findings"`
 }
 
+// layersOf is the layers of the document a run wrote, once its own schema has
+// taken the whole of it.
+func layersOf(t *testing.T, r result) []layerRow {
+	t.Helper()
+	if r.stdout == "" {
+		t.Fatalf("the run produced no document at all: %s", r.stderr)
+	}
+	if err := render.ValidateDocument([]byte(r.stdout)); err != nil {
+		t.Fatalf("a real run produced a document its own schema refuses:\n%v", err)
+	}
+	var document struct {
+		Layers []layerRow `json:"layers"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &document); err != nil {
+		t.Fatalf("decoding: %v", err)
+	}
+	return document.Layers
+}
+
+// deliveredTo runs the binary with --out and gives back what it wrote, once the
+// run ended as a diagnosis and left the pipe EMPTY.
+func deliveredTo(t *testing.T, name, format string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	r := runProgram(t, aLoopbackTarget(t), "--format", format, "--out", path)
+	if r.code != exitcode.Diagnosis.Int() {
+		t.Fatalf("the run ended with %d: %s", r.code, r.stderr)
+	}
+	if r.stdout != "" {
+		t.Errorf("the report went to a file AND to standard output:\n%s", r.stdout)
+	}
+	onDisk, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading the report back: %v", err)
+	}
+	return string(onDisk)
+}
+
 // resolutionLayer runs the binary against a name that cannot exist and returns
 // L1's row, or SKIPS LOUDLY.
 //
@@ -383,21 +421,7 @@ func resolutionLayer(t *testing.T, args ...string) (layerRow, string) {
 	t.Helper()
 
 	r := runProgram(t, append([]string{anUnresolvableTarget, "--json"}, args...)...)
-	if r.stdout == "" {
-		t.Fatalf("the run produced no document at all: %s", r.stderr)
-	}
-	if err := render.ValidateDocument([]byte(r.stdout)); err != nil {
-		t.Fatalf("a real run produced a document its own schema refuses:\n%v", err)
-	}
-
-	var document struct {
-		Layers []layerRow `json:"layers"`
-	}
-	if err := json.Unmarshal([]byte(r.stdout), &document); err != nil {
-		t.Fatalf("decoding: %v", err)
-	}
-
-	for _, row := range document.Layers {
+	for _, row := range layersOf(t, r) {
 		if row.ID != string(layer.Resolution) {
 			continue
 		}
@@ -498,21 +522,7 @@ func TestTheShippedBinaryRefusesAPortThatIsNotAPort(t *testing.T) {
 // checked is that L1 asked no question at all and still handed the address on.
 func TestTheShippedBinaryDoesNotAskDNSAboutAnAddress(t *testing.T) {
 	r := runProgram(t, "https://192.0.2.1", "--json", "--probe-timeout", "1")
-	if r.stdout == "" {
-		t.Fatalf("the run produced no document at all: %s", r.stderr)
-	}
-	if err := render.ValidateDocument([]byte(r.stdout)); err != nil {
-		t.Fatalf("a real run produced a document its own schema refuses:\n%v", err)
-	}
-
-	var document struct {
-		Layers []layerRow `json:"layers"`
-	}
-	if err := json.Unmarshal([]byte(r.stdout), &document); err != nil {
-		t.Fatalf("decoding: %v", err)
-	}
-
-	for _, row := range document.Layers {
+	for _, row := range layersOf(t, r) {
 		switch row.ID {
 		case string(layer.Resolution):
 			if row.Status != "UNKNOWN" || row.Reason != "nothing_to_check" {
@@ -1311,20 +1321,7 @@ func TestTheShippedBinaryWritesAMarkdownReportWithNoTerminalDressing(t *testing.
 // anything downstream, and the run that wrote it would look identical to one
 // that did not.
 func TestTheShippedBinaryDeliversAMarkdownReportToAFileAndNotAlsoToThePipe(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "report.md")
-	r := runProgram(t, aLoopbackTarget(t), "--format", "md", "--out", path)
-	if r.code != exitcode.Diagnosis.Int() {
-		t.Fatalf("the run ended with %d: %s", r.code, r.stderr)
-	}
-	if r.stdout != "" {
-		t.Errorf("the report went to a file AND to standard output:\n%s", r.stdout)
-	}
-
-	onDisk, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("reading the report back: %v", err)
-	}
-	document := string(onDisk)
+	document := deliveredTo(t, "report.md", "md")
 	if strings.Contains(document, "\x1b") {
 		t.Errorf("the markdown report on disk carries a terminal escape sequence")
 	}
@@ -1376,20 +1373,7 @@ func TestTheShippedBinaryWritesAnHTMLPageThatFetchesNothing(t *testing.T) {
 // a fragment, and that the pipe stays EMPTY - a report delivered to both places
 // would be read twice by anything downstream.
 func TestTheShippedBinaryDeliversAnHTMLPageToAFileAndNotAlsoToThePipe(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "report.html")
-	r := runProgram(t, aLoopbackTarget(t), "--format", "html", "--out", path)
-	if r.code != exitcode.Diagnosis.Int() {
-		t.Fatalf("the run ended with %d: %s", r.code, r.stderr)
-	}
-	if r.stdout != "" {
-		t.Errorf("the report went to a file AND to standard output:\n%s", r.stdout)
-	}
-
-	onDisk, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("reading the report back: %v", err)
-	}
-	assertAnInertPage(t, "the page on disk", string(onDisk))
+	assertAnInertPage(t, "the page on disk", deliveredTo(t, "report.html", "html"))
 }
 
 // TestTheShippedBinaryAcceptsHTMLOnStandardOutput settles the question docs/24

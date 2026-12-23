@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -47,27 +46,14 @@ import (
 func TestTheRawHostReachesTheResolvingLayerEvenUnderRedact(t *testing.T) {
 	for _, redacted := range []bool{false, true} {
 		var asked []string
-		h := &harness{written: map[string][]byte{}}
 		args := []string{"https://internal.corp.example", "--format", "json"}
 		if redacted {
 			args = append(args, "--redact")
 		}
 
-		guarded(context.Background(), args, environment{
-			stdout:     &h.stdout,
-			stderr:     &h.stderr,
-			capability: func(bool) render.Capability { return render.Capability{} },
-			now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-			platform:   report.Platform{OS: "testos", Arch: "testarch"},
-			privilege:  report.PrivilegeUnknown,
-			lookupEnv:  func(string) (string, bool) { return "", false },
-			writeFile:  func(string, []byte) error { return nil },
-
-			nameservers: func() (dns.Nameservers, error) {
-				return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
-			},
-			queryID: func() uint16 { return 1 },
-			exchange: func(*allowed.Targets) resolve.Exchange {
+		invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+			oneResolver(e)
+			e.exchange = func(*allowed.Targets) resolve.Exchange {
 				return func(_ context.Context, resolver string, query []byte) ([]byte, error) {
 					// The name is read back out of the wire format, which is the
 					// only place it can be checked without trusting the layer to
@@ -75,8 +61,8 @@ func TestTheRawHostReachesTheResolvingLayerEvenUnderRedact(t *testing.T) {
 					asked = append(asked, nameIn(query), resolver)
 					return nil, resolve.ErrTimeout
 				}
-			},
-		})
+			}
+		}, args...)
 
 		if len(asked) == 0 {
 			t.Fatalf("with --redact=%v no query was sent, so this proves nothing", redacted)
@@ -116,27 +102,14 @@ func TestTheConvertedNameGoesOnTheWireAndTheTypedOneIntoTheReport(t *testing.T) 
 
 	for _, redacted := range []bool{false, true} {
 		var asked []string
-		h := &harness{written: map[string][]byte{}}
 		args := []string{"https://" + typed, "--format", "json"}
 		if redacted {
 			args = append(args, "--redact")
 		}
 
-		guarded(context.Background(), args, environment{
-			stdout:     &h.stdout,
-			stderr:     &h.stderr,
-			capability: func(bool) render.Capability { return render.Capability{} },
-			now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-			platform:   report.Platform{OS: "testos", Arch: "testarch"},
-			privilege:  report.PrivilegeUnknown,
-			lookupEnv:  func(string) (string, bool) { return "", false },
-			writeFile:  func(string, []byte) error { return nil },
-
-			nameservers: func() (dns.Nameservers, error) {
-				return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
-			},
-			queryID: func() uint16 { return 1 },
-			exchange: func(*allowed.Targets) resolve.Exchange {
+		h := invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+			oneResolver(e)
+			e.exchange = func(*allowed.Targets) resolve.Exchange {
 				return func(_ context.Context, _ string, query []byte) ([]byte, error) {
 					// Read back out of the wire format, because that is the only
 					// place the name can be checked without trusting the layer to
@@ -144,8 +117,8 @@ func TestTheConvertedNameGoesOnTheWireAndTheTypedOneIntoTheReport(t *testing.T) 
 					asked = append(asked, nameIn(query))
 					return nil, resolve.ErrTimeout
 				}
-			},
-		})
+			}
+		}, args...)
 
 		if len(asked) == 0 {
 			t.Fatalf("with --redact=%v no query was sent, so this proves nothing", redacted)
@@ -670,16 +643,9 @@ func TestTheSameRunProducesTheSameBytes(t *testing.T) {
 // otherwise be reported to a pipeline as a usage error, because the Go runtime
 // exits with 2 on a panic and 2 means USAGE in this table.
 func TestThePanicPathEndsInRuntimeAndPrintsNothing(t *testing.T) {
-	h := &harness{written: map[string][]byte{}}
-	h.code = guarded(context.Background(), []string{"https://example.com"}, environment{
-		stdout:     &h.stdout,
-		stderr:     &h.stderr,
-		capability: func(bool) render.Capability { panic("planted defect") },
-		now:        func() time.Time { return time.Unix(0, 0) },
-		platform:   report.Platform{OS: "testos", Arch: "testarch"},
-		privilege:  report.PrivilegeUnknown,
-		writeFile:  func(string, []byte) error { return nil },
-	})
+	h := invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+		e.capability = func(bool) render.Capability { panic("planted defect") }
+	}, "https://example.com")
 
 	if h.code != exitcode.Runtime {
 		t.Errorf("a panic ended with %s (%d), want RUNTIME", h.code.Name(), h.code.Int())
@@ -1550,47 +1516,20 @@ func (closedAtOnce) Close() error { return nil }
 func TestTheRawHostReachesTheHandshakeLayerEvenUnderRedact(t *testing.T) {
 	for _, redacted := range []bool{false, true} {
 		var namesSent []string
-		h := &harness{written: map[string][]byte{}}
 		args := []string{"https://internal.corp.example", "--format", "json"}
 		if redacted {
 			args = append(args, "--redact")
 		}
 
-		guarded(context.Background(), args, environment{
-			stdout:     &h.stdout,
-			stderr:     &h.stderr,
-			capability: func(bool) render.Capability { return render.Capability{} },
-			now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-			platform:   report.Platform{OS: "testos", Arch: "testarch"},
-			privilege:  report.PrivilegeUnknown,
-			lookupEnv:  func(string) (string, bool) { return "", false },
-			writeFile:  func(string, []byte) error { return nil },
-
-			nameservers: func() (dns.Nameservers, error) {
-				return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
-			},
-			queryID: func() uint16 { return 1 },
-			// One lens answering is enough to give L3 an address to reach.
-			system: func(*allowed.Targets) resolve.SystemLookup {
-				return func(context.Context, string) resolve.SystemAnswer {
-					return resolve.SystemAnswer{Addresses: []string{"192.0.2.10"}}
-				}
-			},
-			exchange: func(*allowed.Targets) resolve.Exchange {
-				return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
-			},
-			// The connection has to SUCCEED, or L4 is handed nothing and this
-			// test passes by never asking the question.
-			connect: func(*allowed.Targets) coretcp.Connect {
-				return func(context.Context, string, int) (io.Closer, error) { return closedAtOnce{}, nil }
-			},
-			shake: func(*allowed.Targets) corehandshake.Shake {
+		invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+			oneAddress(e)
+			e.shake = func(*allowed.Targets) corehandshake.Shake {
 				return func(_ context.Context, _ string, _ int, name string) (corehandshake.Presented, error) {
 					namesSent = append(namesSent, name)
 					return corehandshake.Presented{}, corehandshake.ErrRejected
 				}
-			},
-		})
+			}
+		}, args...)
 
 		if len(namesSent) == 0 {
 			t.Fatalf("with --redact=%v no handshake was attempted, so this proves nothing", redacted)
@@ -1629,42 +1568,31 @@ func TestTheRawHostReachesTheHandshakeLayerEvenUnderRedact(t *testing.T) {
 // machine has, so both directions are asked of every lens.
 func TestOnlyTheLensReadFromAnotherGoroutineIsHandedASetThatCannotGrow(t *testing.T) {
 	sets := map[string]*allowed.Targets{}
-	h := &harness{written: map[string][]byte{}}
-
-	guarded(context.Background(), []string{"https://internal.corp.example", "--format", "json"}, environment{
-		stdout:     &h.stdout,
-		stderr:     &h.stderr,
-		capability: func(bool) render.Capability { return render.Capability{} },
-		now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-		platform:   report.Platform{OS: "testos", Arch: "testarch"},
-		privilege:  report.PrivilegeUnknown,
-		lookupEnv:  func(string) (string, bool) { return "", false },
-		writeFile:  func(string, []byte) error { return nil },
-		nameservers: func() (dns.Nameservers, error) {
-			return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "a test"}, nil
-		},
-		queryID: func() uint16 { return 1 },
-		system: func(targets *allowed.Targets) resolve.SystemLookup {
-			sets["system"] = targets
-			return func(context.Context, string) resolve.SystemAnswer {
-				return resolve.SystemAnswer{Addresses: []string{"192.0.2.10"}}
-			}
-		},
-		exchange: func(targets *allowed.Targets) resolve.Exchange {
-			sets["exchange"] = targets
-			return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
-		},
-		connect: func(targets *allowed.Targets) coretcp.Connect {
-			sets["connect"] = targets
-			return func(context.Context, string, int) (io.Closer, error) { return closedAtOnce{}, nil }
-		},
-		shake: func(targets *allowed.Targets) corehandshake.Shake {
-			sets["shake"] = targets
+	invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+		oneAddress(e)
+		e.shake = func(*allowed.Targets) corehandshake.Shake {
 			return func(context.Context, string, int, string) (corehandshake.Presented, error) {
 				return corehandshake.Presented{}, corehandshake.ErrRejected
 			}
-		},
-	})
+		}
+		system, exchange, connect, shake := e.system, e.exchange, e.connect, e.shake
+		e.system = func(targets *allowed.Targets) resolve.SystemLookup {
+			sets["system"] = targets
+			return system(targets)
+		}
+		e.exchange = func(targets *allowed.Targets) resolve.Exchange {
+			sets["exchange"] = targets
+			return exchange(targets)
+		}
+		e.connect = func(targets *allowed.Targets) coretcp.Connect {
+			sets["connect"] = targets
+			return connect(targets)
+		}
+		e.shake = func(targets *allowed.Targets) corehandshake.Shake {
+			sets["shake"] = targets
+			return shake(targets)
+		}
+	}, "https://internal.corp.example", "--format", "json")
 
 	// In the set before the walk starts, so every lens must hold it.
 	const resolver = "192.0.2.53:53"
@@ -1704,30 +1632,14 @@ func TestOnlyTheLensReadFromAnotherGoroutineIsHandedASetThatCannotGrow(t *testin
 // the report wrong and have nothing to tell them why - a run that did less than
 // it looked like it did, which is inviolable rule 1.
 func TestAResolverListCutToTheLimitSaysSoInTheReport(t *testing.T) {
-	h := &harness{written: map[string][]byte{}}
-	guarded(context.Background(), []string{"https://example.com", "--format", "json"}, environment{
-		stdout:     &h.stdout,
-		stderr:     &h.stderr,
-		capability: func(bool) render.Capability { return render.Capability{} },
-		now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-		platform:   report.Platform{OS: "testos", Arch: "testarch"},
-		privilege:  report.PrivilegeUnknown,
-		lookupEnv:  func(string) (string, bool) { return "", false },
-		writeFile:  func(string, []byte) error { return nil },
-		nameservers: func() (dns.Nameservers, error) {
-			return dns.Nameservers{
-				ToAsk:       []string{"192.0.2.53"},
-				Known:       []string{"192.0.2.53"},
-				From:        "/etc/resolv.conf",
-				BeyondLimit: 4,
-				Repeated:    1,
-			}, nil
-		},
-		queryID: func() uint16 { return 1 },
-		exchange: func(*allowed.Targets) resolve.Exchange {
-			return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
-		},
-	})
+	run := func(found dns.Nameservers) *harness {
+		return invokeAdjusted(nil, report.PrivilegeUnknown, func(e *environment) {
+			oneResolver(e)
+			e.nameservers = func() (dns.Nameservers, error) { return found, nil }
+		}, "https://example.com", "--format", "json")
+	}
+	resolver := []string{"192.0.2.53"}
+	h := run(dns.Nameservers{ToAsk: resolver, Known: resolver, From: "/etc/resolv.conf", BeyondLimit: 4, Repeated: 1})
 
 	document := h.stdout.String()
 	for _, wanted := range []string{"/etc/resolv.conf", "4 were past the limit", "1 repeated"} {
@@ -1739,24 +1651,7 @@ func TestAResolverListCutToTheLimitSaysSoInTheReport(t *testing.T) {
 	// AND THE NOTE DISAPPEARS WHEN NOTHING WAS TRIMMED. A note that never goes
 	// away teaches people to skip notes, and then the one that mattered goes with
 	// them - the same argument the privilege note carries.
-	quiet := &harness{written: map[string][]byte{}}
-	guarded(context.Background(), []string{"https://example.com", "--format", "json"}, environment{
-		stdout:     &quiet.stdout,
-		stderr:     &quiet.stderr,
-		capability: func(bool) render.Capability { return render.Capability{} },
-		now:        func() time.Time { return time.Unix(1_770_000_000, 0).UTC() },
-		platform:   report.Platform{OS: "testos", Arch: "testarch"},
-		privilege:  report.PrivilegeUnknown,
-		lookupEnv:  func(string) (string, bool) { return "", false },
-		writeFile:  func(string, []byte) error { return nil },
-		nameservers: func() (dns.Nameservers, error) {
-			return dns.Nameservers{ToAsk: []string{"192.0.2.53"}, Known: []string{"192.0.2.53"}, From: "/etc/resolv.conf"}, nil
-		},
-		queryID: func() uint16 { return 1 },
-		exchange: func(*allowed.Targets) resolve.Exchange {
-			return func(context.Context, string, []byte) ([]byte, error) { return nil, resolve.ErrTimeout }
-		},
-	})
+	quiet := run(dns.Nameservers{ToAsk: resolver, Known: resolver, From: "/etc/resolv.conf"})
 	if strings.Contains(quiet.stdout.String(), "names more resolvers than this run asked") {
 		t.Error("a run that trimmed nothing still carries the note about trimming")
 	}

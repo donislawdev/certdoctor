@@ -24,6 +24,7 @@ const (
 	verifyWorkflow  = ".github/workflows/verify-release.yml"
 	ciWorkflow      = ".github/workflows/ci.yml"
 	buildScript     = ".github/scripts/build_release.sh"
+	siteScript      = ".github/scripts/build_site.sh"
 	signingScript   = ".github/scripts/sign_release.py"
 	macSigning      = ".github/scripts/sign_macos.sh"
 	releaseNotes    = ".github/release-notes.md"
@@ -69,8 +70,8 @@ func TestTheTargetGuardCanFail(t *testing.T) {
 	requireViolation(t, violations, "does not build windows/arm64")
 	requireViolation(t, violations, "builds darwin/amd64")
 
-	matrix, err := ciTargets("jobs:\n  release-build:\n    strategy:\n      matrix:\n        include:\n" +
-		"          - goos: linux\n            goarch: amd64\n          - goos: linux\n            goarch: amd64\n  next:\n")
+	matrix, err := ciTargets("jobs:\n  release-build:\n    env:\n      TARGETS: linux/amd64 linux/amd64\n" +
+		"    steps:\n      - run: |\n          for target in $TARGETS; do\n  next:\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +82,9 @@ func TestTheTargetGuardCanFail(t *testing.T) {
 	}
 	if _, err := ciTargets("jobs:\n  test:\n"); err == nil {
 		t.Error("a workflow with no release-build job was read as one")
+	}
+	if _, err := ciTargets("jobs:\n  release-build:\n    env:\n      TARGETS: linux/amd64\n"); err == nil {
+		t.Error("a job that names its targets and builds none of them was read as building them")
 	}
 }
 
@@ -157,13 +161,13 @@ func TestTheWindowGuardsCanFail(t *testing.T) {
 // repository - inviolable rule 23.
 func TestEveryActionIsPinnedToACommit(t *testing.T) {
 	root := moduleRoot(t)
-	workflows := workflowFiles(t, root)
+	workflows := append(workflowFiles(t, root), actionFiles(t, root)...)
 	var violations []Violation
 	for _, rel := range workflows {
 		violations = append(violations, checkPinnedActions(rel, readRel(t, root, rel))...)
 	}
 	requireNoViolations(t, violations, "actions pinned to a commit")
-	for _, want := range []string{ciWorkflow, releaseWorkflow, attestWorkflow, verifyWorkflow} {
+	for _, want := range []string{ciWorkflow, releaseWorkflow, attestWorkflow, verifyWorkflow, goAction} {
 		if !slices.Contains(workflows, want) {
 			t.Errorf("%s is not among the workflows read, so nothing here checks it", want)
 		}
@@ -175,6 +179,7 @@ func TestThePinGuardCanFail(t *testing.T) {
 		"  - uses: actions/checkout@v7\n" +
 		"  - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e\n" +
 		"  # uses: a/comment@v1 is a comment\n" +
+		"  - uses: ./.github/actions/go\n" +
 		"  - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n"
 	violations := checkPinnedActions("fixture.yml", body)
 	if len(violations) != 2 {
@@ -196,7 +201,7 @@ func TestAScriptAWorkflowRunsIsHandedToItsInterpreter(t *testing.T) {
 	}
 	var violations []Violation
 	calls := 0
-	for _, rel := range append(workflowFiles(t, root), buildScript) {
+	for _, rel := range append(workflowFiles(t, root), append(actionFiles(t, root), buildScript, siteScript, semgrepScan)...) {
 		found, v := checkScriptCalls(rel, readRel(t, root, rel), exists)
 		calls += found
 		violations = append(violations, v...)
@@ -464,102 +469,6 @@ func TestTheValidatorGuardCanFail(t *testing.T) {
 // one
 // --------------------------------------------------------------------------- //
 
-// scriptTargets reads the targets=( ... ) list out of the build script.
-func scriptTargets(body string) ([][2]string, error) {
-	return scriptList(body, "targets")
-}
-
-// scriptList reads the list called name out of the build script, one
-// goos/goarch on a line.
-func scriptList(body, name string) ([][2]string, error) {
-	body = "\n" + body
-	opening := "\n" + name + "=(\n"
-	start := strings.Index(body, opening)
-	if start < 0 {
-		return nil, fmt.Errorf("no %s=( list", name)
-	}
-	rest := body[start+len(opening):]
-	end := strings.Index(rest, "\n)")
-	if end < 0 {
-		return nil, fmt.Errorf("the %s=( list is never closed", name)
-	}
-	var targets [][2]string
-	for _, line := range strings.Split(rest[:end], "\n") {
-		goos, goarch, ok := strings.Cut(strings.TrimSpace(line), "/")
-		if ok {
-			targets = append(targets, [2]string{goos, goarch})
-		}
-	}
-	return targets, nil
-}
-
-// ciTargets reads the goos and goarch pairs of the release-build matrix.
-func ciTargets(body string) ([][2]string, error) {
-	return jobTargets(body, "release-build")
-}
-
-// jobTargets reads the goos and goarch pairs of one job's matrix.
-func jobTargets(body, job string) ([][2]string, error) {
-	lines := strings.Split(body, "\n")
-	jobStart := regexp.MustCompile(`^  [A-Za-z0-9_-]+:\s*$`)
-	pair := regexp.MustCompile(`^\s+(?:- )?(goos|goarch):\s*(\S+)\s*$`)
-	var targets [][2]string
-	inside, found := false, false
-	for _, line := range lines {
-		if jobStart.MatchString(line) {
-			inside = strings.TrimSpace(line) == job+":"
-			found = found || inside
-			continue
-		}
-		if !inside {
-			continue
-		}
-		if m := pair.FindStringSubmatch(line); m != nil {
-			if m[1] == "goos" {
-				targets = append(targets, [2]string{m[2], ""})
-			} else if len(targets) > 0 {
-				targets[len(targets)-1][1] = m[2]
-			}
-		}
-	}
-	if !found {
-		return nil, fmt.Errorf("no %s job", job)
-	}
-	return targets, nil
-}
-
-// checkTargets compares one list of builds with releaseTargets.
-func checkTargets(rel string, got [][2]string) []Violation {
-	return checkTargetsAgainst(rel, got, releaseTargets, "release target")
-}
-
-// checkTargetsAgainst compares one list of builds with the targets a decision
-// ships, which what names in a message.
-func checkTargetsAgainst(rel string, got, targets [][2]string, what string) []Violation {
-	want := map[[2]string]bool{}
-	for _, target := range targets {
-		want[target] = true
-	}
-	seen := map[[2]string]bool{}
-	var violations []Violation
-	for _, target := range got {
-		name := target[0] + "/" + target[1]
-		switch {
-		case seen[target]:
-			violations = append(violations, Violation{rel, 0, "builds " + name + " twice"})
-		case !want[target]:
-			violations = append(violations, Violation{rel, 0, "builds " + name + ", which is not a " + what + " the notices are checked for"})
-		}
-		seen[target] = true
-	}
-	for _, target := range targets {
-		if !seen[target] {
-			violations = append(violations, Violation{rel, 0, "does not build " + target[0] + "/" + target[1] + ", a " + what})
-		}
-	}
-	return sortViolations(violations)
-}
-
 // windowJob is the job of the release workflow that builds the window on its
 // three systems, and buildJob the one that packs every archive.
 const (
@@ -639,12 +548,13 @@ var (
 )
 
 // checkPinnedActions reports every action named by anything but a commit with
-// its release written beside it.
+// its release written beside it. An action of this repository's own comes with
+// the checkout, at the very commit that is running.
 func checkPinnedActions(rel, body string) []Violation {
 	var violations []Violation
 	for i, line := range strings.Split(body, "\n") {
 		m := usesLine.FindStringSubmatch(line)
-		if m == nil {
+		if m == nil || strings.HasPrefix(m[1], "./.github/actions/") {
 			continue
 		}
 		switch {

@@ -29,6 +29,14 @@ on:
 permissions:
   contents: read
 
+# A push to a pull request makes the run before it pointless, and the machines it
+# holds are the ones the new run waits for. Every other run is a group of its
+# own and is left to finish: a release asks whether this workflow passed on one
+# exact commit, and a cancelled run is no answer.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: test (${{ matrix.os }})
@@ -46,24 +54,9 @@ jobs:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-
-      # THE GRAPHICS HEADERS THE WINDOW NEEDS ON LINUX (ADR124 (f)). The
-      # window's program imports the toolkit's desktop driver, which compiles
-      # the GLFW library in C for both X11 and Wayland, and a runner with a C
-      # compiler builds it with cgo - go vet, both test steps and the coverage
-      # gate. Measured in ubuntu:26.04 one package at a time: with the first two
-      # alone the build stops at wayland-client-core.h, with three at
-      # xkbcommon/xkbcommon.h. The same step stands in the staticcheck and
-      # known vulnerabilities jobs, which load the same packages.
-      - name: the graphics headers the window needs
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          cache: test
 
       # gofmt -l lists unformatted files and still exits 0. Used as a bare step
       # it would be a green gate that never blocks anything.
@@ -154,6 +147,34 @@ jobs:
         shell: bash
         run: bash tools/acceptance.sh
 
+      # THE ONE PROBE THAT HAS TO BE PUBLIC, and it is worth saying why since
+      # every other one lives outside this repository.
+      #
+      # It answers whether the macOS trust anchors can be listed with cgo
+      # disabled. That is the second reason this project is written in Go -
+      # cross-compiling without a C toolchain. CI has a Mac and sees only what is
+      # committed, so this probe cannot live with the others.
+      #
+      # CGO_ENABLED IS SET EXPLICITLY AND THAT IS THE WHOLE POINT. The default on
+      # a developer machine is 1, so a probe built without saying so would answer
+      # a question nobody asked.
+      #
+      # IT BLOCKS, and the failure it blocks on is narrow: no route enumerated
+      # anything. That result would weaken a decision already taken, which is the
+      # kind of thing that should stop a pipeline rather than sit in a log.
+      #
+      # A step of this job since 2026-12-23 and a job of its own before that. It
+      # takes twelve seconds, and a macOS machine to run it on took up to twenty
+      # minutes to get, when one came at all. Asked even when a step above
+      # failed, because it answers a question of its own.
+      - name: the macOS trust anchors can be listed without cgo
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        shell: bash
+        working-directory: tools/probe-macos-truststore
+        env:
+          CGO_ENABLED: "0"
+        run: go run .
+
   # WHICH CHECKS RUN is staticcheck.conf at the root, and nothing is passed on
   # the command line, because -checks would replace that file without a word.
   # A check list on the command line is how this job came to run no check at
@@ -189,16 +210,9 @@ jobs:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-      # The window's packages compile with cgo here - see the same step in the
-      # test job.
-      - name: the graphics headers the window needs
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          cache: staticcheck
       - name: staticcheck
         shell: bash
         run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
@@ -245,33 +259,39 @@ jobs:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-      # The window's packages compile with cgo here - see the same step in the
-      # test job.
-      - name: the graphics headers the window needs
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          cache: linters
+      # Compiled away from this job's cache, which then keeps the one file rather
+      # than the few hundred packages it is built from. The copy the cache
+      # brings back is used when it says it is this very version, which is what
+      # go version reads out of it.
       - name: the linter, pinned
         shell: bash
-        run: GOBIN="$RUNNER_TEMP/bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+        run: |
+          set -euo pipefail
+          pinned=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          export GOBIN="$HOME/.cache/certdoctor-ci"
+          wanted="mod ${pinned%/cmd/*} ${pinned##*@} "
+          kept="$(go version -m "$GOBIN/golangci-lint" 2>/dev/null | tr '\t' ' ' || true)"
+          case "$kept" in
+            *"$wanted"*) echo "the cache holds $pinned" ;;
+            *) GOMODCACHE="$RUNNER_TEMP/linter-modules" GOCACHE="$RUNNER_TEMP/linter-build" go install "$pinned" ;;
+          esac
       # Run first and on its own, because a plain run ACCEPTS a configuration
       # this refuses: a key that does not exist, or a value the schema does not
       # allow, is otherwise ignored without a word.
       - name: the configuration is valid
         shell: bash
-        run: '"$RUNNER_TEMP/bin/golangci-lint" config verify'
+        run: '"$HOME/.cache/certdoctor-ci/golangci-lint" config verify'
       - name: golangci-lint as Linux builds the tree
         shell: bash
-        run: '"$RUNNER_TEMP/bin/golangci-lint" run ./...'
+        run: '"$HOME/.cache/certdoctor-ci/golangci-lint" run ./...'
       - name: golangci-lint as Windows builds the tree
         shell: bash
         env:
           GOOS: windows
-        run: '"$RUNNER_TEMP/bin/golangci-lint" run ./...'
+        run: '"$HOME/.cache/certdoctor-ci/golangci-lint" run ./...'
 
   # A security-adjacent tool with no dependencies still runs on a standard
   # library that gets advisories of its own, and the Go version is pinned in
@@ -288,16 +308,9 @@ jobs:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-      # The window's packages compile with cgo here - see the same step in the
-      # test job.
-      - name: the graphics headers the window needs
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          cache: vulnerabilities
       # THE PIN IS A MEASUREMENT AND NOT THE NEWEST NUMBER, and the version it
       # replaced is named here because the failure was invisible from the
       # owner's machine.
@@ -344,85 +357,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The Python requirements-semgrep.txt was compiled with. MIT, read at the
-      # v7.1.0 tag on 2026-11-23.
-      - name: set up python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      # The version and the reason it lives in a requirements file rather than
-      # on this line are in .github/requirements-semgrep.in. Held to the bytes
-      # of every file and to wheels only, like the validator in release.yml.
-      - name: the scanner, pinned
-        run: |
-          pip install --disable-pip-version-check --require-hashes --only-binary :all: -r .github/requirements-semgrep.txt
-      # No account and no token. p/default is fetched anonymously from the
-      # registry, used here, and never carried in this repository, because the
-      # Semgrep Rules License allows the first and forbids the second.
-      #
-      # No --error and no --severity: the scan reports and the gate decides.
-      # --severity knows INFO, WARNING and ERROR only, while registry rules also
-      # carry HIGH and CRITICAL, so a gate built on that flag would ignore
-      # exactly the severities it was asked to block.
-      #
-      # Metrics are off. This repository sends no telemetry about its own
-      # source anywhere, which is the promise the program itself makes.
-      #
-      # A finding settled once carries a nosemgrep comment at its line with the
-      # reason beside it, rather than an exclusion here, so the rule keeps
-      # watching every line nobody has read yet. Measured on 2026-11-23 with
-      # 1.185.0: 579 files, six findings at ERROR and all six settled that way.
+      # Which semgrep, why it comes as an image, and what is passed to it and what
+      # is not, are in .github/semgrep/Dockerfile and in the script.
       - name: scan
-        run: semgrep scan --config p/default --metrics=off --oss-only --json --output semgrep.json --quiet
+        run: bash .github/scripts/semgrep_scan.sh "$RUNNER_TEMP/semgrep.json"
       # Separate from the scan on purpose: a semgrep whose core fails can print
       # its errors, exit 0 and write a file that is not JSON. Reading the exit
       # code would call that a clean tree. The gate reads the report.
       - name: decide
-        run: python .github/scripts/semgrep_gate.py semgrep.json
-
-  # THE ONE PROBE THAT HAS TO BE PUBLIC, and it is worth saying why since every
-  # other one lives outside this repository.
-  #
-  # It answers whether the macOS trust anchors can be listed with cgo disabled.
-  # That is the second reason this project is written in Go - cross-compiling
-  # without a C toolchain - and it has been an open question since before the
-  # first line of code, because nobody had a Mac. CI has one, and CI only sees
-  # what is committed, so this probe cannot live with the others.
-  #
-  # CGO_ENABLED IS SET EXPLICITLY AND THAT IS THE WHOLE POINT. The default on a
-  # developer machine is 1, so a probe built without saying so would answer a
-  # question nobody asked.
-  #
-  # IT BLOCKS, and the failure it blocks on is narrow: no route enumerated
-  # anything. That result would refute the expectation written into the probe
-  # and weaken a decision already taken, which is exactly the kind of thing that
-  # should stop a pipeline rather than sit in a log. If it turns out to depend
-  # on the runner's keychain rather than on the platform, it becomes reporting
-  # only - with the reason written down, not silently.
-  #
-  # IT HAS A REVIEW DATE, because "we will change it if it turns out to be
-  # flaky" has no trigger and nobody is reminded. On 2026-09-03, or at the first
-  # failure that is not about the code, decide one of two things: the question
-  # is answered and this job goes away, or it stays and stops blocking. A job
-  # that reddens for reasons unrelated to the change is how a pipeline teaches
-  # people that red means nothing, and that is the most expensive thing in here
-  # to lose.
-  macos-anchors:
-    name: macos trust anchors
-    runs-on: macos-latest
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: enumerate without cgo
-        shell: bash
-        working-directory: tools/probe-macos-truststore
-        env:
-          CGO_ENABLED: "0"
-        run: go run .
+        run: python3 .github/scripts/semgrep_gate.py "$RUNNER_TEMP/semgrep.json"
 
   # EVERY TARGET THAT WILL BE RELEASED, not just the one the runner happens to
   # be. This job used to build for Linux alone, so the claim that certdoctor
@@ -524,32 +467,22 @@ jobs:
         run: ./.github/scripts/check_chocolatey_packages.ps1 -Feed (Join-Path $env:RUNNER_TEMP 'feed') -Version $env:VERSION
 
   release-build:
-    name: release build ${{ matrix.goos }}/${{ matrix.goarch }}
+    name: the release builds
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
-          - goos: windows
-            goarch: amd64
-          # Joined on 2026-10-27 with the release plan in ADR116, which ships
-          # both Windows architectures. It is also the build that links the
-          # arm64 icon resource, which nothing else here would compile.
-          - goos: windows
-            goarch: arm64
-          - goos: darwin
-            goarch: arm64
+    # The five the release ships, held to that list by internal/guard. One job
+    # and not a matrix of five, because each of them compiled for twenty seconds
+    # and took a machine another job was waiting for. A target that fails does
+    # not hide the ones after it.
+    env:
+      TARGETS: linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/arm64
     steps:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
+          cache: release-builds
+          window: "false"
 
       # THE WINDOWS RESOURCES ARE BINARY FILES IN THE REPOSITORY, and a binary
       # nobody regenerates is a blob nobody reviews. The rsrc_windows_*.syso in
@@ -560,14 +493,12 @@ jobs:
       # in certdoctor.go. This makes them again and asks for the same bytes, both
       # ways, so a resource that drifted from any of those - or a version raised
       # without making them again - stops the build. Measured 2026-11-12: two
-      # runs on Windows wrote identical files. Once, on amd64: what go-winres
-      # writes does not depend on the machine it runs on.
+      # runs on Windows wrote identical files.
       #
       # What it does NOT check: that the .ico is what assets/icon/appicon.py
       # draws. That needs Pillow and numpy, and the drawing is reviewed by eye,
       # at every size, rather than by a hash.
       - name: the Windows resources come from the committed icon, descriptions and version
-        if: matrix.goos == 'windows' && matrix.goarch == 'amd64'
         shell: bash
         run: |
           set -euo pipefail
@@ -584,13 +515,21 @@ jobs:
             echo "$f is what winres.sh makes"
           done <<<"$committed"
 
+      # Into RUNNER_TEMP and never into the checkout, because a build records
+      # whether its tree had uncommitted changes and an untracked file counts.
       - name: build with cgo disabled
         shell: bash
         env:
           CGO_ENABLED: "0"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-        run: go build -trimpath -o dist/certdoctor ./cmd/certdoctor
+        run: |
+          set -euo pipefail
+          failed=0
+          for target in $TARGETS; do
+            echo "== $target"
+            GOOS="${target%/*}" GOARCH="${target#*/}" \
+              go build -trimpath -o "$RUNNER_TEMP/builds/$target/certdoctor" ./cmd/certdoctor || failed=1
+          done
+          exit "$failed"
 
       # Checked in both directions, because the wording of file(1) has changed
       # between releases and a single positive match could start passing for the
@@ -602,21 +541,26 @@ jobs:
       # reason or fail for one. What the other targets get instead is the second
       # signal below, which asks the toolchain rather than the linker and works
       # on every artefact.
-      - name: prove the artefact is static
-        if: matrix.goos == 'linux'
+      - name: prove the Linux builds are static
         shell: bash
         run: |
           set -euo pipefail
-          description="$(file dist/certdoctor)"
-          echo "$description"
-          if printf '%s' "$description" | grep -q 'dynamically linked'; then
-            echo "FAIL: the release binary is dynamically linked. It would not run in a minimal container."
-            exit 1
-          fi
-          if ! printf '%s' "$description" | grep -qE 'statically linked|static-pie linked'; then
-            echo "FAIL: file(1) does not describe this binary as static, so the check cannot confirm anything."
-            exit 1
-          fi
+          checked=0
+          for target in $TARGETS; do
+            case "$target" in linux/*) ;; *) continue ;; esac
+            description="$(file "$RUNNER_TEMP/builds/$target/certdoctor")"
+            echo "$description"
+            if printf '%s' "$description" | grep -q 'dynamically linked'; then
+              echo "FAIL: the $target binary is dynamically linked. It would not run in a minimal container."
+              exit 1
+            fi
+            if ! printf '%s' "$description" | grep -qE 'statically linked|static-pie linked'; then
+              echo "FAIL: file(1) does not describe the $target binary as static, so the check cannot confirm anything."
+              exit 1
+            fi
+            checked=$((checked + 1))
+          done
+          [ "$checked" -gt 0 ] || { echo "FAIL: no Linux build was looked at."; exit 1; }
 
       # A second, independent signal. file(1) reports what the linker produced,
       # this reports what the toolchain was told - two different questions, and
@@ -629,11 +573,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          go version -m dist/certdoctor
-          if ! go version -m dist/certdoctor | grep -q 'CGO_ENABLED=0'; then
-            echo "FAIL: the binary does not record CGO_ENABLED=0."
-            exit 1
-          fi
+          for target in $TARGETS; do
+            recorded="$(go version -m "$RUNNER_TEMP/builds/$target/certdoctor")"
+            if ! printf '%s' "$recorded" | grep -q 'CGO_ENABLED=0'; then
+              printf '%s\n' "$recorded"
+              echo "FAIL: the $target binary does not record CGO_ENABLED=0."
+              exit 1
+            fi
+            echo "$target records CGO_ENABLED=0"
+          done
 
       # THE BILL OF MATERIALS IS WRITTEN FROM THIS BUILD, the way a release will
       # write it from all five (ADR116). cmd/sbom reads what the binary records
@@ -645,11 +593,13 @@ jobs:
       # uncommitted changes is refused - so a step before the build that leaves a
       # file in the checkout stops here, which is the point.
       #
-      # Run for the runner, not for the matrix target: GOOS and GOARCH are set on
-      # the build step alone.
-      - name: the bill of materials accepts this build
+      # Run for the runner, not for the target: GOOS and GOARCH are set on the
+      # build alone.
+      - name: the bill of materials accepts each build
         shell: bash
         run: |
           set -euo pipefail
-          go version -m dist/certdoctor | go run ./cmd/sbom > "$RUNNER_TEMP/certdoctor.spdx.json"
-          echo "$(wc -c < "$RUNNER_TEMP/certdoctor.spdx.json") bytes of SPDX for ${{ matrix.goos }}/${{ matrix.goarch }}"
+          for target in $TARGETS; do
+            go version -m "$RUNNER_TEMP/builds/$target/certdoctor" | go run ./cmd/sbom > "$RUNNER_TEMP/certdoctor.spdx.json"
+            echo "$(wc -c < "$RUNNER_TEMP/certdoctor.spdx.json") bytes of SPDX for $target"
+          done

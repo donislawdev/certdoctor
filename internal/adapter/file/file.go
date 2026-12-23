@@ -156,43 +156,14 @@ func IsRemote(path string) bool {
 // file is legitimately megabytes where a resolv.conf is a few hundred bytes.
 func Guarded(inner Source, resolve Resolve, limit int64, record Record) Source {
 	return func(path string) (io.ReadCloser, error) {
-		refuse := func(err error) (io.ReadCloser, error) {
+		if err := refuseRemote(path, "opened", resolve, record); err != nil {
+			return nil, err
+		}
+		if inner == nil {
 			if record != nil {
 				record(path, false)
 			}
-			return nil, err
-		}
-
-		if IsRemote(path) {
-			return refuse(&RemotePath{Path: path})
-		}
-		// A missing resolver refuses everything rather than quietly skipping the
-		// link check, for the same reason a nil allowed set refuses every dial:
-		// a forgotten port must not read as an absence of restrictions.
-		if resolve == nil {
-			return refuse(fmt.Errorf("no way to resolve symbolic links was supplied, so %s was not opened - a link "+
-				"can point off this machine and the check for that cannot be skipped", path))
-		}
-
-		resolved, err := resolve(path)
-		switch {
-		case err == nil:
-			if resolved != path && IsRemote(resolved) {
-				return refuse(&RemotePath{Path: path, Via: resolved})
-			}
-		case errors.Is(err, fs.ErrNotExist):
-			// A path that is not there cannot be a link to somewhere else. This
-			// is handed on so the source reports the absence, because "your
-			// configuration names a file that does not exist" is a fact about
-			// the machine being diagnosed and refusing it here would report it
-			// as a problem of ours.
-		default:
-			return refuse(fmt.Errorf("%s could not be resolved, so whether it leads off this machine is unknown "+
-				"and it was not opened: %w", path, err))
-		}
-
-		if inner == nil {
-			return refuse(fmt.Errorf("no file source was supplied, so %s could not be read", path))
+			return nil, fmt.Errorf("no file source was supplied, so %s could not be read", path)
 		}
 
 		handle, err := inner(path)
@@ -275,7 +246,7 @@ func GuardedList(inner List, resolve Resolve, record Record) List {
 		// version of this function duplicated it, and the dry anchor run reported
 		// the existing mutation entry as hitting TWO places, which turns it into a
 		// SKIP that proves nothing. One rule, one place, one entry aimed at it.
-		if err := refuseRemote(path, resolve, record); err != nil {
+		if err := refuseRemote(path, "reached", resolve, record); err != nil {
 			return nil, err
 		}
 		if inner == nil {
@@ -294,8 +265,9 @@ func GuardedList(inner List, resolve Resolve, record Record) List {
 //
 // It returns the finding rather than a bare error so both callers report the
 // same thing - docs/14 section 3a - and so a mutation entry aimed at this rule
-// aims at every port that consumes it.
-func refuseRemote(path string, resolve Resolve, record Record) error {
+// aims at every port that consumes it. The act is what a refusal says did not
+// happen: a file was not opened, a directory was not reached.
+func refuseRemote(path, act string, resolve Resolve, record Record) error {
 	refuse := func(err error) error {
 		if record != nil {
 			record(path, false)
@@ -305,9 +277,12 @@ func refuseRemote(path string, resolve Resolve, record Record) error {
 	if IsRemote(path) {
 		return refuse(&RemotePath{Path: path})
 	}
+	// A missing resolver refuses everything rather than quietly skipping the
+	// link check, for the same reason a nil allowed set refuses every dial: a
+	// forgotten port must not read as an absence of restrictions.
 	if resolve == nil {
-		return refuse(fmt.Errorf("no way to resolve symbolic links was supplied, so %s was not reached - a link "+
-			"can point off this machine and the check for that cannot be skipped", path))
+		return refuse(fmt.Errorf("no way to resolve symbolic links was supplied, so %s was not %s - a link "+
+			"can point off this machine and the check for that cannot be skipped", path, act))
 	}
 	resolved, err := resolve(path)
 	switch {
@@ -316,10 +291,14 @@ func refuseRemote(path string, resolve Resolve, record Record) error {
 			return refuse(&RemotePath{Path: path, Via: resolved})
 		}
 	case errors.Is(err, fs.ErrNotExist):
-		// Not there is not a link to anywhere, and the caller reports the absence.
+		// A path that is not there cannot be a link to somewhere else. It is
+		// handed on so the caller reports the absence, because "your
+		// configuration names a file that does not exist" is a fact about the
+		// machine being diagnosed and refusing it here would report it as a
+		// problem of ours.
 	default:
 		return refuse(fmt.Errorf("%s could not be resolved, so whether it leads off this machine is unknown "+
-			"and it was not reached: %w", path, err))
+			"and it was not %s: %w", path, act, err))
 	}
 	return nil
 }

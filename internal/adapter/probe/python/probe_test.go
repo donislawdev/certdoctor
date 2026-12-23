@@ -240,8 +240,8 @@ func (w *world) rows(t *testing.T, chain [][]byte) []report.TrustStore {
 	return stores
 }
 
-// one runs the probe over a single interpreter answering a, on platform.
-func one(t *testing.T, platform string, a answer, chain [][]byte, set func(w *world)) report.TrustStore {
+// rowsOfOne runs the probe over a single interpreter answering a, on platform.
+func rowsOfOne(t *testing.T, platform string, a answer, chain [][]byte, set func(w *world)) []report.TrustStore {
 	t.Helper()
 	w := newWorld(platform)
 	interpreter := filepath.Join(abs("/usr/bin"), "python3")
@@ -254,7 +254,13 @@ func one(t *testing.T, platform string, a answer, chain [][]byte, set func(w *wo
 	if set != nil {
 		set(w)
 	}
-	stores := w.rows(t, chain)
+	return w.rows(t, chain)
+}
+
+// one is the only row of an interpreter that carries no pip.
+func one(t *testing.T, platform string, a answer, chain [][]byte, set func(w *world)) report.TrustStore {
+	t.Helper()
+	stores := rowsOfOne(t, platform, a, chain, set)
 	if len(stores) != 1 {
 		t.Fatalf("got %d rows for one interpreter", len(stores))
 	}

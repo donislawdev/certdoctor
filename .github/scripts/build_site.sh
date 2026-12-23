@@ -22,17 +22,7 @@
 set -euo pipefail
 
 destination="${1:?build_site.sh needs the directory to write the pages to}"
-dockerfile=".github/hugo/Dockerfile"
-
-# One FROM line, naming the image by a version tag and a digest. With the tag
-# alone, whoever owns the tag decides what runs.
-mapfile -t from < <(sed -n 's/^FROM[[:space:]][[:space:]]*//p' "$dockerfile")
-pattern='^ghcr\.io/gohugoio/hugo:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$'
-if [ "${#from[@]}" -ne 1 ] || [[ ! "${from[0]}" =~ $pattern ]]; then
-  echo "::error::$dockerfile has to hold one FROM line naming ghcr.io/gohugoio/hugo by a version tag and a sha256 digest. It holds: ${from[*]:-no FROM line}"
-  exit 1
-fi
-image="${from[0]}"
+image=$(bash .github/scripts/pinned_image.sh .github/hugo/Dockerfile ghcr.io/gohugoio/hugo)
 
 mkdir -p -- "$destination"
 destination=$(cd -- "$destination" && pwd)

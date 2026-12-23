@@ -712,20 +712,13 @@ func TestAScriptIsAuthorisedBeforeAnythingFetchesIt(t *testing.T) {
 	}
 }
 
-// TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked is the second seam. A layer
-// that widened the set for itself would make that set a description of what
-// happened rather than a rule about what may.
-func TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked(t *testing.T) {
-	var events []string
+// proxyWalk runs L2 over one lens, with a proxy that asks for credentials, and
+// gives back the order in which addresses were authorised and asked.
+func proxyWalk(lens proxy.Lens) (events []string, answer Answer) {
 	layers := Wire(Wiring{
 		Environment: envOf(nil),
 		Proxy: proxy.Input{
-			Lenses: func(context.Context) []proxy.Lens {
-				return []proxy.Lens{{
-					Stack: proxy.StackEnvironment, Source: "test", Read: true,
-					Servers: []proxy.Server{{Address: "proxy.example:8080"}},
-				}}
-			},
+			Lenses: func(context.Context) []proxy.Lens { return []proxy.Lens{lens} },
 			Challenge: func(_ context.Context, request proxy.ChallengeRequest) proxy.ChallengeAnswer {
 				events = append(events, "ask "+request.Endpoint)
 				return proxy.ChallengeAnswer{Asked: true, Status: 407}
@@ -736,8 +729,18 @@ func TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked(t *testing.T) {
 			events = append(events, "authorise "+strings.Join(endpoints, ","))
 		},
 	})
+	answer = layers[layer.Proxy](context.Background())
+	return events, answer
+}
 
-	answer := layers[layer.Proxy](context.Background())
+// TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked is the second seam. A layer
+// that widened the set for itself would make that set a description of what
+// happened rather than a rule about what may.
+func TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked(t *testing.T) {
+	events, answer := proxyWalk(proxy.Lens{
+		Stack: proxy.StackEnvironment, Source: "test", Read: true,
+		Servers: []proxy.Server{{Address: "proxy.example:8080"}},
+	})
 
 	want := []string{"authorise proxy.example:8080", "ask proxy.example:8080"}
 	if strings.Join(events, " | ") != strings.Join(want, " | ") {
@@ -753,27 +756,9 @@ func TestTheProxiesAreAuthorisedBeforeAnyOfThemIsAsked(t *testing.T) {
 // exist, and which of them get asked a question. A layer the run has just called
 // unusable must not be the one deciding where the run may dial.
 func TestAnAnswerThisRunRefusesAuthorisesNothing(t *testing.T) {
-	var events []string
-	layers := Wire(Wiring{
-		Environment: envOf(nil),
-		Proxy: proxy.Input{
-			Lenses: func(context.Context) []proxy.Lens {
-				// A place that could not be read and does not say why, which the
-				// report contract refuses - so the whole answer is thrown away.
-				return []proxy.Lens{{Stack: proxy.StackWinINET, Source: "test", Read: false}}
-			},
-			Challenge: func(_ context.Context, request proxy.ChallengeRequest) proxy.ChallengeAnswer {
-				events = append(events, "ask "+request.Endpoint)
-				return proxy.ChallengeAnswer{Asked: true, Status: 407}
-			},
-			Target: proxy.Target{Scheme: "https", Host: "api.example.com", Port: "443"},
-		},
-		AuthoriseProxies: func(endpoints []string) {
-			events = append(events, "authorise "+strings.Join(endpoints, ","))
-		},
-	})
-
-	answer := layers[layer.Proxy](context.Background())
+	// A place that could not be read and does not say why, which the report
+	// contract refuses - so the whole answer is thrown away.
+	events, answer := proxyWalk(proxy.Lens{Stack: proxy.StackWinINET, Source: "test", Read: false})
 
 	if contractBreach(answer) == "" {
 		t.Fatal("the answer this test needs to be refused was accepted, so nothing below is being checked")

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/donislawdev/certdoctor/internal/core/layer"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -50,12 +49,7 @@ func refusingRow() report.Finding {
 
 func pageWith(t *testing.T, findings ...report.Finding) string {
 	t.Helper()
-	r := everyStatusReport()
-	for i := range r.Layers {
-		if r.Layers[i].ID == layer.TrustMatrix {
-			r.Layers[i].Findings = findings
-		}
-	}
+	r := reportWith(findings...)
 	var page strings.Builder
 	if err := (Terminal{}).Render(&page, r); err != nil {
 		t.Fatalf("the terminal renderer failed: %v", err)
@@ -136,12 +130,7 @@ func TestAnEscapeSequenceInAStorePathCannotRewriteTheCommandLine(t *testing.T) {
 // TestTheCommandSurvivesTheRoundTripThroughJSON checks the machine surface, and
 // the two fields a consumer branches on.
 func TestTheCommandSurvivesTheRoundTripThroughJSON(t *testing.T) {
-	r := everyStatusReport()
-	for i := range r.Layers {
-		if r.Layers[i].ID == layer.TrustMatrix {
-			r.Layers[i].Findings = []report.Finding{refusingRow()}
-		}
-	}
+	r := reportWith(refusingRow())
 
 	document, err := Encode(r)
 	if err != nil {
@@ -180,12 +169,7 @@ func TestTheCommandSurvivesTheRoundTripThroughJSON(t *testing.T) {
 // A green row carries two nulls rather than two absent keys, so a consumer
 // reading the document knows the questions were asked.
 func TestARowWithNothingToFixCarriesNullsRatherThanNothing(t *testing.T) {
-	r := everyStatusReport()
-	for i := range r.Layers {
-		if r.Layers[i].ID == layer.TrustMatrix {
-			r.Layers[i].Findings = []report.Finding{bodyFixtures[report.FindingTrustStore]}
-		}
-	}
+	r := reportWith(bodyFixtures[report.FindingTrustStore])
 
 	document, err := Encode(r)
 	if err != nil {

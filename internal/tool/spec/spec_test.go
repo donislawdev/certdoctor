@@ -147,6 +147,40 @@ func sample() Outcome {
 	}
 }
 
+// TestAnOutcomeThatBreaksTheContractIsNotWritten breaks a good outcome once per
+// rule and once per place a word stands, because a place left out is one the
+// fuzz targets would never complain about.
+func TestAnOutcomeThatBreaksTheContractIsNotWritten(t *testing.T) {
+	if broken := sample().Breach(); broken != "" {
+		t.Fatalf("the outcome every case below breaks once is itself refused: %s", broken)
+	}
+	const notText = "a\xffb"
+	for name, spoil := range map[string]func(*Outcome){
+		"a check's status":   func(o *Outcome) { o.Checks[0].Status = "BAD" },
+		"a check of none":    func(o *Outcome) { o.Checks[0].Status = "" },
+		"a kind of block":    func(o *Outcome) { o.View[1].Kind = "table" },
+		"a row's status":     func(o *Outcome) { o.View[0].Fields[1].Status = "OK" },
+		"a note":             func(o *Outcome) { o.Notes[0] = notText },
+		"a check's id":       func(o *Outcome) { o.Checks[0].ID = notText },
+		"a check's sentence": func(o *Outcome) { o.Checks[0].Summary = notText },
+		"a title":            func(o *Outcome) { o.View[2].Title = notText },
+		"a body":             func(o *Outcome) { o.View[1].Body = notText },
+		"a language":         func(o *Outcome) { o.View[1].Language = notText },
+		"a row's label":      func(o *Outcome) { o.View[0].Fields[0].Label = notText },
+		"a row's value":      func(o *Outcome) { o.View[0].Fields[0].Value = notText },
+		"what a row adds":    func(o *Outcome) { o.View[0].Fields[1].Note = notText },
+	} {
+		out := sample()
+		spoil(&out)
+		if out.Breach() == "" {
+			t.Errorf("%s was spoiled and the outcome was taken for a good one", name)
+		}
+		if _, err := NewDocument(mustFind(t, "jwt"), "0.1.0", "2026-11-12T12:00:00Z", out); err == nil {
+			t.Errorf("%s was spoiled and a document was written all the same", name)
+		}
+	}
+}
+
 func TestADocumentReadsBackAsWritten(t *testing.T) {
 	d, err := NewDocument(mustFind(t, "jwt"), "0.1.0", "2026-11-12T12:00:00Z", sample())
 	if err != nil {
