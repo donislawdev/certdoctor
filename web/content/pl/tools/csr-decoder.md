@@ -93,7 +93,7 @@ Hasło wyzwania (challenge password) w żądaniu jest zgłaszane, ale nigdy czyt
 
 ## W oknie
 
-Otwórz **Tools** na pasku okna, wybierz **CSR decoder**, wklej żądanie w PEM i naciśnij **Decode**.
+Otwórz **Narzędzia** na pasku okna, wybierz **Dekoder CSR**, wklej żądanie w PEM i naciśnij **Dekoduj** (w oknie po angielsku: **Tools**, **CSR decoder**, **Decode**).
 
 ## Przełączniki
 

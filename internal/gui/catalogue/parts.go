@@ -472,7 +472,7 @@ func screenStates() fyne.CanvasObject {
 			parts.NewChanging(parts.BodyMuted, fmt.Sprintf(words.T(words.RunningElapsed), "12", "60")))),
 	)
 	fold := func(open bool, s parts.State, name words.Key) fyne.CanvasObject {
-		return parts.Width(look.SheetColumn, labelled(name, parts.Fold(words.T(words.OptionsCard), words.T(words.OptionsClosed), open,
+		return parts.Width(look.SheetColumn, labelled(name, parts.Fold(words.T(words.OptionsCard), screens.OptionsLine(nil), open,
 			parts.Para(parts.CaptionMuted, words.T(words.OptionsNote))).Pin(s)))
 	}
 	folds := parts.Stack(look.GapCard,

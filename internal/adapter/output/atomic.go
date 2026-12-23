@@ -1,5 +1,6 @@
 // Package output puts a finished report at the path the user named - and, with
-// --save-ca, one certificate at a second path the user named (ADR166).
+// --save-ca, one certificate at a second path the user named (ADR166). The
+// window writes its own settings through it too (ADR187).
 //
 // This is the only package in certdoctor allowed to create a file, and the
 // allowlist in the write guard names exactly one file inside it. That narrowness
@@ -7,10 +8,15 @@
 // diagnoses and never repairs, and a promise like that survives as long as there
 // is exactly one place where writing is possible at all.
 //
-// Nothing here decides WHERE to write. Both paths arrive from the command line,
-// having been named explicitly by a person. There is no default path, no
-// fallback directory and no temporary file anywhere except beside the
-// destination.
+// Nothing here decides WHERE to write. The paths of a report and of a
+// certificate arrive from the command line, having been named explicitly by a
+// person, and the path of the settings from the window, which keeps them in the
+// folder the system gives it. There is no default path, no fallback directory
+// and no temporary file anywhere except beside the destination.
+//
+// THE SETTINGS ARE WRITTEN HERE RATHER THAN BY THE WINDOW so that there is one
+// way this program writes a file: whole, or not at all. A second writer beside
+// this one would be a second place where a crash can leave half a file.
 package output
 
 import (
@@ -45,8 +51,13 @@ const reportPermissions = 0o600
 // nothing.
 const certificatePermissions = 0o644
 
-// destination is what differs between the two kinds of file this package
-// writes: the noun in its messages, what to do instead of naming a directory or
+// settingsPermissions is what the window's settings are created with: they hold
+// the addresses a person asked the window to keep, and the folder their reports
+// are in, which are theirs.
+const settingsPermissions = 0o600
+
+// destination is what differs between the kinds of file this package writes:
+// the noun in its messages, what to do instead of naming a directory or
 // a device, the temporary name, and the mode.
 type destination struct {
 	what         string
@@ -71,6 +82,13 @@ var (
 		temporary:    ".certdoctor-certificate-*",
 		mode:         certificatePermissions,
 	}
+	settingsDestination = destination{
+		what:         "settings file",
+		forDirectory: "Move that directory away and the settings can be kept again",
+		forDevice:    "Move it away and the settings can be kept again",
+		temporary:    ".certdoctor-settings-*",
+		mode:         settingsPermissions,
+	}
 )
 
 // WriteFile puts data at path, atomically.
@@ -93,6 +111,15 @@ func WriteFile(path string, data []byte) error {
 		return err
 	}
 	return writeAndRename(path, data)
+}
+
+// WriteSettings puts the window's settings at path, atomically, over the ones
+// there before (ADR187).
+func WriteSettings(path string, data []byte) error {
+	if err := refuseDevice(path, settingsDestination); err != nil {
+		return err
+	}
+	return writeAndRenameAs(path, data, settingsDestination)
 }
 
 // writeAndRename is the write itself, with the pre-flight refusal already done.
@@ -125,7 +152,7 @@ func writeAndRename(path string, data []byte) error {
 	return writeAndRenameAs(path, data, reportDestination)
 }
 
-// writeAndRenameAs is writeAndRename for either kind of file.
+// writeAndRenameAs is writeAndRename for any kind of file.
 func writeAndRenameAs(path string, data []byte, kind destination) error {
 	directory := filepath.Dir(path)
 

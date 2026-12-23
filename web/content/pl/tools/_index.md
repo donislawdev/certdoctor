@@ -15,6 +15,6 @@ cards:
 
 Tokena, certyfikatu czy żądania podpisania certyfikatu często lepiej nie wklejać na stronę internetową. Te narzędzia są częścią Cert Doctora, w tym samym [pobraniu](/download/), i czytają to, co im dasz, na twoim komputerze: z terminala, z pliku albo z potoku.
 
-W terminalu `certdoctor tool` wypisuje ich listę, a `certdoctor tool <nazwa> --help` mówi, co każde z nich przyjmuje. W oknie są pod przyciskiem **Tools** na pasku.
+W terminalu `certdoctor tool` wypisuje ich listę, a `certdoctor tool <nazwa> --help` mówi, co każde z nich przyjmuje. W oknie są pod przyciskiem **Narzędzia** na pasku (po angielsku **Tools**).
 
 Każde narzędzie kończy się kodem wyjścia `0`, gdy udało się odczytać wejście, cokolwiek w nim znalazło, a z `--json` zapisuje dokument JSON, więc skrypt może je uruchomić i przeczytać jego sprawdzenia.

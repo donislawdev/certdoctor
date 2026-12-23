@@ -13,13 +13,17 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
+// closed is what a fold says when it is closed, in a test that is not about
+// it.
+func closed() string { return "closed" }
+
 // TestAFoldOpensFromItsHeadAndKeepsWhatWasTyped presses a fold by pointer and
 // by every key that presses one, and checks that what was typed in it is the
 // same box with the same words after it was put away and opened again.
 func TestAFoldOpensFromItsHeadAndKeepsWhatWasTyped(t *testing.T) {
 	newApp(t)
 	box := widget.NewEntry()
-	fold := Fold("Options", "closed", false, box)
+	fold := Fold("Options", closed, false, box)
 	pressed := 0
 	fold.OnTapped = func() { pressed++ }
 	w := test.NewTempWindow(t, fold)
@@ -55,7 +59,7 @@ func TestAFoldOpensFromItsHeadAndKeepsWhatWasTyped(t *testing.T) {
 // not pressed at all.
 func TestAPressOnWhatIsOpenIsNotAPressOnThePart(t *testing.T) {
 	newApp(t)
-	fold := Fold("Options", "closed", true, Text(Body, "inside"))
+	fold := Fold("Options", closed, true, Text(Body, "inside"))
 	w := test.NewTempWindow(t, fold)
 	w.Resize(fyne.NewSize(look.ColumnWidth, 400))
 	head := fold.headHeight
@@ -92,7 +96,7 @@ func TestAPressOnWhatIsOpenIsNotAPressOnThePart(t *testing.T) {
 // such step, so here the layout is asked for by resizing the window.
 func TestOpeningAPartMakesRoomForIt(t *testing.T) {
 	newApp(t)
-	fold := Fold("Options", "closed", false, Height(200, Text(Body, "inside")))
+	fold := Fold("Options", closed, false, Height(200, Text(Body, "inside")))
 	after := Text(Body, "after")
 	w := test.NewTempWindow(t, Stack(0, fold, after))
 	w.Resize(fyne.NewSize(look.ColumnWidth, 600))

@@ -37,7 +37,7 @@ func choosingIn(t *testing.T, folder string) (*window, *saveDialog, *system) {
 	win, _ := reported(t)
 	s := &system{}
 	win.ask = s.ask
-	win.prefs.SetString(lastFolder, folder)
+	win.keep.SavedTo(folder)
 	win.saveAs(request.SaveFormats[0])
 	win.saving.view.Choose.Tapped(nil)
 	if s.times != 1 {
@@ -102,7 +102,7 @@ func TestAMindChangedLeavesTheDialogAsItWas(t *testing.T) {
 	s := &system{}
 	win.ask = s.ask
 	folder := t.TempDir()
-	win.prefs.SetString(lastFolder, folder)
+	win.keep.SavedTo(folder)
 	win.present = func(string) bool { return true }
 	win.saveAs(request.SaveFormats[0])
 	d := win.saving

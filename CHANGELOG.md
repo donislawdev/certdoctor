@@ -10,6 +10,14 @@ This file records only what a person would notice by running the program. Intern
 
 ### Added
 
+- The window has a **Settings** tab: the language, the size of the text, whether the window opens at
+  the size you left it, what every diagnosis starts with (the PAC script, the time limits and
+  masking) and the folder suggested for reports. A change applies at once. The settings belong to the
+  window - the `certdoctor` command does not read them.
+- The window speaks Polish as well as English, and starts in the language of your system when it is
+  one of the two. Reports and the answers of the tools stay in English.
+- The window can suggest the last ten addresses you diagnosed. This is off until you turn it on, it
+  keeps no path and no password, and **Forget** in Settings erases the list.
 - The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI
   version 2 on PATH. Each of them brings a list of authorities of its own and does not ask this
   machine's store, so a company root installed in Windows or Linux does not reach them. The row says

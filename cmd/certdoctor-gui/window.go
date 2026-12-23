@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"net/url"
+	"slices"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -14,6 +15,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
+	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 )
 
@@ -33,7 +35,13 @@ type window struct {
 	// present says whether a file stands at a path - the question Save report
 	// asks before it replaces one (saving.go in the program).
 	present func(path string) bool
-	// prefs is where the window keeps the folder a report was last saved to.
+	// setup is what the window started with: its settings among it, which it
+	// keeps up to date and writes (settings.go). forgot says the person had
+	// this window forget its size, so it is not kept when it closes.
+	setup
+	forgot bool
+	// prefs is where the toolkit kept the folder a report was last saved to
+	// before the settings had a file.
 	prefs fyne.Preferences
 	// browse hands a page to the browser beside the toolkit's loop and what
 	// came of it back on the loop - openBeside in the program.
@@ -49,54 +57,97 @@ type window struct {
 	links  []screens.Link
 	notice *widget.PopUp
 
-	// The start screen is built once and shown again, so what was typed in it
-	// stays through a run, a report and a trouble (GUI rule 3).
-	start fyne.CanvasObject
-	form  *screens.StartForm
+	// The start screen is kept and shown again, so what was typed in it stays
+	// through a run, a report and a trouble (GUI rule 3). unread says it was
+	// built saying that something is wrong with the settings.
+	start  fyne.CanvasObject
+	form   *screens.StartForm
+	unread bool
 
 	// While a run is running: how to end it, the clock that moves its time
 	// on the screen, and that screen.
 	stop    context.CancelFunc
 	clock   *fyne.Animation
 	running *screens.RunningView
+	// report is the report on the screen, once there has been one.
+	report *screens.ReportView
 
 	// The save dialog while it stands over the report - Save report's, or the
 	// authority's certificate's.
 	saving *saveDialog
 
-	// place is the place of the window shown (screens.PlaceDiagnose or
-	// screens.PlaceTools), and diagnosis the screen of a diagnosis as it was
-	// last left - kept while Tools is shown, so a run that ends there lands
-	// on Diagnose without taking the window from under the person (tools.go).
+	// place is the place of the window shown (screens.Places), and diagnosis
+	// the screen of a diagnosis as it was last left - kept while another place
+	// is shown, so a run that ends there lands on Diagnose without taking the
+	// window from under the person (tools.go).
 	place     int
 	diagnosis onScreen
 	tools     toolsPlace
+	settings  settingsPlace
 }
 
-// newWindow wires the window of version into w. software says it is drawn by
-// the software renderer shipped beside it (ADR125 point 2).
-func newWindow(w fyne.Window, icon fyne.Resource, version string, software bool, port flow.Port) *window {
+// newWindow wires the window of version into w, starting with what s says.
+func newWindow(w fyne.Window, icon fyne.Resource, version string, s setup, port flow.Port) *window {
 	win := &window{w: w, icon: icon, version: version, flow: flow.New(version), port: port, wait: waitFor, now: time.Now,
-		present: present, prefs: fyne.CurrentApp().Preferences(), browse: openBeside, ask: askBeside}
+		present: present, setup: s, prefs: fyne.CurrentApp().Preferences(), browse: openBeside, ask: askBeside}
 	// The options put away: most runs need only the address, and the fold
-	// says in one line what is in it.
-	win.start, win.form = screens.Start(icon, version, false, software)
-	win.form.Diagnose.OnTapped = win.diagnose
-	win.form.Address.OnSubmitted = func(string) { win.diagnose() }
-	win.form.Address.OnChanged = func(string) { win.ready() }
-	win.ready()
+	// says in one line which are set.
+	win.buildStart(s.keep.Start(), false)
 	w.SetOnClosed(win.closed)
+	// And when the program is ended without its window being closed, as Quit in
+	// the menu of a Mac does.
+	fyne.CurrentApp().Lifecycle().SetOnStopped(win.closed)
 	return win
 }
 
+// buildStart makes the start screen with r in its form and its options open or
+// put away, in the place of the one before it.
+func (win *window) buildStart(r request.Request, options bool) {
+	was := win.start
+	win.unread = win.keep.Unread()
+	win.start, win.form = screens.Start(win.icon, win.version, screens.Opening{
+		Form: r, Options: options, Recent: len(win.keep.Addresses) > 0, Software: win.software, Unread: win.unread})
+	win.form.Diagnose.OnTapped = win.diagnose
+	win.form.Address.OnSubmitted = func(string) { win.diagnose() }
+	win.form.Address.OnChanged = func(string) { win.ready() }
+	if win.form.Recent != nil {
+		win.form.Recent.OnTapped = win.recent
+	}
+	win.ready()
+	if win.diagnosis.page == was {
+		win.diagnosis = onScreen{win.start, win.form.Links, win.form.Tabs}
+	}
+}
+
+// recent opens the addresses kept under their button. The one chosen goes into
+// the field, and Diagnose is still the person's to press.
+func (win *window) recent() {
+	kept := slices.Clone(win.keep.Addresses)
+	items := make([]parts.MenuItem, len(kept))
+	for i, address := range kept {
+		items[i].Name = address
+	}
+	win.menu(win.form.Recent, items, func(i int) {
+		win.form.Address.SetText(kept[i])
+		win.w.Canvas().Focus(win.form.Address)
+		win.form.Address.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEnd})
+	})
+}
+
 // closed is the window closing: the run and a file being saved are ended, so
-// neither is left writing into a window that is gone.
+// neither is left writing into a window that is gone, and what the window
+// keeps is written. Asked twice, it does nothing the second time.
 func (win *window) closed() {
 	win.quiet()
 	win.tools.end()
 	if win.saving != nil {
 		win.saving.end()
 	}
+	win.leaveSettings()
+	if !win.forgot {
+		win.keep.Closed(win.size())
+	}
+	win.keep.Save()
 }
 
 // ready lets Diagnose be pressed only when there is an address to diagnose.
@@ -166,17 +217,22 @@ func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 func (win *window) begin(run flow.Run) {
 	ctx, stop := win.contextFor(run)
 	win.stop = stop
-	page, view := screens.Running(win.icon, win.version, win.flow.Request().Address)
-	view.Cancel.OnTapped = win.cancel
-	win.running = view
-	win.tick()
+	win.showRunning()
 	// Ticked by the toolkit from its own loop before each frame, so the clock
 	// needs no goroutine of ours (fyne v2.8.5, internal/driver/glfw/loop.go,
 	// TickAnimations) - and what it sets changes once a second.
 	win.clock = &fyne.Animation{Duration: time.Second, RepeatCount: fyne.AnimationRepeatForever, Tick: func(float32) { win.tick() }}
 	win.clock.Start()
-	win.showDiagnosis(onScreen{page, view.Links, view.Tabs})
 	win.wait(ctx, win.port, run.Args, nil, func(p flow.Process) { win.finish(run.ID, p) })
+}
+
+// showRunning shows the run under way, with the time it has taken.
+func (win *window) showRunning() {
+	page, view := screens.Running(win.icon, win.version, win.flow.Request().Address)
+	view.Cancel.OnTapped = win.cancel
+	win.running = view
+	win.tick()
+	win.showDiagnosis(onScreen{page, view.Links, view.Tabs})
 }
 
 // tick sets the time the running run has taken.
@@ -192,23 +248,33 @@ func (win *window) finish(id int, p flow.Process) {
 		return
 	}
 	win.quiet()
-	o := win.flow.Outcome()
-	if o.Trouble != nil {
-		s := o.Trouble.Sentences()
-		page, trouble := screens.Trouble(win.icon, win.version, s.Title, s.What, s.Todo, s.Printed)
-		trouble.Back.OnTapped = win.back
-		win.showDiagnosis(onScreen{page, trouble.Links, trouble.Tabs})
+	if win.flow.Phase() == flow.Troubled {
+		win.showTrouble()
 		return
 	}
-	win.showReport()
+	// An address is kept once a run of it gave a report, so one mistyped is
+	// not offered back.
+	if win.keep.Diagnosed(win.flow.Request().Address) {
+		win.keepSettings()
+	}
+	win.showReport(win.flow.Outcome().Open)
+}
+
+// showTrouble shows what stood in the way of the last run.
+func (win *window) showTrouble() {
+	s := win.flow.Outcome().Trouble.Sentences()
+	page, trouble := screens.Trouble(win.icon, win.version, s.Title, s.What, s.Todo, s.Printed)
+	trouble.Back.OnTapped = win.back
+	win.showDiagnosis(onScreen{page, trouble.Links, trouble.Tabs})
 }
 
 // showReport shows the report of the last run - the one it made, or the one
-// that saved the authority's certificate after it - on the layer it opens on.
-func (win *window) showReport() {
+// that saved the authority's certificate after it - with layer chosen.
+func (win *window) showReport(layer int) {
 	o := win.flow.Outcome()
-	page, act := screens.Report(win.icon, o.Report, o.Open, -1,
+	page, act := screens.Report(win.icon, o.Report, layer, -1,
 		screens.Authority{Offered: win.flow.Authority() != nil, Saved: o.Saved})
+	win.report = act
 	act.New.OnTapped = win.back
 	act.Again.OnTapped = win.again
 	// A copy is written by the command line, from the report it wrote, read

@@ -18,6 +18,7 @@ package switches
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -80,6 +81,17 @@ const MinBudgetSeconds = 0.001
 // unreachable. Declared here beside the shortest, because the window works out
 // a time of its own from what was typed and meets the same arithmetic.
 const MaxBudgetSeconds = 86400
+
+// IsBudget says whether typed is a limit --timeout and --probe-timeout take:
+// nought for none, or a number of seconds from the shortest to the longest,
+// written with a dot. The command line judges its own and says what is wrong
+// with one. This is for the window, which keeps a limit as the default of the
+// runs to come and has to know that the command line will take it then - and a
+// test in cmd/certdoctor holds the two to one answer.
+func IsBudget(typed string) bool {
+	seconds, err := strconv.ParseFloat(typed, 64)
+	return err == nil && (seconds == 0 || seconds >= MinBudgetSeconds && seconds <= MaxBudgetSeconds)
+}
 
 // Formats are the values --format accepts, in the order the help names them.
 var Formats = []string{"terminal", "json", "md", "html"}

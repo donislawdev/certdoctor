@@ -61,3 +61,16 @@ func TestTheBudgetSentencesCarryTheDeclaredNumbers(t *testing.T) {
 		t.Errorf("--format shows %q", format.Arg)
 	}
 }
+
+// TestALimitIsWhatTheHelpSaysItIs - 0, or from a millisecond to a day.
+func TestALimitIsWhatTheHelpSaysItIs(t *testing.T) {
+	for typed, want := range map[string]bool{
+		"0": true, "60": true, "0.001": true, "2.5": true, "1e2": true, "86400": true,
+		"": false, "0.0009": false, "86401": false, "-1": false, "1,5": false, "ten": false,
+		"NaN": false, "Inf": false, "1e300": false, "1e999": false,
+	} {
+		if got := IsBudget(typed); got != want {
+			t.Errorf("%q is a limit: %v, want %v", typed, got, want)
+		}
+	}
+}

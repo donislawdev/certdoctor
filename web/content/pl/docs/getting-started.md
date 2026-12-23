@@ -52,4 +52,4 @@ certdoctor https://api.example.com/ --redact --format md --out report.md
 
 ## Albo użyj okna
 
-`certdoctor-gui` pokazuje ten sam raport bez terminala: wpisz adres, naciśnij Diagnose, przeczytaj raport i zapisz go. Więcej w opisie [okna](/docs/window/).
+`certdoctor-gui` pokazuje ten sam raport bez terminala: wpisz adres, naciśnij Diagnozuj, przeczytaj raport i zapisz go. Więcej w opisie [okna](/docs/window/).

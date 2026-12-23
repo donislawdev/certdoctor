@@ -288,3 +288,38 @@ func TestADirectoryIsRefusedWithAnAnswerRatherThanTheOperatingSystemsWords(t *te
 		t.Errorf("an ordinary path was refused: %v", err)
 	}
 }
+
+// TestTheSettingsAreReplacedWholeOrLeftAlone covers the third kind of file:
+// written where there was none and over the ones before, readable by their
+// owner alone, with no temporary file left either way - and refused in words
+// about settings where a directory of that name stands in the way.
+func TestTheSettingsAreReplacedWholeOrLeftAlone(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "settings.json")
+	for _, data := range []string{`{"version": 1, "language": "pl"}`, `{}`} {
+		if err := WriteSettings(path, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != data {
+			t.Fatalf("the file holds %q (%v), want %q", got, err, data)
+		}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != settingsPermissions {
+		t.Errorf("the settings are created with mode %o, want %o", info.Mode().Perm(), settingsPermissions)
+	}
+	taken := filepath.Join(directory, "taken")
+	if err := os.Mkdir(taken, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSettings(taken, nil); err == nil || !strings.Contains(err.Error(), "settings file") {
+		t.Errorf("over a directory the settings are answered %v", err)
+	}
+	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 2 {
+		t.Errorf("the directory holds %v (%v), want the settings and the directory in the way", entries, err)
+	}
+}

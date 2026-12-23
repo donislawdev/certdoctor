@@ -16,7 +16,8 @@ import (
 // certdoctor diagnoses and does not repair, so the only files it ever creates
 // are the ones a person named a path for on the command line - the report, and
 // with --save-ca the certificate of an authority a store here already trusts
-// (ADR166) - and this is the file that creates both.
+// (ADR166) - and the window's own settings, in the folder the system gives it
+// (ADR187). This is the file that creates all three.
 //
 // The entry was added deliberately, together with the code it covers, and the
 // narrowness is what the promise rests on. A second entry is not a formality:

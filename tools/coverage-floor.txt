@@ -289,6 +289,12 @@ github.com/donislawdev/certdoctor/internal/gui/words 100
 github.com/donislawdev/certdoctor/internal/core/switches 100
 github.com/donislawdev/certdoctor/internal/gui/request 100
 
+# What the window keeps between two starts, without the toolkit and without the
+# disk (ADR187): the rules, the file as bytes, and what is written over what.
+# Measured 2026-12-23 at 99.5 on Windows, with no build tag. What is
+# left is the settings failing to become JSON, which nothing they hold can do.
+github.com/donislawdev/certdoctor/internal/gui/settings 99
+
 # The window's run from the request to the answer, without the toolkit
 # (ADR121 point 2): what came of a run and the screen it leads to. Pure
 # functions and a state with no build tag, measured 2026-11-09 at 100 on

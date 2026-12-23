@@ -120,6 +120,19 @@ func (n *FieldNote) Refuse(sentence string) {
 	n.show(Message(theme.ErrorIcon(), "", sentence))
 }
 
+// Say shows what came of pressing the button beside it, with the sign of a
+// thing done.
+func (n *FieldNote) Say(sentence string) {
+	n.refused = false
+	n.show(Message(theme.ConfirmIcon(), "", sentence))
+}
+
+// Tell shows what is going on now, with the sign of a thing to know.
+func (n *FieldNote) Tell(sentence string) {
+	n.refused = false
+	n.show(Message(theme.InfoIcon(), "", sentence))
+}
+
 // Clear shows the hint again.
 func (n *FieldNote) Clear() {
 	n.refused = false

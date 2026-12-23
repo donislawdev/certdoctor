@@ -11,6 +11,19 @@ Type the address that fails, press **Diagnose**, and read the report: the senten
 
 The window runs the command line that sits next to it and shows what it reports, so it knows nothing the command line does not, and the two never disagree. The options it offers are the command line's switches.
 
+## Settings
+
+The **Settings** tab, beside Diagnose and Tools, holds what the window starts with. A change applies at once, so there is nothing to save.
+
+- **Language** - English or Polish, or the one your system uses. The report and the answers of the tools stay in English, because they are the text the command line prints.
+- **Text size** - from 100% to 150%. Everything in the window grows with the text.
+- **Window size** - whether the window opens at the size you left it.
+- **New diagnosis** - the PAC script, the time limits and the masking that every diagnosis starts with. You can still change them for one run.
+- **Folder** - the one suggested when you save a report.
+- **Addresses** - whether the window suggests the last ten addresses you diagnosed. Off until you turn it on.
+
+These settings belong to the window. The `certdoctor` command does not read them, so a script gives the same result on every machine.
+
 ## Where it runs
 
 {{< downloads "certdoctor-gui" >}}
@@ -29,6 +42,10 @@ On Linux, the window needs a desktop session with OpenGL. It loads `libGL.so.1` 
 
 ## What it keeps
 
-One setting: the folder you last saved a report to, in `preferences.json` in your user folder - `AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows, `~/.config/fyne/dev.donislaw.certdoctor` on Linux and `~/Library/Preferences/fyne/dev.donislaw.certdoctor` on macOS. Fyne, the toolkit the window is built with, creates that folder when the window starts, and an empty one of the same name in your user cache folder. Delete both when you remove the window.
+Its settings, in one file called `settings.json` in your user folder - `AppData\Roaming\fyne\dev.donislaw.certdoctor` on Windows, `~/.config/fyne/dev.donislaw.certdoctor` on Linux and `~/Library/Preferences/fyne/dev.donislaw.certdoctor` on macOS. The file holds what you chose on the Settings tab, the folder you last saved a report to and the size the window was closed at. It holds no report.
+
+The addresses you diagnose are kept only when you turn that on: the last ten, each without its path and without a password. **Forget**, on the Settings tab, erases the addresses, the last folder and the size.
+
+Fyne, the toolkit the window is built with, creates that folder when the window starts, and an empty one of the same name in your user cache folder. Delete both when you remove the window.
 
 **Choose**, in the dialog that saves a file, opens your system's own folder window: File Explorer's on Windows, the open panel on macOS, your desktop's on Linux. The system may remember things about it. Windows, for one, notes the last folder and the size of that window for every program, in the registry. Cert Doctor neither reads nor writes that note.

@@ -10,22 +10,22 @@ import (
 // its own words for them, as it has for a kind of finding, and a test in the
 // screens holds the two lists to each other in both directions.
 type ToolWords struct {
-	Title   string
-	Summary string
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
 	// Action is the one primary action of the tool's page.
-	Action string
+	Action string `json:"action"`
 	// Ready is what the page says before the action was pressed.
-	Ready string
+	Ready string `json:"ready"`
 	// Inputs are the words of each input, by its name.
-	Inputs map[string]InputWords
+	Inputs map[string]InputWords `json:"inputs"`
 }
 
 // InputWords is what the window calls one input of a tool.
 type InputWords struct {
-	Label string
-	Hint  string
+	Label string `json:"label"`
+	Hint  string `json:"hint"`
 	// Example stands in the empty box, greyed.
-	Example string
+	Example string `json:"example"`
 }
 
 var tools = map[string]ToolWords{
@@ -100,8 +100,7 @@ var tools = map[string]ToolWords{
 
 // Tool is what the window calls the tool id, and whether it has words for it.
 func Tool(id string) (ToolWords, bool) {
-	w, ok := tools[id]
-	return w, ok
+	return said(spoken.Tools, tools, id)
 }
 
 // InputTooLong is what a tool's input box says under itself when it refused
@@ -130,7 +129,7 @@ func ToolIDs() []string {
 // categories are the contract's closed list; one the window cannot name is
 // shown as the contract spells it.
 func Category(c string) string {
-	if s, ok := categories[c]; ok {
+	if s, ok := said(spoken.Categories, categories, c); ok {
 		return s
 	}
 	return c

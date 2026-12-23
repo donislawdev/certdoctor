@@ -180,3 +180,25 @@ func tapMenuItem(t *testing.T, w fyne.Window, label string) {
 	}
 	found.Tapped(&fyne.PointEvent{})
 }
+
+// TestANoteSaysWhatIsGoingOnWithoutRefusing - only a refusal marks the field
+// as holding something not taken.
+func TestANoteSaysWhatIsGoingOnWithoutRefusing(t *testing.T) {
+	test.NewTempApp(t).Settings().SetTheme(look.Theme())
+	n := NewFieldNote("the hint")
+	for name, say := range map[string]func(string){"said": n.Say, "told": n.Tell} {
+		n.Refuse("no")
+		say("a sentence")
+		if n.Refused() {
+			t.Errorf("a note %s something still refuses", name)
+		}
+	}
+	n.Refuse("no")
+	if !n.Refused() {
+		t.Error("a refusal does not refuse")
+	}
+	n.Clear()
+	if n.Refused() {
+		t.Error("the hint shown again still refuses")
+	}
+}

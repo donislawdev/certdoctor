@@ -124,7 +124,7 @@ Sprawdzenie podpisu wymaga klucza wystawcy, a dekoder żadnego nie przyjmuje. Ka
 
 ## W oknie
 
-Otwórz **Tools** na pasku okna i wybierz **JWT decoder**. Wklej token, z `Bearer` przed nim albo bez, i naciśnij **Decode**. Odpowiedź pokazuje te same sprawdzenia, czasy i claims.
+Otwórz **Narzędzia** na pasku okna i wybierz **Dekoder JWT**. Wklej token, z `Bearer` przed nim albo bez, i naciśnij **Dekoduj** (w oknie po angielsku: **Tools**, **JWT decoder**, **Decode**). Odpowiedź pokazuje te same sprawdzenia, czasy i claims.
 
 ## Dla skryptów
 

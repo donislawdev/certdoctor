@@ -226,6 +226,12 @@ var fileReadAllowlist = map[string]bool{
 	// ask the same question. A file of its own, so the entry covers that one
 	// question and nothing the window may come to do later.
 	"cmd/certdoctor-gui/saving.go": true,
+
+	// The window's own settings, added 2026-12-23 with ADR187: one os.Open of
+	// one name in the folder the system gives the window. No path from
+	// anybody's configuration reaches it, and no more than settings.MaxFile is
+	// read. A file of its own for the reason of the one above.
+	"cmd/certdoctor-gui/settingsfile.go": true,
 }
 
 // fileReachingCalls are the standard library calls that make a path touch a

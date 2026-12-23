@@ -37,7 +37,7 @@ func TestTheCatalogueOpensInsteadOfTheWindowWhenAskedFor(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(look.Theme())
 
 	w := test.NewTempWindow(t, nil)
-	if err := fill(w, nil, readLaunch([]string{catalogueFlag}), "0.1.0", false, &held{}); err != nil {
+	if err := fill(w, nil, readLaunch([]string{catalogueFlag}), "0.1.0", testSetup(), &held{}); err != nil {
 		t.Fatalf("the catalogue did not open: %v", err)
 	}
 	if w.Title() != words.T(words.CatWindow) || w.Canvas().Focused() == nil {
@@ -50,7 +50,7 @@ func TestTheCatalogueOpensInsteadOfTheWindowWhenAskedFor(t *testing.T) {
 	}
 
 	w = test.NewTempWindow(t, nil)
-	if err := fill(w, nil, readLaunch(nil), "0.1.0", false, &held{}); err != nil {
+	if err := fill(w, nil, readLaunch(nil), "0.1.0", testSetup(), &held{}); err != nil {
 		t.Fatalf("the window did not open: %v", err)
 	}
 	if w.Title() == words.T(words.CatWindow) || drawsText(w.Content(), words.T(words.CatParts)) ||

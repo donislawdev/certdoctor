@@ -189,3 +189,35 @@ func TestARequestIsReadyWithAnAddress(t *testing.T) {
 		}
 	}
 }
+
+// TestADefaultChangedMovesWhatStandsAtTheOldOne - and leaves the address and
+// what a person set for this run.
+func TestADefaultChangedMovesWhatStandsAtTheOldOne(t *testing.T) {
+	before := Request{Typed: map[string]string{"timeout": "60"}, Ticked: map[string]bool{}}
+	after := Request{Typed: map[string]string{"timeout": "90", "probe-timeout": "20"}, Ticked: map[string]bool{"redact": true}}
+	r := Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60", "probe-timeout": "5"}}
+	got := r.Following(before, after)
+	if got.Address != r.Address || got.Typed["timeout"] != "90" || got.Typed["probe-timeout"] != "5" || !got.Ticked["redact"] {
+		t.Errorf("the form becomes %+v", got)
+	}
+	if back := got.Following(after, before); back.Typed["timeout"] != "60" || back.Typed["probe-timeout"] != "5" || back.Ticked["redact"] {
+		t.Errorf("with the defaults put back the form becomes %+v", back)
+	}
+}
+
+// TestTheOptionsSetAreThoseTheCommandLineIsGiven - one for each switch Args
+// writes, so the line a closed fold shows does not leave out an option that
+// changes the run.
+func TestTheOptionsSetAreThoseTheCommandLineIsGiven(t *testing.T) {
+	for _, c := range argsCases {
+		given := 0
+		for _, arg := range c.want[:len(c.want)-2] {
+			if arg != "--json" {
+				given++
+			}
+		}
+		if got := c.r.Set(); len(got) != given {
+			t.Errorf("%s: %d option(s) set, and the command line is given %d", c.name, len(got), given)
+		}
+	}
+}

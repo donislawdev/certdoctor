@@ -7,8 +7,9 @@ import "os"
 // THIS FILE IS ON THE FILE GUARD'S fileReadAllowlist, AND IT IS A FILE OF ITS
 // OWN FOR THAT REASON - the owner's decision of 2026-11-10, recorded with
 // ADR121 (c). The entry excuses the one question below and nothing else: the
-// window opens no file, and the copy Save report makes is written by the
-// command line.
+// one file the window opens is its own settings, from a file of its own
+// (settingsfile.go), and the copy Save report makes is written by the command
+// line.
 
 // present says whether a file stands at path - what Save report asks before
 // the command line replaces it. Only a file counts: a folder or a device of

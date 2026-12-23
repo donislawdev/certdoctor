@@ -85,7 +85,7 @@ func (a *Authority) Finish(id int, p Process) {
 	}
 	if p.Code == int(exitcode.IO) && len(p.Out) > 0 {
 		if r, err := model.Decode(p.Out); err == nil && r.Unsaved != "" {
-			a.step, a.said = SaveFailed, asSentence(withoutFullStop(r.Unsaved))
+			a.step, a.said = SaveFailed, words.Sentence(r.Unsaved)
 			return
 		}
 	}
@@ -94,7 +94,7 @@ func (a *Authority) Finish(id int, p Process) {
 	case o.Trouble != nil:
 		a.step, a.said = SaveFailed, troubled(*o.Trouble, p)
 	case o.Report.Unsaved != "":
-		a.step, a.said = SaveFailed, asSentence(withoutFullStop(o.Report.Unsaved))
+		a.step, a.said = SaveFailed, words.Sentence(o.Report.Unsaved)
 	default:
 		o.Saved = a.path
 		a.step, a.outcome = SaveDone, o

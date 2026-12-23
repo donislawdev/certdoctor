@@ -64,3 +64,28 @@ func TestTheToolListHidesWhatASearchLeavesOut(t *testing.T) {
 		t.Error("choosing a tool the list does not have changed the choice")
 	}
 }
+
+// TestAChoiceKnowsWhetherItHoldsTheKeyboard - a screen drawn again asks it, to
+// leave the keyboard on the choice that was made with it.
+func TestAChoiceKnowsWhetherItHoldsTheKeyboard(t *testing.T) {
+	test.NewTempApp(t).Settings().SetTheme(look.Theme())
+	choice, other := NewChoice([]string{"100%", "130%"}, 1), NewChoice([]string{"100%", "130%"}, 0)
+	w := test.NewTempWindow(t, Stack(0, choice, other))
+	if choice.Holds(w.Canvas().Focused()) {
+		t.Error("a choice holds the keyboard nobody gave it")
+	}
+	choice.Focus(w.Canvas())
+	if !choice.Holds(w.Canvas().Focused()) || other.Holds(w.Canvas().Focused()) || !choice.entries[1].focused {
+		t.Errorf("given the keyboard, the choice holds it %v and the one beside it %v",
+			choice.Holds(w.Canvas().Focused()), other.Holds(w.Canvas().Focused()))
+	}
+}
+
+// TestAChoiceIsAsTallAsTheFieldsBesideIt - it stands in a form among boxes to
+// type in, and its frame is part of its height.
+func TestAChoiceIsAsTallAsTheFieldsBesideIt(t *testing.T) {
+	test.NewTempApp(t).Settings().SetTheme(look.Theme())
+	if got := NewChoice([]string{"100%", "130%"}, 0).MinSize().Height; got != look.ControlHeight {
+		t.Errorf("a choice is %.1f tall, and a field %d", got, look.ControlHeight)
+	}
+}

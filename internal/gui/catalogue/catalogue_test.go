@@ -56,6 +56,8 @@ func TestEveryPageOfTheCatalogueFitsTheWindow(t *testing.T) {
 		"palette":     Palette(),
 		"type ladder": TypeLadder(sample),
 		"parts":       parts,
+		"tools":       ToolParts(),
+		"settings":    SettingsParts(),
 	} {
 		w := test.NewWindow(page)
 		w.SetPadded(false)

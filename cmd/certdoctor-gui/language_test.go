@@ -75,7 +75,7 @@ func carriedWords(t *testing.T) map[string]map[string]string {
 }
 
 // TestTheToolkitLanguagesAreTheOnesItCarries holds the window's two lists to
-// the module the build links: the languages English is given under, and the
+// the module the build links: the languages its words are given under, and the
 // English given. A toolkit that brings a language the list lacks would speak
 // it in the window, and a word it adds would stay in the system's language -
 // both are an upgrade of the toolkit nobody reads the word files of.
@@ -84,9 +84,7 @@ func TestTheToolkitLanguagesAreTheOnesItCarries(t *testing.T) {
 
 	var want []string
 	for language := range carried {
-		if language != "en" {
-			want = append(want, strings.ReplaceAll(language, "_", "-"))
-		}
+		want = append(want, strings.ReplaceAll(language, "_", "-"))
 	}
 	var given []string
 	for _, l := range toolkitLanguages {
@@ -95,7 +93,7 @@ func TestTheToolkitLanguagesAreTheOnesItCarries(t *testing.T) {
 	sort.Strings(want)
 	sort.Strings(given)
 	if strings.Join(given, " ") != strings.Join(want, " ") {
-		t.Errorf("English is given under %v, and the toolkit carries words in %v", given, want)
+		t.Errorf("the window gives its words under %v, and the toolkit carries words in %v", given, want)
 	}
 
 	ours := words.Toolkit()
@@ -118,16 +116,25 @@ func TestTheToolkitLanguagesAreTheOnesItCarries(t *testing.T) {
 	}
 }
 
-// TestTheToolkitSpeaksEnglishWhateverTheSystemSpeaks is OBS206 measured
-// rather than read: after speakEnglish the menu of a box to type in, the
-// dialog that names a new folder and the names of the days are English - on
-// this system, whatever it is set to, and on Linux under every language the
-// toolkit carries, which there it takes from the environment. A Polish
-// Windows, where this was found, answers Wytnij for Cut without it.
-func TestTheToolkitSpeaksEnglishWhateverTheSystemSpeaks(t *testing.T) {
+// TestTheToolkitSpeaksTheWindowsLanguageWhateverTheSystemSpeaks is OBS206
+// measured rather than read: once the window speaks a language, the menu of a
+// box to type in, the dialog that names a new folder and the names of the days
+// are in it - on this system, whatever it is set to, and on Linux under every
+// language the toolkit carries, which there it takes from the environment. A
+// Polish Windows, where this was found, answers Wytnij for Cut without it.
+// English comes last each time, over the Polish before it: a language changed
+// on the Settings screen has to reach words already given.
+func TestTheToolkitSpeaksTheWindowsLanguageWhateverTheSystemSpeaks(t *testing.T) {
+	t.Cleanup(func() { _ = speak(words.English) })
 	speaks := func(system string) {
 		t.Helper()
-		if err := speakEnglish(); err != nil {
+		if err := speak(words.Polish); err != nil {
+			t.Fatalf("%s: giving the toolkit its Polish: %v", system, err)
+		}
+		if got := lang.L("Cut"); got != "Wytnij" {
+			t.Errorf("%s: in a Polish window the toolkit says %q for Cut", system, got)
+		}
+		if err := speak(words.English); err != nil {
 			t.Fatalf("%s: giving the toolkit its words: %v", system, err)
 		}
 		for _, id := range []string{"Cut", "Copy", "Paste", "Select all", "New Folder", "Create Folder"} {

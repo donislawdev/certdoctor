@@ -17,9 +17,9 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
-// appID names the directory the toolkit keeps this window's preferences in -
-// the one place on disk the window may write besides a report (D21: its size
-// and the last folder, never a target). It is not the identifier of the macOS
+// appID names the directory the window keeps its settings in, beside the
+// toolkit's preferences - the one place on disk the window may write besides
+// what a person saves (D21, D32). It is not the identifier of the macOS
 // bundle, which the release names on its own, the same split
 // TestingFilesGenerator has - decided by the owner (ADR127). Changing it after
 // a release leaves every saved preference behind under the old name.
@@ -39,12 +39,6 @@ func run(args []string, errOut io.Writer) int {
 	// Windows would.
 	if err := searchSystemOnly(); err != nil {
 		fmt.Fprintf(errOut, words.T(words.LibrariesUnrestricted)+"\n", err)
-	}
-	// The toolkit's own words in English before anything of it is drawn
-	// (OBS206). A failure costs those words their language and not the
-	// window, so it is said and the window opens.
-	if err := speakEnglish(); err != nil {
-		fmt.Fprintf(errOut, words.T(words.ToolkitNotEnglish)+"\n", err)
 	}
 	l := readLaunch(args)
 	// The software renderer, when asked for, before anything below asks the
@@ -72,6 +66,9 @@ func run(args []string, errOut io.Writer) int {
 	// The toolkit has just put its own reader of web addresses behind http
 	// and https - see offline.
 	refuseAddresses()
+	// What a person chose on the Settings screen, before anything is drawn:
+	// the language and the size of the text among it.
+	s := setUp(a, l.softwareGL && loaded == nil, errOut)
 	picture := fyne.NewStaticResource("certdoctor.png", icon.PNG)
 	// The picture the desktop shows for this program, which the toolkit also
 	// gives every window it opens - without it the toolkit's own logo stands
@@ -79,15 +76,13 @@ func run(args []string, errOut io.Writer) int {
 	a.SetIcon(picture)
 	a.Settings().SetTheme(look.Theme())
 	w := a.NewWindow(words.T(words.AppName))
-	// Drawn by the software renderer when it was asked for and it loaded -
-	// which the start screen says (ADR125 point 2). Under --catalogue the
-	// catalogue of the window's parts instead (GUI rule 4).
-	if err := fill(w, picture, l, certdoctor.Version, l.softwareGL && loaded == nil, commandLinePort{}); err != nil {
+	// Under --catalogue the catalogue of the window's parts instead (GUI
+	// rule 4).
+	if err := fill(w, picture, l, certdoctor.Version, s, commandLinePort{}); err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	w.Resize(fyne.NewSize(look.WindowWidth, look.WindowHeight))
-	w.CenterOnScreen()
+	s.place(w)
 	// What the window no longer uses goes back once it is left alone
 	// (ADR145) - the catalogue's too, which builds every part in every state.
 	tidyWhenLeftAlone(w.Canvas())
@@ -103,11 +98,12 @@ func run(args []string, errOut io.Writer) int {
 	// window is shown and so has a title bar, and after every change of
 	// settings, which the toolkit answers by setting it from the system.
 	keepDark(a.Settings(), w, darkTitleBar)
-	darkThenRun := func() {
+	shownThenRun := func() {
+		s.keepOnScreen(w)
 		darkTitleBar(w)
 		a.Run()
 	}
-	return openOrRefuse(w, darkThenRun, secondAttemptFor(l, errOut).try, func(why error, panicked any) {
+	return openOrRefuse(w, shownThenRun, s.scale.handingBack(secondAttemptFor(l, errOut).try), func(why error, panicked any) {
 		sentence := refusal(causeFrom(said.String(), panicked))
 		fmt.Fprintln(errOut, sentence)
 		body := sentence

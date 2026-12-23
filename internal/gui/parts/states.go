@@ -76,19 +76,21 @@ func (r *trackRenderer) Destroy()                     {}
 // Fold is a card whose body can be put away: the head names it, says in one
 // line what is inside when it is closed, and carries the sign that it opens.
 // The head is pressed to open and close it, and what was typed in the body
-// stays there while it is put away.
+// stays there while it is put away. closedLine is asked for that line each time
+// the head is drawn, because what is inside changes: after a change of it,
+// Refresh the fold.
 //
 // The room inside the card is the room of a card - InsetCard round it, GapRow
 // between the head and the body - but the head's part of it is the head's,
 // so the band lit under the pointer is the whole of the card's top.
-func Fold(title, closedLine string, open bool, body ...fyne.CanvasObject) *Pressable {
+func Fold(title string, closedLine func() string, open bool, body ...fyne.CanvasObject) *Pressable {
 	inside := Inset(look.InsetCard, 0, look.InsetCard, look.InsetCard, Stack(look.GapRow, body...))
 	return NewPressable(func(s State, open bool) (fyne.CanvasObject, fyne.CanvasObject) {
 		card := canvas.NewRectangle(look.Colour(look.Surface))
 		card.CornerRadius = look.RadiusCard
 		card.StrokeColor = look.Colour(look.EdgeCard)
 		card.StrokeWidth = look.Hairline
-		return card, foldHead(title, closedLine, s, open)
+		return card, foldHead(title, closedLine(), s, open)
 	}, inside, open)
 }
 
@@ -140,7 +142,8 @@ func mutedSign(icon fyne.Resource, size float32) fyne.CanvasObject {
 	return sign
 }
 
-// MenuItem is one choice of a menu: a name and a line saying what it is for.
+// MenuItem is one choice of a menu: a name and a line saying what it is for,
+// or the name alone.
 type MenuItem struct {
 	Name, Note string
 }
@@ -187,7 +190,11 @@ func menuRow(it MenuItem) func(State, bool) (fyne.CanvasObject, fyne.CanvasObjec
 		case Rest, Disabled:
 			// no face
 		}
-		return face, PadXY(look.InsetCell, look.GapInline, Stack(0, Text(Strong, it.Name), Para(CaptionMuted, it.Note)))
+		said := []fyne.CanvasObject{Clip(Strong, it.Name)}
+		if it.Note != "" {
+			said = append(said, Para(CaptionMuted, it.Note))
+		}
+		return face, PadXY(look.InsetCell, look.GapInline, Stack(0, said...))
 	}
 }
 

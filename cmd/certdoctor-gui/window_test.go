@@ -45,7 +45,7 @@ func testWindow(t *testing.T) (*window, *held, *time.Time) {
 	w := test.NewTempWindow(t, nil)
 	h := &held{}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	win := newWindow(w, nil, "0.1.0", false, h)
+	win := newWindow(w, nil, "0.1.0", testSetup(), h)
 	win.wait = h.wait
 	win.now = func() time.Time { return now }
 	win.present = func(string) bool { return false }
@@ -183,7 +183,7 @@ func TestCancelLeavesTheRunAndDropsItsAnswer(t *testing.T) {
 func TestClosingTheWindowEndsTheRun(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(look.Theme())
 	h := &held{}
-	win := newWindow(test.NewWindow(nil), nil, "0.1.0", false, h)
+	win := newWindow(test.NewWindow(nil), nil, "0.1.0", testSetup(), h)
 	win.wait = h.wait
 	win.form.Address.SetText("https://example.com")
 	win.diagnose()
