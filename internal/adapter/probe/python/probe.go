@@ -189,21 +189,7 @@ func (m machine) place(store *report.TrustStore, a answer) {
 		return
 	}
 	store.StoreForm = report.StoreFile
-	store.StorePath = m.spelled(*a.CAFile)
-}
-
-// spelled is a file this interpreter reads, written as the platform store's row
-// writes it when it is that row's file after links - so the rows are counted as
-// one store, and hand a person one command.
-func (m machine) spelled(path string) string {
-	if m.platform != "linux" {
-		return path
-	}
-	if platform, _, _ := probe.FirstBundle(m.source, probe.LinuxBundles); platform != "" &&
-		probe.IdentityKey(m.resolve, platform) == probe.IdentityKey(m.resolve, path) {
-		return platform
-	}
-	return path
+	store.StorePath = probe.AsPlatformSpells(m.source, m.resolve, m.platform, *a.CAFile)
 }
 
 // directories are the hashed directories this interpreter's OpenSSL looks in -

@@ -11,6 +11,7 @@ cards:
   - /guides/curl-ca-bundle
   - /guides/node-extra-ca-certs
   - /guides/python-pip-certificates
+  - /guides/azure-cli-gcloud-conda-aws-certificates
   - /guides/windows-certificate-store
   - /guides/linux-ca-bundle
   - /guides/tls-inspection-corporate-proxy

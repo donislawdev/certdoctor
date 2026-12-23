@@ -221,6 +221,28 @@ var variables = []string{
 	// quoted from it.
 	"AWS_CA_BUNDLE",
 
+	// Three switches that turn a certificate check off, each read in the program's
+	// own source 2026-12-23 and measured the same day with probe S48. L0 reports
+	// the setting, and L5 names it on the row of the program - ADR183, decided by
+	// the owner 2026-12-23.
+	//
+	// AZURE_CLI_DISABLE_CONNECTION_VERIFICATION switches it off for the Azure CLI
+	// when it holds anything at all, "0" among it -
+	// https://github.com/Azure/azure-cli/blob/dev/src/azure-cli-core/azure/cli/core/util.py,
+	// should_disable_connection_verify.
+	"AZURE_CLI_DISABLE_CONNECTION_VERIFICATION",
+	// CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION is gcloud's property
+	// auth/disable_ssl_validation as a variable, by the rule every property of
+	// gcloud follows -
+	// https://docs.cloud.google.com/sdk/docs/properties#setting_properties_using_environment_variables.
+	// It decides only where REQUESTS_CA_BUNDLE and CURL_CA_BUNDLE are not set.
+	"CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION",
+	// CONDA_SSL_VERIFY is Conda's ssl_verify as a variable, which wins over every
+	// .condarc: false, the path of a list of authorities, or truststore -
+	// https://docs.conda.io/projects/conda/en/stable/user-guide/configuration/settings.html
+	// and base/context.py of https://github.com/conda/conda.
+	"CONDA_SSL_VERIFY",
+
 	// Kubernetes, "Accessing the Kubernetes API from a Pod", read 2026-08-04:
 	// https://github.com/kubernetes/website/blob/main/content/en/docs/tasks/run-application/access-api-from-pod.md
 	//

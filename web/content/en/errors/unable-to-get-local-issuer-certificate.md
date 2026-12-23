@@ -44,6 +44,7 @@ Add the root to the list the failing program reads, with the command its row pri
 - git - [Git and SSL certificates](/guides/git-ssl-certificate/)
 - curl - [curl and its CA bundle](/guides/curl-ca-bundle/)
 - Python and pip - [Python and pip certificates](/guides/python-pip-certificates/)
+- the Azure CLI, gcloud, Conda and the AWS CLI - [their own lists of authorities](/guides/azure-cli-gcloud-conda-aws-certificates/)
 - Node.js, npm, yarn and pnpm - [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/)
 
 If the root is your company's, [TLS inspection](/guides/tls-inspection-corporate-proxy/) says how to get the right certificate.

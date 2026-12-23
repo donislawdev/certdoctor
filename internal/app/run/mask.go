@@ -284,7 +284,9 @@ func maskServer(r *redact.Redaction, server report.ProxyServer) report.ProxyServ
 // one. Neither arrived from the machine being diagnosed, so there is nothing
 // here that masking could protect - and replacing our own vocabulary with a
 // pseudonym would take the sentence a reader pastes into a ticket.
-func maskStackDivergence(*redact.Redaction, *report.Finding) {}
+func maskStackDivergence(*redact.Redaction, *report.Finding) {
+	// Nothing in it came from the machine, so nothing is masked.
+}
 
 // maskSigningAuthority masks the borrowed names and leaves the evidence alone.
 //
@@ -504,7 +506,9 @@ func maskBetween(r *redact.Redaction, command string, placeholders []string) str
 // of them is a decision. The guard walking this map against the registry turned
 // red the moment the third kind was declared, which is the whole point of it -
 // and answering that with silence would waste the guard.
-func maskTCPConnect(*redact.Redaction, *report.Finding) {}
+func maskTCPConnect(*redact.Redaction, *report.Finding) {
+	// An address stays as it is, so nothing is masked.
+}
 
 func maskEnvironmentVariable(r *redact.Redaction, finding *report.Finding) {
 	variable := *finding.EnvironmentVariable

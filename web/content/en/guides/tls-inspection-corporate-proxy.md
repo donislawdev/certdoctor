@@ -40,4 +40,5 @@ Then use the commands the trust matrix printed for each store that refuses.
 | git | [Git and SSL certificates](/guides/git-ssl-certificate/) |
 | Node.js, npm, yarn, pnpm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
 | Python, pip | [Python and pip certificates](/guides/python-pip-certificates/) |
+| Azure CLI, gcloud, Conda, AWS CLI | [Azure CLI, gcloud, Conda and AWS CLI certificates](/guides/azure-cli-gcloud-conda-aws-certificates/) |
 | Docker images, Linux | [The Linux CA bundle](/guides/linux-ca-bundle/) |

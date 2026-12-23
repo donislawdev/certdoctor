@@ -1,7 +1,6 @@
 package node
 
 import (
-	"context"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -70,10 +69,10 @@ func machineWith(installed ...release) npmMachine {
 
 // managersOf is what the rows of one machine are written from.
 func managersOf(m npmMachine, env Environment, chain [][]byte, nodes ...string) managerRun {
-	env.ExtraCACerts, _ = variablesLookup(env.Variables, env.Platform)("NODE_EXTRA_CA_CERTS")
+	env.ExtraCACerts, _ = probe.VariablesLookup(env.Variables, env.Platform)("NODE_EXTRA_CA_CERTS")
 	env.Target = probe.Target{URL: "https://registry.test:8443/"}
 	ports := m.ports()
-	run := managerRun{ctx: context.Background(), ports: ports, env: env, reading: newConfigReading(ports, env),
+	run := managerRun{ports: ports, env: env, asked: askingAgain(ports, chain), reading: newConfigReading(ports, env),
 		chain: chain, now: atNoon()}
 	for _, instance := range nodes {
 		run.nodes = append(run.nodes, aNodeRow(instance))

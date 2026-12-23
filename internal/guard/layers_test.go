@@ -388,6 +388,10 @@ var intraLayerEdges = map[string][]string{
 	// rule for telling two files apart - ADR170. It starts nothing and reads
 	// nothing: its rows take the answer of this account's store.
 	"internal/adapter/probe/dotnet": {"internal/adapter/file", "internal/adapter/probe"},
+	// carrier consumes the same walk over PATH, the same readers of settings and
+	// both anchor rules of the shared verifier - ADR183. It starts nothing: which
+	// list a program reads is decided by files and variables alone.
+	"internal/adapter/probe/carrier": {"internal/adapter/file", "internal/adapter/probe"},
 	// The platform store on Linux is a bundle and the directories beside it -
 	// ADR104 - read through the same file port and judged by the same shared
 	// verifier as the three above. Windows asks crypt32 and uses neither.

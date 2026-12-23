@@ -77,6 +77,10 @@ func collectTools() toolFacts {
 	return t
 }
 
+// insideTheNetwork is an address a company keeps to itself, which an entry can
+// cover by a range.
+const insideTheNetwork = "https://10.1.2.3/"
+
 // noProxyExamples are the lists and addresses the website asks the NO_PROXY
 // tester about: the ways people write an entry, each beside an address it is
 // meant to cover, and the two local names. The answers are the tool's, so when
@@ -89,9 +93,9 @@ var noProxyExamples = []struct{ list, address string }{
 	{"*.example.com", "https://api.example.com/"},
 	{"*", "https://api.example.com/"},
 	{"example.com:8443", "https://example.com:8443/"},
-	{"10.0.0.0/8", "https://10.1.2.3/"},
-	{"0.0.0.0/0", "https://10.1.2.3/"},
-	{"10.*", "https://10.1.2.3/"},
+	{"10.0.0.0/8", insideTheNetwork},
+	{"0.0.0.0/0", insideTheNetwork},
+	{"10.*", insideTheNetwork},
 	{"169.254.169.254", "http://169.254.169.254/"},
 	{"localhost", "http://127.0.0.1:8080/"},
 	{"127.0.0.1", "http://localhost:8080/"},

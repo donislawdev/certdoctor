@@ -38,25 +38,8 @@ const (
 // as is the same machine read for yarn or pnpm. Their ~ is os.homedir(), where
 // npm's is HOME first on every platform.
 func (r configReading) as(program string) configReading {
-	r.program, r.home = program, systemHome(r.lookup, r.platform)
+	r.program, r.home = program, probe.AccountHome(r.lookup, r.platform)
 	return r
-}
-
-// systemHome is os.homedir() of node - USERPROFILE on Windows and HOME elsewhere,
-// uv_os_homedir in libuv's src/win/util.c and src/unix/core.c, read 2026-12-21 at
-// https://github.com/libuv/libuv/tree/v1.x/src. Without HOME it is the account's
-// entry in the password database, which this program does not read. Empty when it
-// is not known, or names no one place.
-func systemHome(lookup func(string) (string, bool), platform string) string {
-	name := "HOME"
-	if platform == "windows" {
-		name = "USERPROFILE"
-	}
-	home, _ := lookup(name)
-	if !absolute(home, platform) {
-		return ""
-	}
-	return home
 }
 
 // homeless is why a program whose files are under the home directory cannot be
@@ -74,7 +57,7 @@ func (r configReading) fromTheStart(what, text string) string {
 // names one place whatever directory the program is started in. A reader cleans
 // the path it opens, as placed and under do.
 func (r configReading) onePlace(variable, path string) string {
-	if path == "" || absolute(path, r.platform) {
+	if path == "" || probe.NamesOnePlace(path, r.platform) {
 		return ""
 	}
 	return r.fromTheStart(variable, path)
@@ -132,7 +115,7 @@ func (r configReading) filled(text string) (out string, unset bool, why string) 
 func (r configReading) under(dir, key, text string) (string, string) {
 	slashed := strings.ReplaceAll(text, `\`, "/")
 	switch {
-	case absolute(text, r.platform):
+	case probe.NamesOnePlace(text, r.platform):
 		return filepath.Clean(text), ""
 	case r.platform == "windows" && (strings.HasPrefix(slashed, "/") || strings.Contains(slashed, ":")):
 		return "", fmt.Sprintf("%s is %q, a Windows path this program does not follow", key, text)

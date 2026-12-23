@@ -111,7 +111,11 @@ LABELS = {
     "pip": "pip",
     "dotnet": ".NET",
     "pwsh": "PowerShell 7",
-    "powershell": "Windows PowerShell",
+    "powershell": "PowerShell 5.1",
+    "azure-cli": "Azure CLI",
+    "gcloud": "gcloud",
+    "conda": "Conda",
+    "aws-cli": "AWS CLI",
 }
 
 # The run, cut from the README GIF's recording.

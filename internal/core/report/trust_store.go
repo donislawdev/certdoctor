@@ -409,6 +409,23 @@ func RunsOnNode(runtime string) bool {
 	return runtime == RuntimeNpm || runtime == RuntimeYarn || runtime == RuntimePnpm
 }
 
+// The runtimes of the rows judging what one Azure CLI, one Google Cloud CLI, one
+// Conda and one AWS CLI on PATH trust - ADR183, the names decided by the owner
+// 2026-12-23. Each of them carries a Python and a list of authorities of its own,
+// so none of them is answered by the python row.
+const (
+	RuntimeAzureCLI = "azure-cli"
+	RuntimeGcloud   = "gcloud"
+	RuntimeConda    = "conda"
+	RuntimeAWSCLI   = "aws-cli"
+)
+
+// CondaTruststore is the variant of a conda row whose ssl_verify is set to
+// truststore: conda asks the platform with its own list beside it. The word is
+// the one a pip row has for the same thing, and without it the setting in
+// SelectedBy would read as the name of the file the row judged - ADR183.
+const CondaTruststore = "truststore"
+
 // The two variants of a pip row - ADR112 part 5, carried in Variant by decision
 // of the owner 2026-10-27. They are the list pip trusts, and a command aimed at
 // the wrong one edits a file pip does not read.

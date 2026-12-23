@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -118,7 +119,7 @@ func (r configReading) yarnModern() (trustSettings, string) {
 			return trustSettings{}, elsewhere(v)
 		}
 	}
-	if strings.Contains(file.bodies[yarnNetworks], yarnCAFile) {
+	if strings.Contains(file.Bodies[yarnNetworks], yarnCAFile) {
 		return trustSettings{}, fmt.Sprintf("%s in %s gives some hosts a list of their own, which this program does not match",
 			yarnNetworks, r.modernFile())
 	}
@@ -199,7 +200,7 @@ func (r configReading) modernList(v configValue) (*givenList, string) {
 		return nil, v.said() + ": " + why
 	case unset || text == "":
 		return nil, v.said() + " names no file, and yarn 4 stops on it"
-	case v.from.file == "" && !absolute(text, r.platform):
+	case v.from.file == "" && !probe.NamesOnePlace(text, r.platform):
 		return nil, r.fromTheStart(v.from.variable, text)
 	}
 	path, why := r.under(r.home, v.key, text)

@@ -72,7 +72,7 @@ const (
 func (r managerRun) windowsLauncher(path string, pathDirs []string) launcher {
 	dir := filepath.Dir(path)
 	l := launcher{path: path, dir: filepath.Join(dir, "node_modules", "npm"), node: r.nodeFor(dir, pathDirs)}
-	text, err := readText(r.ports.Source, path)
+	text, err := probe.ReadText(r.ports.Source, path)
 	switch {
 	case err != nil:
 		l.why = fmt.Sprintf("%s could not be read (%v), so which npm it starts is not known", path, err)

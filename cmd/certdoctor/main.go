@@ -32,6 +32,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/adapter/pac"
 	"github.com/donislawdev/certdoctor/internal/adapter/privilege"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe/carrier"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/curl"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/dotnet"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/git"
@@ -589,6 +590,11 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 		paths, runtime.GOOS); programs != nil {
 		probes["dotnet"] = programs
 	}
+	// One probe writes the rows of the Azure CLI, gcloud, Conda and the AWS CLI,
+	// each with a Python and a list of its own, and starts none of them - ADR183.
+	probes[report.RuntimeAzureCLI] = carrier.Probe(carrier.Disk{Source: guarded, Resolve: resolvePath,
+		Files: files, Directories: file.GuardedList(file.LiveList(), resolvePath, nil)}, paths,
+		carrier.Environment{Platform: runtime.GOOS, Variables: os.Environ()}, time.Now)
 	return probes
 }
 

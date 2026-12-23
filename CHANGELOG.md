@@ -8,6 +8,26 @@ This file records only what a person would notice by running the program. Intern
 
 ## [Unreleased]
 
+### Added
+
+- The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI
+  version 2 on PATH. Each of them brings a list of authorities of its own and does not ask this
+  machine's store, so a company root installed in Windows or Linux does not reach them. The row says
+  which file the program reads and which setting chose it, and its command adds the certificate to
+  that file. None of these programs is started. An Azure CLI from pip or Homebrew, and version 1 of
+  the AWS CLI, get a row that says why they were not judged.
+- The Azure CLI with `AZURE_CLI_DISABLE_CONNECTION_VERIFICATION`, gcloud with
+  `auth/disable_ssl_validation` and Conda with `ssl_verify: false` are named as programs that check no
+  certificate.
+- The list of environment variables has three more: `AZURE_CLI_DISABLE_CONNECTION_VERIFICATION`,
+  `CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION` and `CONDA_SSL_VERIFY`.
+
+### Fixed
+
+- When Cert Doctor could not read a line of `.yarnrc`, `.yarnrc.yml` or pnpm's `config.yaml`, the
+  report quoted that line, which could show a token written on it. The report now gives only the
+  line's number. If you shared a report made by 0.4.0 that quotes such a line, look at what it shows.
+
 ## [0.4.0] - 2026-12-23
 
 The trust matrix now covers .NET, PowerShell, npm, yarn, pnpm and WSL distributions, the top line

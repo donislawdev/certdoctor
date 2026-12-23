@@ -8,6 +8,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -140,7 +141,7 @@ func (r configReading) fileList(v configValue, current *givenList) (*givenList, 
 	if why != "" {
 		return nil, why
 	}
-	text, err := readText(r.source, path)
+	text, err := probe.ReadText(r.source, path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist), err == nil && text == "":
 		return current, ""

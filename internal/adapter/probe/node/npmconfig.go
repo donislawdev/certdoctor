@@ -122,7 +122,7 @@ type configReading struct {
 // newConfigReading reads what npm's reading needs of the environment once. The
 // readings of yarn and pnpm are made from it with as.
 func newConfigReading(ports probe.Ports, env Environment) configReading {
-	lookup := variablesLookup(env.Variables, env.Platform)
+	lookup := probe.VariablesLookup(env.Variables, env.Platform)
 	return configReading{program: report.RuntimeNpm, source: ports.Source, resolve: ports.Resolve, variables: env.Variables, lookup: lookup,
 		home: homeOf(lookup, env.Platform), platform: env.Platform}
 }
@@ -263,7 +263,7 @@ const (
 // file the program passes over, and the sentence is why this program cannot say
 // what the other one reads from it.
 func (r configReading) textAt(path string, passed passedOver) (text string, there bool, why string) {
-	text, err := readText(r.source, path)
+	text, err := probe.ReadText(r.source, path)
 	var notRegular *file.NotRegular
 	switch {
 	case errors.Is(err, fs.ErrNotExist),
@@ -299,7 +299,7 @@ func (r configReading) environmentLayer() (configLayer, string) {
 func (r configReading) named(prefix string) configLayer {
 	var found configLayer
 	for _, variable := range r.variables {
-		name, value, ok := splitVariable(variable)
+		name, value, ok := probe.SplitVariable(variable)
 		if ok && len(name) > len(prefix) && strings.EqualFold(name[:len(prefix)], prefix) {
 			found = append(found, configValue{key: name[len(prefix):], value: value, from: origin{variable: name}})
 		}
@@ -313,20 +313,6 @@ func dashed(rest string) string {
 		return rest
 	}
 	return strings.ToLower(rest[:1] + strings.ReplaceAll(rest[1:], "_", "-"))
-}
-
-// splitVariable splits NAME=value. A name is never empty, so the "=" searched
-// for starts at the second byte - Windows keeps variables whose names begin
-// with one.
-func splitVariable(variable string) (string, string, bool) {
-	if variable == "" {
-		return "", "", false
-	}
-	at := strings.IndexByte(variable[1:], '=')
-	if at < 0 {
-		return "", "", false
-	}
-	return variable[:at+1], variable[at+2:], true
 }
 
 // keep files one key into a place if it is one this probe reads, after npm
@@ -366,7 +352,7 @@ func (r configReading) placed(key, text string) (string, string) {
 	if !tilde && r.platform == "windows" {
 		rest, tilde = strings.CutPrefix(text, `~\`)
 	}
-	rooted := absolute(rest, r.platform) || strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
+	rooted := probe.NamesOnePlace(rest, r.platform) || strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, `\`)
 	switch {
 	case tilde && r.home == "":
 		return "", fmt.Sprintf("%s is %q, and the directory %s reads ~ as is not known here", key, text, r.program)
@@ -374,48 +360,10 @@ func (r configReading) placed(key, text string) (string, string) {
 		return "", fmt.Sprintf("%s is %q, a path after ~ that this program does not follow", key, text)
 	case tilde:
 		return filepath.Join(r.home, rest), ""
-	case absolute(text, r.platform):
+	case probe.NamesOnePlace(text, r.platform):
 		return filepath.Clean(text), ""
 	}
 	return "", fmt.Sprintf("%s is %q, which %s resolves against the directory it is started in", key, text, r.program)
-}
-
-// absolute says a path names one place whatever directory npm starts in, by
-// the rules of the platform npm runs on: a drive and a separator, or a UNC
-// path, on Windows, and a leading slash elsewhere.
-func absolute(path, platform string) bool {
-	p := filepath.ToSlash(path)
-	if platform != "windows" {
-		return strings.HasPrefix(p, "/")
-	}
-	drive := len(p) >= 3 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
-	return drive || strings.HasPrefix(p, "//") || strings.HasPrefix(p, `\\`)
-}
-
-// readText reads one whole file through the guarded source.
-func readText(source func(string) (io.ReadCloser, error), path string) (string, error) {
-	reader, err := source(path)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = reader.Close() }()
-	data, err := io.ReadAll(reader)
-	return string(data), err
-}
-
-// variablesLookup reads one variable out of a list of NAME=value the way a
-// process sees them: the first copy of a name, with its case folded on
-// Windows, where a variable's name keeps no case.
-func variablesLookup(variables []string, platform string) func(string) (string, bool) {
-	return func(name string) (string, bool) {
-		for _, variable := range variables {
-			have, value, ok := splitVariable(variable)
-			if ok && (have == name || platform == "windows" && strings.EqualFold(have, name)) {
-				return value, true
-			}
-		}
-		return "", false
-	}
 }
 
 // homeOf is the directory npm's ~ stands for - HOME when it is set and not
@@ -429,7 +377,7 @@ func homeOf(lookup func(string) (string, bool), platform string) string {
 	if home == "" && platform == "windows" {
 		home, _ = lookup("USERPROFILE")
 	}
-	if !absolute(home, platform) {
+	if !probe.NamesOnePlace(home, platform) {
 		return ""
 	}
 	return home

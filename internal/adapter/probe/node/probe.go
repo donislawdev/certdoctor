@@ -38,13 +38,16 @@ func Probe(source file.Source, resolve file.Resolve, start func(withheld ...stri
 		// The deferral's rpm runs through the same runner and loses the same
 		// variables, which a child may always do.
 		ports := probe.Ports{Source: source, Resolve: resolve, Run: start(withheld...)}
+		asked := func(node string, env Environment) report.TrustStore {
+			return storeFor(ctx, ports, node, env, chain, now())
+		}
 		var stores []report.TrustStore
 		for _, binary := range binaries {
-			stores = append(stores, storeFor(ctx, ports, binary, env, chain, now()))
+			stores = append(stores, asked(binary, env))
 		}
 		// THE ROWS OF THE PACKAGE MANAGERS COME FROM HERE, because the row one of
 		// them points at is one of these - ADR173 for npm, ADR177 for yarn and pnpm.
-		managers := managerRun{ctx: ctx, ports: ports, env: env, reading: newConfigReading(ports, env), chain: chain,
+		managers := managerRun{ports: ports, env: env, asked: asked, reading: newConfigReading(ports, env), chain: chain,
 			now: now(), nodes: stores}
 		return append(stores, managers.rows(pathDirs)...), nil
 	}

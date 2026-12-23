@@ -8,7 +8,7 @@ lead: "Przeglądarka działa, curl działa, aplikacja nie. To kilka magazynów z
 
 ## Dlaczego odpowiedzi jest więcej niż jedna
 
-Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą, a npm, yarn i pnpm do wersji 11 ufają tej liście, chyba że ich konfiguracja daje im własną. Python i pip czytają listę, z którą je skonfigurowano. .NET i PowerShell na Windowsie pytają magazyn Windows. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
+Każde środowisko ma własne zdanie o tym, komu ufać. Java trzyma plik `cacerts` w każdej instalacji, a maszyna programisty często ma kilka JDK, z których ktoś naprawił jeden. Git for Windows ma własny pakiet certyfikatów. Node.js jest zbudowany z własną listą, a npm, yarn i pnpm do wersji 11 ufają tej liście, chyba że ich konfiguracja daje im własną. Python i pip czytają listę, z którą je skonfigurowano. Azure CLI, gcloud, Conda i AWS CLI przynoszą własne listy. .NET i PowerShell na Windowsie pytają magazyn Windows. Certyfikat, który firma dodała do magazynu Windows, trafia do części z nich, a do reszty nie, i dlatego jeden program się łączy, a następny nie.
 
 Macierz zaufania zadaje każdemu z nich to samo pytanie o ten sam łańcuch: czy ten magazyn ufa temu, co pokazał serwer?
 
@@ -29,6 +29,7 @@ Jeden wiersz na magazyn, a nie na środowisko:
 | `pnpm` | każdy `pnpm` w PATH, tak samo do pnpm 11. pnpm 12 nie potrzebuje node'a i jest oceniany według magazynu tej maszyny |
 | `python` | każdy Python w PATH, według listy, której ufa jego moduł `ssl` |
 | `pip` | `pip` każdego Pythona, według jego własnej reguły |
+| `azure-cli`, `gcloud`, `conda`, `aws-cli` | każdy Azure CLI, Google Cloud CLI, Conda i AWS CLI w wersji 2 w PATH, według listy, którą ze sobą przynosi, albo pliku wskazanego przez jego ustawienia lub zmienną |
 | `dotnet`, `pwsh`, `powershell` | na Windowsie każdy `dotnet`, PowerShell 7 i Windows PowerShell w PATH, według magazynu Windows tego konta |
 
 Raport wymienia rodziny, o które pytał, więc brakujący wiersz zawsze znaczy, że nikt nie patrzył, a nigdy, że magazyn się zgodził. Na maszynie, na której powstał Cert Doctor, jeden przebieg w listopadzie 2026 przeczytał siedemnaście magazynów, w tym osiem środowisk Javy.
@@ -42,7 +43,7 @@ Magazyn, który odmawia, bo nie zna urzędu certyfikacji, dostaje polecenie, kt�
 | Windows, `LocalMachine` | `certutil -addstore Root "<certificate.pem>"`, wymaga uprawnień administratora |
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, po którym Windows prosi o potwierdzenie |
 | JDK albo JRE | `keytool -importcert` tej samej instalacji do jej własnego `cacerts`, z prawdziwymi ścieżkami |
-| git, curl, pakiet Linuksa, plik CA czytany przez Pythona, pipa, npm, yarna albo pnpm | dopisanie certyfikatu na koniec dokładnie tego pliku: `cat` na Linuksie i macOS, `cmd /c copy /b` na Windowsie |
+| git, curl, pakiet Linuksa, lista Azure CLI, gcloud, Condy albo AWS CLI, plik CA czytany przez Pythona, pipa, npm, yarna albo pnpm | dopisanie certyfikatu na koniec dokładnie tego pliku: `cat` na Linuksie i macOS, `cmd /c copy /b` na Windowsie |
 | dystrybucja WSL | jedna linia uruchamiana w Windowsie, która dodaje certyfikat do pakietu dystrybucji i zostawia kopię w folderze, z którego ten pakiet jest odbudowywany |
 | node | `NODE_USE_SYSTEM_CA=1`, gdy własna lista systemu domknęłaby łańcuch, w przeciwnym razie dopisanie do pliku wskazanego przez `NODE_EXTRA_CA_CERTS` albo ustawienie tej zmiennej |
 | Python na Windowsie | magazyn Windows tego konta, bo stamtąd pochodzi jego lista |
@@ -99,6 +100,23 @@ pnpm 12 odrzuca też serwer, którego własny certyfikat mówi, że jest urzęde
 
 Część z nich dostaje wiersz, który mówi, dlaczego nie zostały ocenione: yarn 2 i 3, pnpm uruchamiany przez Corepack, bo ten uruchamia wersję wskazaną przez każdy projekt, pnpm z listą ustawioną tylko dla rejestru, który diagnozujesz, oraz każdy z nich, którego `ca` ustawiono tam, gdzie Cert Doctor go nie czyta, na przykład w zmiennej albo w `config.yaml` pnpm 11. yarn uruchamiany przez Corepack jest oceniany, gdy nic ustawionego na tej maszynie nie sprawiłoby, że jego wersje odpowiedzą różnie. Pliki projektu nie są czytane z tego samego powodu co w npm.
 
+## Jak czytane są Azure CLI, gcloud, Conda i AWS CLI
+
+Każdy z tych programów przynosi własnego Pythona i listę urzędów w swojej instalacji, a magazynu tej maszyny sam z siebie nie pyta. Cert Doctor znajduje instalację po programie z PATH, czyta jej pliki i ustawienia i żadnego z nich nie uruchamia. Plik wskazany przez jedno z tych ustawień zastępuje listę programu, a gdy ustawiono kilka, wygrywa pierwsze w wierszu:
+
+| Program | Co wskazuje inną listę |
+|---|---|
+| Azure CLI | `REQUESTS_CA_BUNDLE`, potem `CURL_CA_BUNDLE` |
+| gcloud | `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, potem właściwość `core/custom_ca_certs_file`. Gdy proxy ustawiono we właściwościach samego gcloud, te dwie zmienne nic nie robią |
+| Conda | `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, potem `ssl_verify` z `CONDA_SSL_VERIFY` albo z pliku `.condarc` |
+| AWS CLI w wersji 2 | `AWS_CA_BUNDLE`, `ca_bundle` używanego profilu, potem `REQUESTS_CA_BUNDLE` |
+
+Conda z `ssl_verify` ustawionym na `truststore` pyta system operacyjny obok swojej listy, a jej wiersz mówi `truststore`. Na Windowsie, gdy jej własna lista odmawia, wiersz wskazuje magazyn Windows tego konta.
+
+Polecenie dopisuje certyfikat do pliku, który czyta program. Gdy to jego własna lista, aktualizacja programu zapisuje ją od nowa bez certyfikatu, i wiersz to mówi. Strona [Certyfikaty Azure CLI, gcloud, Condy i AWS CLI](/guides/azure-cli-gcloud-conda-aws-certificates/) mówi, jak utrzymać tę zmianę.
+
+Część z nich dostaje wiersz, który mówi, dlaczego nie zostały ocenione: Azure CLI z pipa albo z Homebrew, AWS CLI w wersji 1 i każdy z nich z pakietem, przez który jego Python pyta system operacyjny, na przykład `pip-system-certs`. Plik z danymi logowania AWS też może wskazać `ca_bundle`. Cert Doctor nigdy go nie otwiera, bo są w nim tajne klucze, i polecenie w wierszu to mówi.
+
 ## Gdy program niczego nie sprawdza
 
 Program można ustawić tak, żeby przyjmował każdy certyfikat, jaki wyśle serwer. Jego połączenie działa wtedy także przez podrobiony serwer, więc nie jest to magazyn, który się zgadza. Wiersz takiego programu mówi `checks no certificate`, nazywa ustawienie i miejsce, w którym je ustawiono, i nie niesie polecenia, bo żaden magazyn niczego za niego nie rozstrzyga. Cert Doctor czyta te ustawienia:
@@ -110,6 +128,9 @@ Program można ustawić tak, żeby przyjmował każdy certyfikat, jaki wyśle se
 | npm | `strict-ssl` ustawione na false w pliku `.npmrc` albo w zmiennej `npm_config_strict_ssl`. `NODE_TLS_REJECT_UNAUTHORIZED=0` nie dociera do npm, który sam prosi o sprawdzenie |
 | yarn, pnpm | ustawienia z ostatniej kolumny tabeli wyżej. `NODE_TLS_REJECT_UNAUTHORIZED=0` do nich też nie dociera |
 | pip | `trusted-host` w pliku konfiguracji pipa albo `PIP_TRUSTED_HOST`, gdy nazywa serwer, który diagnozujesz |
+| Azure CLI | `AZURE_CLI_DISABLE_CONNECTION_VERIFICATION` z dowolnym tekstem, także `0` i `false` |
+| gcloud | właściwość `auth/disable_ssl_validation` albo `CLOUDSDK_AUTH_DISABLE_SSL_VALIDATION`, gdy nie ustawiono ani `REQUESTS_CA_BUNDLE`, ani `CURL_CA_BUNDLE` |
+| Conda | `ssl_verify` ustawione na false albo `CONDA_SSL_VERIFY`, gdy nie ustawiono żadnej z tych dwóch zmiennych |
 | curl | `insecure` w pliku konfiguracji curla, na przykład `.curlrc`, gdy nic innego w tym pliku nie może tego zmienić |
 
 Zdanie warstwy liczy te programy osobno od magazynów. Gdy nic innego nie jest źle, zdanie na górze raportu nazywa pierwszy z nich po „but”.
