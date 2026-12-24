@@ -12,8 +12,8 @@ import (
 // and nowhere else, so there is nothing to compare with after it is closed.
 //
 // WHAT IS COMPARED IS WHAT THE REPORT CONCLUDED - the status of the result and
-// of each layer, the answer of each trust store, and which certificate the
-// server sent. Its sentences are not: they carry times and counts, so two runs
+// of each layer, the answer of each trust store, which way each program goes,
+// and which certificate the server sent. Its sentences are not: they carry times and counts, so two runs
 // that found the same thing seldom say it in the same words, and a list of
 // those would hide the one line a person ran the diagnosis again for. The one
 // exception is Reason.
@@ -24,6 +24,8 @@ type Changes struct {
 	Was, Is Verdict
 	Layers  []LayerChange
 	Stores  []StoreChange
+	// Programs are the ones that go to the server another way than before.
+	Programs []ProgramChange
 	// Leaf is the server's own certificate then and now, or nil when it is
 	// the same one or a run did not get one.
 	Leaf *LeafChange
@@ -32,8 +34,9 @@ type Changes struct {
 	// refuses is another problem with the same FAIL.
 	Reason bool
 	// Variable is the kind of command that both runs gave for a store that
-	// still does not trust the server, when it is one whose effect this window
-	// cannot see - so it may have been run and have worked.
+	// still does not trust the server, or for a program that still goes past the
+	// proxy, when it is one whose effect this window cannot see - so it may have
+	// been run and have worked.
 	Variable VariableCommand
 }
 
@@ -75,7 +78,7 @@ const (
 )
 
 // accountCommand and shellCommand open the two commands that set a variable.
-// Copies of how internal/core/trust writes them, held equal to its own by a
+// Copies of report.SetForAccount and report.SetForShell, held equal to them by a
 // guard that reads both (internal/guard/window_test.go).
 const (
 	accountCommand = "setx "
@@ -100,6 +103,10 @@ func Compare(was, is Report) Changes {
 	then, now := was.stores(), is.stores()
 	if len(then) > 0 && len(now) > 0 {
 		c.Stores, c.Variable = compareStores(asked(then, now), asked(now, then))
+	}
+	programs, variable := comparePrograms(was.programs(), is.programs())
+	if c.Programs = programs; variable != NoVariable {
+		c.Variable = variable
 	}
 	if a, b := was.leaf(), is.leaf(); a != nil && b != nil && a.Fingerprint != b.Fingerprint {
 		c.Leaf = &LeafChange{Was: *a, Is: *b}
@@ -172,7 +179,7 @@ func compareStores(was, is []Store) ([]StoreChange, VariableCommand) {
 		if there && earlier.Trust != s.Trust || !there && s.Trust != TrustNotAssessed {
 			changes = append(changes, StoreChange{Runtime: s.Runtime, Instance: s.Instance, Was: earlier.Trust, Is: s.Trust, New: !there})
 		}
-		if kind := s.variableCommand(); s.Trust != TrustYes && kind == earlier.variableCommand() && kind != NoVariable {
+		if kind := variableCommand(s.Command); s.Trust != TrustYes && kind == variableCommand(earlier.Command) && kind != NoVariable {
 			variable = kind
 		}
 	}
@@ -184,13 +191,13 @@ func compareStores(was, is []Store) ([]StoreChange, VariableCommand) {
 	return changes, variable
 }
 
-// variableCommand is whether the store's command sets a variable, and which
+// variableCommand is whether a command of the report sets a variable, and which
 // of the two does it.
-func (s Store) variableCommand() VariableCommand {
+func variableCommand(command string) VariableCommand {
 	switch {
-	case strings.HasPrefix(s.Command, accountCommand):
+	case strings.HasPrefix(command, accountCommand):
 		return ForAccount
-	case strings.HasPrefix(s.Command, shellCommand):
+	case strings.HasPrefix(command, shellCommand):
 		return ForShell
 	}
 	return NoVariable
@@ -221,10 +228,10 @@ func (r Report) leaf() *Certificate {
 // ResultChanged is whether the status of the whole result is another one.
 func (c Changes) ResultChanged() bool { return c.Was.Status != c.Is.Status }
 
-// Count is how many things changed: the result, each layer, each store, the
-// certificate, and the reason when it is all that did.
+// Count is how many things changed: the result, each layer, each store, each
+// program, the certificate, and the reason when it is all that did.
 func (c Changes) Count() int {
-	n := len(c.Layers) + len(c.Stores)
+	n := len(c.Layers) + len(c.Stores) + len(c.Programs)
 	if c.ResultChanged() {
 		n++
 	}

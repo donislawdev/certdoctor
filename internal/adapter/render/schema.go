@@ -231,17 +231,7 @@ var schema = object(map[string]node{
 				// The one object in this document describing something a person
 				// EXECUTES. Null is the ordinary answer and means there is
 				// nothing honest to say, never that nobody looked.
-				"fix": nullable(object(map[string]node{
-					"command": text(),
-					// Never null. Empty says the command is ready to paste;
-					// anything in it names a part the person must replace.
-					"placeholders":       array(text()),
-					"requires_elevation": boolean(),
-					// Set exactly when requires_elevation is true - docs/20 rule
-					// 5 wants the reason known before the command runs.
-					"elevation": nullable(text()),
-					"caveat":    nullable(text()),
-				})),
+				"fix": fixNode(),
 			})),
 			// The sixth body, and at most one row per run carries it: who
 			// signed the leaf, and how widely the stores on this machine hold
@@ -299,30 +289,11 @@ var schema = object(map[string]node{
 				// Null means this place was not read; an empty array means it was
 				// read and names no proxy - ADR20, and here that is the one
 				// distinction the whole layer exists to keep.
-				"servers": nullable(array(object(map[string]node{
-					// Empty when the entry is the default for every protocol
-					// without one of its own, which is a real state and not a
-					// gap.
-					"protocol": text(),
-					// Empty when the entry did not say. It is NOT the protocol
-					// above: an https request through a proxy spoken to over
-					// http is the ordinary CONNECT case.
-					"scheme":  text(),
-					"address": text(),
-					// Never the credential itself - ADR89. The fact that one was
-					// carried is half the answer to a 407 and the half that can
-					// be said out loud.
-					"carried_credentials": boolean(),
-				}))),
+				"servers": nullable(array(proxyServerNode())),
 				// Which entry applies to THIS target, or null when none does.
 				// A consumer branching on the proxy in use reads this rather
 				// than guessing from the list.
-				"selected": nullable(object(map[string]node{
-					"protocol":            text(),
-					"scheme":              text(),
-					"address":             text(),
-					"carried_credentials": boolean(),
-				})),
+				"selected": nullable(proxyServerNode()),
 				// The exception list as this place holds it, and bypass_set is
 				// what keeps "no list" apart from "a list excusing nothing".
 				// Under --redact the text is withheld outright rather than
@@ -474,6 +445,34 @@ var schema = object(map[string]node{
 				// settle; an empty array says there is nothing to add.
 				"caveats": array(text()),
 			})),
+			// The eleventh body: ONE PROGRAM on PATH, whether it goes to this
+			// target through a proxy, and what decides it - ADR191.
+			"program_route": nullable(object(map[string]node{
+				"program": text(),
+				"path":    text(),
+				// One of proxy, direct, undetermined.
+				"route": text(),
+				// Null when the route is undetermined, and otherwise one of
+				// own_settings, environment, system_settings,
+				// configuration_script, nothing.
+				"decided_by":   nullable(text()),
+				"setting":      nullable(text()),
+				"setting_file": nullable(text()),
+				// Null on every route but proxy.
+				"proxy": nullable(proxyServerNode()),
+				// The proxy this machine names for the target while the program
+				// connects to the server itself. A consumer looking for the
+				// programs a proxy misses reads this member.
+				"goes_past": nullable(object(map[string]node{
+					"named_by": text(),
+					"variable": nullable(text()),
+					"server":   proxyServerNode(),
+				})),
+				// Set exactly when the route is undetermined.
+				"detail":  nullable(text()),
+				"caveats": array(text()),
+				"fix":     fixNode(),
+			})),
 		}))),
 	})),
 	"notes": array(object(map[string]node{
@@ -484,6 +483,38 @@ var schema = object(map[string]node{
 		"detail": text(),
 	})),
 })
+
+// fixNode is a command, or the null that says there is none.
+func fixNode() node {
+	return nullable(object(map[string]node{
+		"command": text(),
+		// Never null. Empty says the command is ready to paste; anything in it
+		// names a part the person must replace.
+		"placeholders":       array(text()),
+		"requires_elevation": boolean(),
+		// Set exactly when requires_elevation is true - docs/20 rule 5 wants the
+		// reason known before the command runs.
+		"elevation": nullable(text()),
+		"caveat":    nullable(text()),
+	}))
+}
+
+// proxyServerNode is one proxy.
+func proxyServerNode() node {
+	return object(map[string]node{
+		// Empty when the entry is the default for every protocol without one of
+		// its own, which is a real state and not a gap.
+		"protocol": text(),
+		// Empty when the entry did not say. It is NOT the protocol above: an
+		// https request through a proxy spoken to over http is the ordinary
+		// CONNECT case.
+		"scheme":  text(),
+		"address": text(),
+		// Never the credential itself - ADR89. The fact that one was carried is
+		// half the answer to a 407 and the half that can be said out loud.
+		"carried_credentials": boolean(),
+	})
+}
 
 // kind is the JSON type a node accepts.
 type kind uint8

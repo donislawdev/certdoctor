@@ -19,10 +19,12 @@ const (
 	ChangesStill  Key = "changes.still"
 	ChangesGained Key = "changes.gained"
 	ChangesLost   Key = "changes.lost"
-	ChangesReason Key = "changes.reason"
-	ChangesSent   Key = "changes.sent"
-	ChangesListed Key = "changes.listed"
-	ChangesNone   Key = "changes.none"
+	// ChangesThrough takes how many programs went past the proxy and do not now.
+	ChangesThrough Key = "changes.through"
+	ChangesReason  Key = "changes.reason"
+	ChangesSent    Key = "changes.sent"
+	ChangesListed  Key = "changes.listed"
+	ChangesNone    Key = "changes.none"
 	// A command that sets a variable the run may not have been given.
 	ChangesAccount Key = "changes.account"
 	ChangesShell   Key = "changes.shell"
@@ -44,14 +46,15 @@ var changes = map[Key]string{
 	ChangesSince: "Compared with the run at %s.",
 	ChangesRail:  "Changes: %d, since %s",
 
-	ChangesResult: "The result went from %s to %s.",
-	ChangesStill:  "The result is still %s.",
-	ChangesGained: "Trust stores that now trust this server: %d.",
-	ChangesLost:   "Trust stores that no longer trust this server: %d.",
-	ChangesReason: "The result is still %s, but the report explains it differently.",
-	ChangesSent:   "The server sent another certificate.",
-	ChangesListed: "Listed under What changed: %d.",
-	ChangesNone:   "Nothing changed: every layer and every trust store has the same result.",
+	ChangesResult:  "The result went from %s to %s.",
+	ChangesStill:   "The result is still %s.",
+	ChangesGained:  "Trust stores that now trust this server: %d.",
+	ChangesLost:    "Trust stores that no longer trust this server: %d.",
+	ChangesThrough: "Programs that now go through the proxy: %d.",
+	ChangesReason:  "The result is still %s, but the report explains it differently.",
+	ChangesSent:    "The server sent another certificate.",
+	ChangesListed:  "Listed under What changed: %d.",
+	ChangesNone:    "Nothing changed: every layer and every trust store has the same result, and every program goes to the server the same way.",
 	ChangesAccount: "If you ran a setx command, close Cert Doctor and open it again before you check: " +
 		"this window may still have the old value.",
 	ChangesShell: "If you ran an export command, only the terminal you typed it in has the variable. " +

@@ -1,0 +1,81 @@
+# CodeQL over the Go code, the Python scripts and the workflows, on one machine.
+#
+# WHY A FILE AND NOT THE DEFAULT SETUP in the repository's settings, which ran
+# this until 2026-12-24: the default setup takes a machine for each language, so
+# every pull request held three and every merge three more, and that number is
+# not a setting. The languages, the extended set of queries and the weekly run
+# are the ones it had.
+#
+# THE RESULTS ARE SENT ONE LANGUAGE AT A TIME, each under the category the
+# default setup used. The analyze step can send them itself, and it refuses to
+# when one job analyses more than one language: they would all carry the same
+# category (src/upload-lib.ts of codeql-action v4.39.7, read 2026-12-24).
+#
+# On main as well, although a merge brings the files the pull request had. What
+# the security page shows, and what a pull request is compared with, is the
+# newest analysis of main.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # With the window's headers, so its packages are analysed as they compile.
+      - name: set up go
+        uses: ./.github/actions/go
+        with:
+          cache: codeql
+      # Released 2026-12-14, the newest that day per the project's tags. MIT, a CI
+      # tool that never reaches a user.
+      - name: start CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions, go, python
+          queries: security-extended
+      - name: build the Go code for it
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - name: analyse
+        id: analyse
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: never
+          output: ${{ runner.temp }}/codeql
+      - name: send the results for Go
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/codeql/go.sarif
+          category: /language:go
+      - name: send the results for Python
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/codeql/python.sarif
+          category: /language:python
+      - name: send the results for the workflows
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/codeql/actions.sarif
+          category: /language:actions

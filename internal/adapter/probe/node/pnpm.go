@@ -51,21 +51,9 @@ func (r managerRun) pnpmRow(l launcher) report.TrustStore {
 // counts for nothing, because pnpm reads the files cafile names before it adds
 // that place.
 func (r configReading) pnpm10(node string, target probe.Target) (trustSettings, string) {
-	variables, why := r.pnpm10Variables()
+	places, why := r.pnpm10Places(node)
 	if why != "" {
 		return trustSettings{}, why
-	}
-	files, why := r.pnpm10Files(node, variables)
-	if why != "" {
-		return trustSettings{}, why
-	}
-	places := []configLayer{variables}
-	for _, file := range files {
-		layer, why := r.pnpmLayer(file, false)
-		if why != "" {
-			return trustSettings{}, why
-		}
-		places = append(places, layer)
 	}
 	if why := r.perRegistry(target, places...); why != "" {
 		return trustSettings{}, why
@@ -77,6 +65,27 @@ func (r configReading) pnpm10(node string, target probe.Target) (trustSettings, 
 	cafile, _ := firstOf(keyCAFile, places[:len(places)-1]...)
 	ca, _ := firstOf("ca", places...)
 	return r.cafileThenCA(cafile, ca, missing)
+}
+
+// pnpm10Places is the variables and the files, highest first.
+func (r configReading) pnpm10Places(node string) ([]configLayer, string) {
+	variables, why := r.pnpm10Variables()
+	if why != "" {
+		return nil, why
+	}
+	files, why := r.pnpm10Files(node, variables)
+	if why != "" {
+		return nil, why
+	}
+	places := []configLayer{variables}
+	for _, file := range files {
+		layer, why := r.pnpmLayer(file, false)
+		if why != "" {
+			return nil, why
+		}
+		places = append(places, layer)
+	}
+	return places, ""
 }
 
 // pnpm10Files is the user's file, the global one and rc.
@@ -109,7 +118,7 @@ func (r configReading) pnpm10Variables() (configLayer, string) {
 	var layer configLayer
 	for _, v := range r.named("npm_config_") {
 		key := dashed(v.key)
-		if v.value == "" || !decides(key) && !strings.HasPrefix(key, "//") {
+		if v.value == "" || !r.reads(key) && !strings.HasPrefix(key, "//") {
 			continue
 		}
 		raw, _ := v.value.(string)
@@ -175,7 +184,7 @@ func (r configReading) pnpmLayer(path string, lossy bool) (configLayer, string) 
 			}
 		}
 		switch {
-		case why != "" && (!lossy || aboutTrust(e.key)):
+		case why != "" && (!lossy || r.concerns(e.key)):
 			return nil, fmt.Sprintf("%s in %s: %s", e.key, path, why)
 		case why != "":
 			continue
@@ -191,10 +200,10 @@ func (r configReading) pnpmLayer(path string, lossy bool) (configLayer, string) 
 // the word it becomes is still true or false differs between releases.
 const switchFromVariable = "its value comes from a variable, and whether pnpm reads that as true or false is not known here"
 
-// aboutTrust says a key could be one this program reads - by its name, or
+// concerns says a key could be one this reading is about - by its name, or
 // because a variable in the name could make it one.
-func aboutTrust(key string) bool {
-	return decides(key) || strings.Contains(key, "${") || strings.HasSuffix(key, ":cafile") || strings.HasSuffix(key, ":ca")
+func (r configReading) concerns(key string) bool {
+	return r.reads(key) || strings.Contains(key, "${") || strings.HasSuffix(key, ":cafile") || strings.HasSuffix(key, ":ca")
 }
 
 // brokenQuotes says a value kept its double quotes because what is in them is
@@ -227,11 +236,7 @@ func (r configReading) pnpmDirectory() (string, string) {
 // and getCA. It reads no npm_config_ variable but the ones named below, and no
 // global .npmrc.
 func (r configReading) pnpm11(target probe.Target) (trustSettings, string) {
-	dir, why := r.pnpmDirectory()
-	if why != "" {
-		return trustSettings{}, why
-	}
-	p, why := r.pnpmPlaces(dir, true, func(path string) (configLayer, string) { return r.pnpmLayer(path, true) })
+	p, why := r.pnpm11Places()
 	if why == "" {
 		why = r.perRegistry(target, p.variables, p.auth, p.user)
 	}
@@ -249,6 +254,15 @@ func (r configReading) pnpm11(target probe.Target) (trustSettings, string) {
 	}
 	list, why := r.pnpm11List(p)
 	return trustSettings{list: list}, why
+}
+
+// pnpm11Places is where pnpm 11 keeps its settings.
+func (r configReading) pnpm11Places() (pnpmPlaces, string) {
+	dir, why := r.pnpmDirectory()
+	if why != "" {
+		return pnpmPlaces{}, why
+	}
+	return r.pnpmPlaces(dir, true, func(path string) (configLayer, string) { return r.pnpmLayer(path, true) })
 }
 
 // pnpm11List is the list of the two .npmrc files, or the one cafile names above
@@ -331,7 +345,11 @@ func (r configReading) pnpmPlaces(dir string, tilde bool, read func(string) (con
 	if why != "" {
 		return p, why
 	}
-	if p.settings, why = topOf(settings, text, keyCAFile, "strictSsl", "npmrcAuthFile"); why != "" {
+	asked := []string{keyCAFile, "strictSsl", "npmrcAuthFile"}
+	if r.proxies {
+		asked = append(asked, pnpmProxyNames...)
+	}
+	if p.settings, why = topOf(settings, text, asked...); why != "" {
 		return p, why
 	}
 	user, why := r.pnpmUserFile(p.settings, tilde)

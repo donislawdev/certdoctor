@@ -61,8 +61,9 @@ func TestTheCacheGuardCanFail(t *testing.T) {
 	job := func(name, cache string) string {
 		return "  " + name + ":\n    steps:\n      - uses: ./.github/actions/go\n        with:\n          cache: " + cache + "\n"
 	}
-	workflow := "on: push\njobs:\n" + job("test", "test") + job("linters", "linters")
-	good := map[string]string{goAction: action, ciWorkflow: workflow}
+	workflow := "on:\n  push:\n    branches: [main]\njobs:\n" + job("test", "tests") + job("checks", "checks")
+	reader := "on: workflow_dispatch\njobs:\n" + job("window", "tests")
+	good := map[string]string{goAction: action, ciWorkflow: workflow, releaseWorkflow: reader}
 	if violations := checkCaches(good); len(violations) != 0 {
 		t.Fatalf("the fixture every canary below breaks once is itself refused: %v", violations)
 	}
@@ -71,10 +72,11 @@ func TestTheCacheGuardCanFail(t *testing.T) {
 		{goAction, "steps.name.outputs.key != '' && " + onMain, onMain, "does not wait for the step that names the cache"},
 		{goAction, onMain + "\n", "true\n", "writes a cache on a run that is not a push to main"},
 		{goAction, "        cache: false\n", "", "keeps the cache setup-go shares between jobs"},
-		{ciWorkflow, "cache: linters", "cache: test", "is the name of two jobs' caches"},
+		{ciWorkflow, "cache: checks", "cache: tests", "is the name of two jobs' caches"},
+		{releaseWorkflow, "cache: tests", "cache: window", "reads the cache window, which no job writes"},
 		{ciWorkflow, "./.github/actions/go", "actions/setup-go@abc", "keeps the cache setup-go shares between jobs"},
 	} {
-		files := map[string]string{goAction: good[goAction], ciWorkflow: good[ciWorkflow]}
+		files := map[string]string{goAction: good[goAction], ciWorkflow: good[ciWorkflow], releaseWorkflow: good[releaseWorkflow]}
 		files[c.rel] = strings.Replace(files[c.rel], c.old, c.broken, 1)
 		requireViolation(t, checkCaches(files), c.want)
 	}
@@ -84,20 +86,23 @@ func TestTheCacheGuardCanFail(t *testing.T) {
 var (
 	cacheName = regexp.MustCompile(`(?m)^\s+cache:\s*([A-Za-z0-9-]+)\s*$`)
 	stepItem  = regexp.MustCompile(`(?m)^\s*- (?:name|uses|run|id|if):`)
+	// pushesToMain is a workflow that runs on a push to main, whose jobs are the
+	// ones that write.
+	pushesToMain = regexp.MustCompile(`(?m)^  push:\n    branches: \[main\]$`)
 )
 
-// checkCaches reports a job that keeps another job's cache, a step that sets Go
-// up with the cache every job shares, and a shared action whose caches reach a
-// release or are written by anything but main.
+// checkCaches reports a job that keeps another job's cache, one that reads a
+// cache no job writes, a step that sets Go up with the cache every job shares,
+// and a shared action whose caches reach a release or are written by anything
+// but main.
 func checkCaches(files map[string]string) []Violation {
 	var violations []Violation
 	at := func(rel, detail string) { violations = append(violations, Violation{rel, 0, detail}) }
 
-	// The window is built by two jobs, one for a release and one for every
-	// other change, and they compile the same thing. No other name is given
-	// twice.
-	pair := map[string]bool{"window": true, "window-check": true}
+	// Only a workflow that runs on a push to main writes a cache. A job of any
+	// other reads one, and may read the one of a job that compiles the same.
 	owner := map[string]string{}
+	readers := map[string]string{}
 	for rel, body := range files {
 		for _, step := range steps(uncommented(body)) {
 			if strings.Contains(step, "uses: actions/setup-go@") && !strings.Contains(step, "cache: false") {
@@ -110,11 +115,20 @@ func checkCaches(files map[string]string) []Violation {
 				if m == nil || !strings.Contains(step, "uses: ./.github/actions/go") {
 					continue
 				}
-				if first := owner[m[1]]; first != "" && (!pair[first] || !pair[name]) {
+				if !pushesToMain.MatchString(uncommented(body)) {
+					readers[m[1]] = rel
+					continue
+				}
+				if first := owner[m[1]]; first != "" {
 					at(rel, m[1]+" is the name of two jobs' caches, "+first+" and "+name)
 				}
 				owner[m[1]] = name
 			}
+		}
+	}
+	for name, rel := range readers {
+		if owner[name] == "" {
+			at(rel, "reads the cache "+name+", which no job writes, so the job compiles everything every time")
 		}
 	}
 

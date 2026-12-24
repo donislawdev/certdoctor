@@ -44,13 +44,13 @@ var (
 	targetsLoop = "for target in $TARGETS; do"
 )
 
-// ciTargets reads the targets the release-build job goes through, one after
-// another in one job, from the variable its steps loop over.
+// ciTargets reads the targets the checks job of ci.yml builds, one after
+// another, from the variable its steps loop over.
 func ciTargets(body string) ([][2]string, error) {
-	job := uncommented(jobBlocks("\n" + body)["release-build"])
+	job := uncommented(jobBlocks("\n" + body)["checks"])
 	line := targetsLine.FindStringSubmatch(job)
 	if line == nil || !strings.Contains(job, targetsLoop) {
-		return nil, fmt.Errorf("no release-build job that names its TARGETS and goes through them")
+		return nil, fmt.Errorf("no checks job that names its TARGETS and goes through them")
 	}
 	var targets [][2]string
 	for _, target := range strings.Fields(line[1]) {

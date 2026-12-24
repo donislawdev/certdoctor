@@ -34,7 +34,7 @@ const (
 // both (internal/guard/window_test.go) - the window may not import the
 // renderer (ADR124), and a document of another schema is refused rather than
 // drawn (ADR121 point 1).
-const SchemaVersion = "2.8"
+const SchemaVersion = "2.9"
 
 // Report is one run.
 type Report struct {
@@ -78,6 +78,9 @@ type Layer struct {
 	Detail   string
 	Findings []Finding
 	Stores   []Store
+	// Programs are the programs on this machine and which way each goes to the
+	// target (programs.go).
+	Programs []Program
 	// NotSet are the variables nobody set whose finding says nothing but
 	// that, by name and in the report's order. The window lists them as one
 	// paragraph of names, as the terminal does (ADR137), so a variable that is
@@ -240,6 +243,7 @@ type wireFinding struct {
 	Proxy      *wireProxy     `json:"proxy_stack"`
 	Script     *wireScript    `json:"pac_script"`
 	Challenge  *wireChallenge `json:"proxy_challenge"`
+	Program    *wireProgram   `json:"program_route"`
 }
 
 type wireStore struct {
@@ -251,13 +255,16 @@ type wireStore struct {
 	// schema 2.8. What it names is the run's sentence to say, not the matrix's.
 	Unchecked *struct{} `json:"verification_off"`
 	Selected  []string  `json:"selected_by"`
-	Fix       *struct {
-		Command      string   `json:"command"`
-		Placeholders []string `json:"placeholders"`
-		Elevated     bool     `json:"requires_elevation"`
-		Elevation    *string  `json:"elevation"`
-		Caveat       *string  `json:"caveat"`
-	} `json:"fix"`
+	Fix       *wireFix  `json:"fix"`
+}
+
+// wireFix is a command to run, under a trust store and under a program alike.
+type wireFix struct {
+	Command      string   `json:"command"`
+	Placeholders []string `json:"placeholders"`
+	Elevated     bool     `json:"requires_elevation"`
+	Elevation    *string  `json:"elevation"`
+	Caveat       *string  `json:"caveat"`
 }
 
 // ReadHead reads what a document says about itself: its schema and the version
@@ -319,7 +326,8 @@ func unsaved(notes []wireNote) string {
 
 // layerOf reads one layer. A finding that carries a trust store is a row of
 // the matrix and nothing else, because the matrix is how the window shows it,
-// and a variable nobody set is a name in the layer's paragraph of them.
+// and so is a program's row on the card of programs. A variable nobody set is a
+// name in the layer's paragraph of them.
 func layerOf(l wireLayer) Layer {
 	layer := Layer{ID: l.ID, Name: l.Name, Status: l.Status, Detail: l.Detail}
 	if l.Reason != nil {
@@ -329,6 +337,8 @@ func layerOf(l wireLayer) Layer {
 		switch {
 		case f.TrustStore != nil:
 			layer.Stores = append(layer.Stores, storeOf(*f.TrustStore))
+		case f.Program != nil:
+			layer.Programs = append(layer.Programs, programOf(*f.Program))
 		case saysOnlyNotSet(f):
 			layer.NotSet = append(layer.NotSet, f.Variable.Name)
 		default:
@@ -367,12 +377,7 @@ func storeOf(s wireStore) Store {
 		store.Command = s.Fix.Command
 		store.Placeholders = s.Fix.Placeholders
 		store.NeedsAdmin = s.Fix.Elevated
-		if s.Fix.Elevation != nil {
-			store.Elevation = *s.Fix.Elevation
-		}
-		if s.Fix.Caveat != nil {
-			store.Caveat = *s.Fix.Caveat
-		}
+		store.Elevation, store.Caveat = text(s.Fix.Elevation), text(s.Fix.Caveat)
 	}
 	return store
 }

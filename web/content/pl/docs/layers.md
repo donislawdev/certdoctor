@@ -25,7 +25,7 @@ Nazwa jest sprawdzana dwa razy: każdy skonfigurowany serwer DNS jest pytany wpr
 
 ## L2 Proxy
 
-Przez które proxy naprawdę idzie ten adres i kto o tym zdecydował: zmienne środowiskowe, ustawienia internetowe Windows, którymi kierują się Edge, Chrome i .NET, ustawienia WinHTTP, którymi kierują się usługi Windows, i skrypt PAC wskazany przez maszynę. Skrypt PAC jest uruchamiany w piaskownicy, żeby zobaczyć, dokąd kieruje ten adres, a proxy jest pytane, czy chce poświadczeń. Szczegóły w opisie [proxy i PAC](/docs/proxy-and-pac/).
+Przez które proxy naprawdę idzie ten adres i kto o tym zdecydował: zmienne środowiskowe, ustawienia internetowe Windows, którymi kierują się Edge, Chrome i .NET, ustawienia WinHTTP, którymi kierują się usługi Windows, i skrypt PAC wskazany przez maszynę. Skrypt PAC jest uruchamiany w piaskownicy, żeby zobaczyć, dokąd kieruje ten adres, a proxy jest pytane, czy chce poświadczeń. Potem każdy program z PATH - git, curl, npm, pip, Java i inne - dostaje wiersz, który mówi, czy idzie przez to proxy, czy je omija. Szczegóły w opisie [proxy i PAC](/docs/proxy-and-pac/).
 
 ## L3 TCP
 

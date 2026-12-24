@@ -279,6 +279,7 @@ func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusabl
 		saveDialogs(),
 		authority(),
 		toRun(r),
+		programs(),
 	)
 	return page(words.CatParts, body), focus
 }

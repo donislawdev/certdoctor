@@ -442,9 +442,11 @@ func Challenge(ctx context.Context, in Input, result Result) Result {
 		return result
 	}
 	var challenged, carried, refused, silent int
+	unusable := map[string]string{}
 	for _, endpoint := range result.Endpoints {
 		answer := askProxy(ctx, in.Challenge, endpoint)
 		result.Findings = append(result.Findings, challengeFinding(endpoint, answer, in.Target))
+		unusable[endpoint.Address] = whyNotSentTo(answer)
 		switch {
 		case answer.Asked && answer.Status == proxyAuthRequired:
 			challenged++
@@ -457,6 +459,7 @@ func Challenge(ctx context.Context, in Input, result Result) Result {
 			silent++
 		}
 	}
+	result.Findings = withoutCommandsFor(unusable, result.Findings)
 	answered := Result{Findings: result.Findings, Endpoints: result.Endpoints}
 	switch {
 	case refused > 0:

@@ -115,6 +115,13 @@ func TestEveryFindingKindReachesEverySurface(t *testing.T) {
 		// WHY a verdict came out as it did, and a surface without them shows a
 		// verdict that looks arbitrary.
 		report.FindingProxyChallenge: {"proxy.example:8080", "Basic", "cut off"},
+		// THE PROXY GONE PAST, THE COMMAND AND BOTH SENTENCES: what is wrong, the
+		// line that puts it right, what that line reaches, and the note.
+		report.FindingProgramRoute: {
+			"git goes straight to the server", "proxy.example:8080",
+			"git config --global http.https://api.example.com.proxy http://proxy.example:8080",
+			"only for addresses that begin with", "a note about this program",
+		},
 
 		// THESE TWO ARE ASKED ABOUT THEIR SUMMARY AND NOT THEIR BODY, AND
 		// THAT IS A MEASUREMENT THIS TEST MADE RATHER THAN A CONVENIENCE.

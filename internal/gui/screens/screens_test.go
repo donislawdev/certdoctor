@@ -46,12 +46,9 @@ var sizes = []fyne.Size{
 // purpose - a clipped title asks for no width by design. Height is the next
 // test's.
 func TestEveryScreenFitsItsWindow(t *testing.T) {
-	newApp(t)
-	for _, s := range everyScreen(t) {
-		for _, size := range sizes {
-			if need := widthNeeded(s.build(), size); need > size.Width {
-				t.Errorf("%s at %v asks for %.1f of width", s.name, size, need)
-			}
+	for _, s := range askedInEnglish(t) {
+		if s.need.Width > s.size.Width {
+			t.Errorf("%s at %v asks for %.1f of width", s.name, s.size, s.need.Width)
 		}
 	}
 }
@@ -63,8 +60,8 @@ func TestTheWidthCheckCanFail(t *testing.T) {
 	narrow := fyne.NewSize(look.WindowMinWidth/2, look.WindowMinHeight)
 	report := fixture(t, "example-com.json")
 	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{}, nil)
-	if need := widthNeeded(o, narrow); need <= narrow.Width {
-		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", narrow, need)
+	if need := needed(o, narrow); need.Width <= narrow.Width {
+		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", narrow, need.Width)
 	}
 }
 
@@ -90,12 +87,9 @@ func TestEveryScreenLeadsToGitHubAndDonate(t *testing.T) {
 // than the window, and the toolkit would either grow the window past its
 // minimum or cut the bottom of the screen off.
 func TestEveryScreenFitsItsWindowHeight(t *testing.T) {
-	newApp(t)
-	for _, s := range everyScreen(t) {
-		for _, size := range sizes {
-			if need := heightNeeded(s.build(), size); need > size.Height {
-				t.Errorf("%s at %v asks for %.1f of height", s.name, size, need)
-			}
+	for _, s := range askedInEnglish(t) {
+		if s.need.Height > s.size.Height {
+			t.Errorf("%s at %v asks for %.1f of height", s.name, s.size, s.need.Height)
 		}
 	}
 }
@@ -107,31 +101,60 @@ func TestTheHeightCheckCanFail(t *testing.T) {
 	short := fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight/4)
 	report := fixture(t, "untrusted-root.json")
 	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{}, nil)
-	if need := heightNeeded(o, short); need <= short.Height {
-		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", short, need)
+	if need := needed(o, short); need.Height <= short.Height {
+		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", short, need.Height)
 	}
 }
 
-// heightNeeded is how tall the content asks to be once laid out at size.
-func heightNeeded(content fyne.CanvasObject, size fyne.Size) float32 {
+// needed is the width and the height the content asks for once laid out at
+// size. Twice, because wrapped text knows its height only once it has a width,
+// and its minimum can change with that.
+func needed(content fyne.CanvasObject, size fyne.Size) fyne.Size {
 	w := test.NewWindow(content)
 	defer w.Close()
 	w.SetPadded(false)
 	w.Resize(size)
 	w.Resize(size)
-	return content.MinSize().Height
+	return content.MinSize()
 }
 
-// widthNeeded is how wide the content asks to be once laid out at size.
-// Twice, because wrapped text knows its height only once it has a width, and
-// its minimum can change with that.
-func widthNeeded(content fyne.CanvasObject, size fyne.Size) float32 {
-	w := test.NewWindow(content)
-	defer w.Close()
-	w.SetPadded(false)
-	w.Resize(size)
-	w.Resize(size)
-	return content.MinSize().Width
+// asked is what one screen asked for in a window of one size.
+type asked struct {
+	name string
+	size fyne.Size
+	need fyne.Size
+}
+
+// askedFor lays every screen out at each of the sizes, in the language the
+// window speaks now.
+func askedFor(t *testing.T, sizes []fyne.Size) []asked {
+	t.Helper()
+	var all []asked
+	for _, s := range everyScreen(t) {
+		for _, size := range sizes {
+			all = append(all, asked{s.name, size, needed(s.build(), size)})
+		}
+	}
+	return all
+}
+
+// inEnglish is what askedInEnglish found, for the second test that asks.
+var inEnglish []asked
+
+// askedInEnglish lays every screen out at every size once for the two tests
+// that ask about it, one about its width and one about its height. Under the
+// race detector laying them out is the longest thing the tests of this
+// repository do.
+func askedInEnglish(t *testing.T) []asked {
+	t.Helper()
+	if inEnglish == nil {
+		newApp(t)
+		inEnglish = askedFor(t, sizes)
+	}
+	if len(inEnglish) == 0 {
+		t.Fatal("no screen was laid out, so nothing was checked")
+	}
+	return inEnglish
 }
 
 // everyScreen is every screen the window has, with the data each is drawn

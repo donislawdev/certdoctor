@@ -37,6 +37,8 @@ func findingValue(finding report.Finding) string {
 		return pacScriptValue(*finding.PACScript)
 	case finding.ProxyChallenge != nil:
 		return proxyChallengeValue(*finding.ProxyChallenge)
+	case finding.ProgramRoute != nil:
+		return programRouteValue(*finding.ProgramRoute)
 	}
 	return ""
 }

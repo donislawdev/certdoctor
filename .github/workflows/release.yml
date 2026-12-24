@@ -16,42 +16,37 @@
 # nothing. The publish job is the only one that writes anything, and it is
 # fenced behind the tag.
 #
-# A PULL REQUEST AND A PUSH TO MAIN BUILD THE WINDOW AND NOTHING ELSE, the
-# window-check job, on Windows and on Linux. The branch protection on main
-# requires both. The rest is a chain that starts with a macOS machine - the
-# window for macOS, then every archive, then the installer - and nothing on a
-# pull request waited for its end, which came after half an hour or not at all.
+# IT RUNS ON A TAG, and by hand on any branch before that: for a change to the
+# release scripts, the installer or what only macOS compiles, and on main before
+# every tag, because the check of a release starts from the archives of that run.
 #
-# THE WHOLE CHAIN RUNS ON A TAG, and by hand on any branch before that: for a
-# change to the release scripts, the installer or what only macOS compiles, and
-# on main before every tag, because the check of a release starts from the
-# archives of that run.
+# Not on a pull request and not on main. The chain starts with a macOS machine,
+# and nothing there waited for its end, which came after half an hour or not at
+# all. What a change can break sooner is in ci.yml: the window built for Windows
+# and Linux by the script used here, and the command line for all five targets.
 #
 # A tag takes nothing from any cache.
 name: release
 
 on:
   push:
-    branches: [main]
     tags:
       - "v*"
-  pull_request:
   workflow_dispatch:
 
 # Read only by default. The one job that needs to write says so itself.
 permissions:
   contents: read
 
-# A push to a pull request makes the run before it pointless. A tag's run is
-# always left to finish.
+# One run for a tag or a branch at a time, and the one that started is left to
+# finish.
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   check:
     name: the tree is green and the tag agrees with the code
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -80,31 +75,17 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "the code says ${version}"
 
-      # The suite above is not the whole of CI - the coverage gate, staticcheck,
-      # govulncheck and the acceptance run against the binary all live in ci.yml
-      # and none of them runs here. Without this, the only thing between a red
-      # tree and a release is somebody remembering.
-      #
-      # Asked BY NAME rather than as "were all the checks green". A query for
-      # every check answers about whatever happened to report, so a workflow
-      # that never ran reads exactly like one that passed.
-      - name: ci was green on this exact commit
+      # The suite below is not the whole of CI - the coverage gate, staticcheck,
+      # govulncheck, macOS and the acceptance run against the binary all live in
+      # other workflows and none of them runs here. Without this, the only thing
+      # between a red tree and a release is somebody remembering. What counts as
+      # tested, and why a green ci alone does not, is in the script.
+      - name: this exact commit was tested in full
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          verdict="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow=ci.yml --commit="${GITHUB_SHA}" \
-            --limit 1 --json status,conclusion \
-            --jq 'if length == 0 then "never ran" else .[0] | "\(.status) \(.conclusion)" end')"
-          echo "ci on ${GITHUB_SHA}: ${verdict}"
-          if [ "$verdict" != "completed success" ]; then
-            echo "The ci workflow on this commit says: ${verdict}."
-            echo "A release is built from a commit ci has passed, so push the commit,"
-            echo "wait for ci, and tag it only then."
-            exit 1
-          fi
+        run: bash .github/scripts/tested_commit.sh "$GITHUB_SHA"
 
       # A release page points at the changelog, and a changelog with no section
       # for this version points back at nothing. The other half matters more:
@@ -164,7 +145,6 @@ jobs:
   # every archive in one place, the window's with the command line's own build.
   window:
     name: build the window on ${{ matrix.runner }}
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -189,8 +169,9 @@ jobs:
           persist-credentials: false
       - name: set up go
         uses: ./.github/actions/go
+        # Read only: ci.yml writes it on main, where the tests build the window.
         with:
-          cache: window
+          cache: tests
 
       # Into RUNNER_TEMP and never into the checkout, for the reason the build
       # job gives. On Windows the script also fetches the software renderer and
@@ -207,40 +188,6 @@ jobs:
           name: certdoctor-gui_${{ matrix.goos }}_${{ matrix.goarch }}
           path: ${{ runner.temp }}/window
           if-no-files-found: error
-
-  # Whether the window still builds: the same script, on the two systems the
-  # branch protection asks about, with nothing packed after it. It carries the
-  # name of the job above, and a run has one of the two and never both.
-  #
-  # On main it also keeps what it compiled, for the pull requests after it.
-  # Without that each of them compiled the toolkit and its C code from nothing,
-  # and on Windows that was six minutes of seven (.github/actions/go says who
-  # writes a cache and who reads one).
-  window-check:
-    name: build the window on ${{ matrix.runner }}
-    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: windows-latest
-            target: windows/amd64
-          - runner: ubuntu-latest
-            target: linux/amd64
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: set up go
-        uses: ./.github/actions/go
-        with:
-          cache: window
-      - name: build the window
-        shell: bash
-        run: bash .github/scripts/build_window.sh "${{ matrix.target }}" "$RUNNER_TEMP/window"
 
   build:
     name: build the command line and pack every archive

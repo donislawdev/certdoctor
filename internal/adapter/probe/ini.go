@@ -1,4 +1,4 @@
-package carrier
+package probe
 
 import (
 	"fmt"
@@ -6,13 +6,11 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 )
 
 // This file reads a settings file the way Python's configparser does, for
-// gcloud's configurations and the AWS CLI's profiles - Lib/configparser.py of
-// CPython's 3.14 branch, read 2026-12-23 at
+// gcloud's configurations, the AWS CLI's profiles and pip's settings -
+// Lib/configparser.py of CPython's 3.14 branch, read 2026-12-23 at
 // https://github.com/python/cpython/blob/3.14/Lib/configparser.py.
 //
 // IT IS NOT THE READER THE NODE PROBE HAS. npm's ini module takes every line,
@@ -25,9 +23,9 @@ import (
 // is named by its number and never quoted, because these files hold proxy
 // passwords and keys - inviolable rule 17.
 
-// iniFile is one file as configparser keeps it: the value of each key of each
+// INIFile is one file as configparser keeps it: the value of each key of each
 // section.
-type iniFile map[string]map[string]string
+type INIFile map[string]map[string]string
 
 // everySection is the section whose keys every other one has too, by its exact
 // name - an [default] is an ordinary section.
@@ -38,13 +36,13 @@ var (
 	iniOption = regexp.MustCompile(`^(.*?)\s*[=:]\s*(.*)$`)
 )
 
-// readINI reads the text of one file. The sentence is why the program that reads
+// ReadINI reads the text of one file. The sentence is why the program that reads
 // it would stop, or why this program will not say what it holds.
-func readINI(path, text string) (iniFile, string) {
+func ReadINI(path, text string) (INIFile, string) {
 	if !utf8.ValidString(text) {
 		return nil, path + " is not UTF-8 text, and this program reads no other"
 	}
-	read := iniFile{}
+	read := INIFile{}
 	section, key, indent := "", "", 0
 	for i, line := range iniLines(text) {
 		value := strings.TrimSpace(line)
@@ -69,7 +67,7 @@ func readINI(path, text string) (iniFile, string) {
 		}
 		option := iniOption.FindStringSubmatch(value)
 		if section == "" || option == nil || option[1] == "" {
-			return nil, probe.UnreadLine(path, i+1)
+			return nil, UnreadLine(path, i+1)
 		}
 		key = strings.ToLower(option[1])
 		if _, twice := read[section][key]; twice {
@@ -85,10 +83,10 @@ func iniLines(text string) []string {
 	return strings.Split(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text), "\n")
 }
 
-// value is what one section holds for a key, from the section every other one
+// Value is what one section holds for a key, from the section every other one
 // inherits when it has none of its own. A section that is not in the file holds
 // nothing at all.
-func (f iniFile) value(section, key string) (string, bool) {
+func (f INIFile) Value(section, key string) (string, bool) {
 	own, there := f[section]
 	if !there || section == everySection {
 		return "", false

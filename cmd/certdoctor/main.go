@@ -210,6 +210,9 @@ func liveEnvironment() environment {
 		// Windows asked where its network's automatic configuration script is,
 		// in a process of its own - nil on every other platform (D29).
 		discover: liveDiscovery(),
+		// The programs on PATH and the proxies their own settings name -
+		// livePrograms, ADR191.
+		programs: livePrograms,
 		// The L5 probes, built by a function of their own - liveTrustProbes.
 		trustProbes: liveTrustProbes,
 		// L2's automatic configuration script - liveScriptEvaluation.
@@ -542,12 +545,11 @@ const caBundleLimit = 8 << 20
 func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	source, resolvePath := file.Live()
 	guarded := file.Guarded(source, resolvePath, caBundleLimit, nil)
-	files := file.GuardedList(file.LiveFiles(), resolvePath, nil)
+	carrierDisk := liveCarrierDisk(guarded, resolvePath)
+	files := carrierDisk.Files
 	paths := pathDirectories()
 	gitEnv := git.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
 	curlEnv := curl.EnvironmentFrom(os.Getenv, runtime.GOOS, accountHome())
-	nodeEnv := node.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
-	nodeEnv.Variables, nodeEnv.Root, nodeEnv.Target = os.Environ(), os.Getuid() == 0, target
 	probes := map[string]trust.Probe{
 		// THE CLOCK GOES IN because "this certificate is out of date" and "nobody
 		// here signed it" are two different answers with two different remedies,
@@ -563,7 +565,7 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 		// The node probe writes the rows of npm, yarn and pnpm too, because one told
 		// nothing of its own trusts the list of the node it runs with - ADR173 and
 		// ADR177. pnpm can be given a list for one registry, so it needs the URL.
-		report.RuntimeNode: node.Probe(guarded, resolvePath, probe.Without, paths, nodeEnv, time.Now),
+		report.RuntimeNode: node.Probe(guarded, resolvePath, probe.Without, paths, liveNodeEnvironment(target), time.Now),
 		// python is started through probe.Without too, reads its hashed directory
 		// through the same listing port as git and curl, and Windows' app
 		// execution aliases through a port of their own - ADR112. Its pip row
@@ -592,8 +594,7 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	}
 	// One probe writes the rows of the Azure CLI, gcloud, Conda and the AWS CLI,
 	// each with a Python and a list of its own, and starts none of them - ADR183.
-	probes[report.RuntimeAzureCLI] = carrier.Probe(carrier.Disk{Source: guarded, Resolve: resolvePath,
-		Files: files, Directories: file.GuardedList(file.LiveList(), resolvePath, nil)}, paths,
+	probes[report.RuntimeAzureCLI] = carrier.Probe(carrierDisk, paths,
 		carrier.Environment{Platform: runtime.GOOS, Variables: os.Environ()}, time.Now)
 	return probes
 }

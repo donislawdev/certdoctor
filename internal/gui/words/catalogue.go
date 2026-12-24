@@ -23,6 +23,7 @@ const (
 	CatRail       Key = "cat.rail"
 	CatVerdict    Key = "cat.verdict"
 	CatChanges    Key = "cat.changes"
+	CatPrograms   Key = "cat.programs"
 	CatRest       Key = "cat.rest"
 	CatHover      Key = "cat.hover"
 	CatPress      Key = "cat.press"
@@ -118,6 +119,7 @@ var catalogue = map[Key]string{
 	CatRail:       "Layer list",
 	CatVerdict:    "Verdict",
 	CatChanges:    "What changed since the run before",
+	CatPrograms:   "Programs and which way each goes",
 	CatRest:       "rest",
 	CatHover:      "pointer over",
 	CatPress:      "pressed",

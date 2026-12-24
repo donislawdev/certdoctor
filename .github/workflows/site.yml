@@ -10,7 +10,8 @@ name: site
 # It publishes after CI has passed on main, for the exact commit CI passed on,
 # and never on a push of its own. Pages show facts the program writes
 # (web/data/facts/certdoctor.json, by cmd/sitefacts), and CI is where its test
-# compares them with what the program says now. Publishing beside CI would
+# compares them with what the program says now - on main, or on the pull request
+# that had the same files (tested_already.sh). Publishing beside CI would
 # race that comparison and could put up a page CI was about to call wrong. A red
 # CI means the site does not move.
 #

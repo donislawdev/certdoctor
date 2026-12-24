@@ -360,6 +360,11 @@ func (r *configReader) apply(e entry, where, from, level string, depth int, cond
 		default:
 			r.set(name, e, where, level)
 		}
+	case section == "http" && name == keyProxy:
+		// KEPT AS IT STANDS AND JUDGED IN route.go: it decides which way git goes
+		// and nothing about trust.
+		r.settings.Proxies = append(r.settings.Proxies, proxySetting{scope: subsection, value: e.value, where: where,
+			inFile: from != "", condition: condition, bare: !e.hasValue})
 	case section == "include" && !hasSubsection && name == "path":
 		r.include(e, where, from, level, depth, condition, "")
 	case section == "includeif" && hasSubsection && name == "path":
