@@ -15,6 +15,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
 
@@ -52,6 +53,9 @@ type Process struct {
 	// Stopped is why the run's context ended before the process did: the
 	// window's own deadline, or Cancel.
 	Stopped error
+	// OldVariables says a variable of the account may have changed since the
+	// window opened without this run being given the new value.
+	OldVariables bool
 }
 
 // The most the window keeps of what the command line writes. A report is tens
@@ -105,6 +109,18 @@ type Flow struct {
 	began   time.Time
 	request request.Request
 	outcome Outcome
+	// last is the last run that made a report, kept through one that made none
+	// - cancelled, or stopped by a trouble - and before is the one the report
+	// on the screen is compared with, or nil.
+	last, before *finished
+}
+
+// finished is a run that made a report, kept for the next one to be compared
+// with. In memory only: the window writes no report it was not asked to save.
+type finished struct {
+	request request.Request
+	began   time.Time
+	report  model.Report
 }
 
 // New is the flow of a window of version, the version a report has to carry
@@ -152,11 +168,34 @@ func (f *Flow) Finish(id int, p Process) bool {
 		return false
 	}
 	f.outcome = judge(p, f.version, f.request.Limit())
-	f.phase = Reported
 	if f.outcome.Trouble != nil {
 		f.phase = Troubled
+		return true
 	}
+	f.phase, f.before = Reported, nil
+	// Only a run of the same request: with another address or another option
+	// the difference would be the request's, not this machine's.
+	if f.last != nil && f.last.request.Same(f.request) {
+		f.before = f.last
+	}
+	f.last = &finished{f.request, f.began, f.outcome.Report}
 	return true
+}
+
+// Changes is what differs in the report on the screen from the run before it
+// of the same request, or nil when there was none.
+func (f *Flow) Changes() *model.Changes {
+	if f.phase != Reported || f.before == nil {
+		return nil
+	}
+	c := model.Compare(f.before.report, f.outcome.Report)
+	c.Then, c.Now = f.before.began, f.began
+	if c.Variable == model.ForAccount && !f.outcome.OldVariables {
+		// The run had what the command set, so one that was run did not help,
+		// and there is nothing to advise about checking it.
+		c.Variable = model.NoVariable
+	}
+	return &c
 }
 
 // Cancel leaves the running run for the start screen, with the form as it

@@ -149,6 +149,9 @@ func (r Request) Args() []string {
 	return append(args, "--", strings.TrimSpace(r.Address))
 }
 
+// Same is whether the command line is asked for the same thing by both.
+func (r Request) Same(other Request) bool { return slices.Equal(r.Args(), other.Args()) }
+
 // AuthorityArgs is the command line the request becomes when the report it
 // made is asked for the authority's certificate: the same run again, with
 // --save-ca and the path, before the "--" the address follows - ADR166 point

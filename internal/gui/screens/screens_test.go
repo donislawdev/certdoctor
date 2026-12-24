@@ -62,7 +62,7 @@ func TestTheWidthCheckCanFail(t *testing.T) {
 	newApp(t)
 	narrow := fyne.NewSize(look.WindowMinWidth/2, look.WindowMinHeight)
 	report := fixture(t, "example-com.json")
-	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{})
+	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{}, nil)
 	if need := widthNeeded(o, narrow); need <= narrow.Width {
 		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", narrow, need)
 	}
@@ -106,7 +106,7 @@ func TestTheHeightCheckCanFail(t *testing.T) {
 	newApp(t)
 	short := fyne.NewSize(look.WindowMinWidth, look.WindowMinHeight/4)
 	report := fixture(t, "untrusted-root.json")
-	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{})
+	o, _ := Report(icon(t), report, len(report.Layers)-1, 0, Authority{}, nil)
 	if need := heightNeeded(o, short); need <= short.Height {
 		t.Fatalf("the report at %v asks for only %.1f - the check cannot tell a screen that does not fit", short, need)
 	}
@@ -160,7 +160,21 @@ func everyScreen(t *testing.T) []screen {
 		}
 		for layer := range r.Layers {
 			all = append(all, screen{fmt.Sprintf("report %s %s", name, r.Layers[layer].ID), func() fyne.CanvasObject {
-				o, _ := Report(ic, r, layer, 0, Authority{Offered: true})
+				o, _ := Report(ic, r, layer, 0, Authority{Offered: true}, nil)
+				return o
+			}})
+		}
+		// What changed since the run before, under the verdict and on its own
+		// page: against a report of another server, so of everything there is
+		// something, on another day and with the longest hint.
+		before := model.Compare(fixture(t, "untrusted-root.json"), r)
+		before.Then, before.Now, before.Variable = at(22, 23, 59), at(23, 14, 41), model.ForAccount
+		for _, page := range []int{0, len(r.Layers)} {
+			if before.Count() == 0 && page > 0 {
+				continue
+			}
+			all = append(all, screen{fmt.Sprintf("report %s compared, page %d", name, page), func() fyne.CanvasObject {
+				o, _ := Report(ic, r, page, -1, Authority{}, &before)
 				return o
 			}})
 		}
@@ -169,7 +183,7 @@ func everyScreen(t *testing.T) []screen {
 		if at := trustAt(r.Layers); at >= 0 {
 			saved := `C:\Users\jdoe\Documents\` + strings.Repeat("certificates-of-authorities-", 6) + `certdoctor-example.com-authority.pem`
 			all = append(all, screen{fmt.Sprintf("report %s saved", name), func() fyne.CanvasObject {
-				o, _ := Report(ic, r, at, 0, Authority{Saved: saved})
+				o, _ := Report(ic, r, at, 0, Authority{Saved: saved}, nil)
 				return o
 			}})
 		}

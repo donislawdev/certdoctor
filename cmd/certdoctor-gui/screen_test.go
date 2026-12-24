@@ -20,6 +20,11 @@ var theTestsScreen = screen{width: 1533, height: 975, bottom: 48}
 // as the room it has, put in the middle, has its title bar on the screen and
 // nothing under what the system keeps an edge for.
 func TestAWindowHasRoomInTheMiddleOfTheScreen(t *testing.T) {
+	// A width divided by the scale and multiplied back is not always the same
+	// number to the last bit, and which way it is off depends on the processor:
+	// an ARM one rounds once where another rounds twice. No screen shows a
+	// hundredth of a unit.
+	const hair = 0.01
 	for name, c := range map[string]struct {
 		on    screen
 		scale float32
@@ -34,10 +39,10 @@ func TestAWindowHasRoomInTheMiddleOfTheScreen(t *testing.T) {
 		most := c.on.room(c.scale)
 		width, height := most.Width*c.scale, most.Height*c.scale
 		left, top := (c.on.width-width)/2, (c.on.height-height)/2
-		if left < c.on.left || left < c.on.right {
+		if left+hair < max(c.on.left, c.on.right) {
 			t.Errorf("%s: a window %.0f wide starts %.0f in, and the edges take %.0f and %.0f", name, width, left, c.on.left, c.on.right)
 		}
-		if bar := top - look.TitleBarRoom*c.scale; bar < c.on.top || top < c.on.bottom {
+		if bar := top - look.TitleBarRoom*c.scale; bar+hair < c.on.top || top+hair < c.on.bottom {
 			t.Errorf("%s: a window %.0f high has its title bar at %.0f and ends %.0f above the bottom, and the edges take %.0f and %.0f",
 				name, height, bar, top, c.on.top, c.on.bottom)
 		}

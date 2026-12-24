@@ -25,6 +25,8 @@ type Outcome struct {
 	// Saved is where the run that made the report saved the authority's
 	// certificate - the file its commands name - or nothing (ADR166).
 	Saved string
+	// OldVariables is Process.OldVariables of the run that made the report.
+	OldVariables bool
 }
 
 // maxPrintedLines is how much of what the command line printed the window
@@ -85,7 +87,7 @@ func judge(p Process, version string, limit float64) Outcome {
 	case len(r.Layers) == 0:
 		return trouble(Trouble{Kind: NoLayers})
 	}
-	return Outcome{Report: r, Document: p.Out, Open: opening(r)}
+	return Outcome{Report: r, Document: p.Out, Open: opening(r), OldVariables: p.OldVariables}
 }
 
 // withoutReport is the kind of a run that ended without writing a report: the

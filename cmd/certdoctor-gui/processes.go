@@ -41,8 +41,9 @@ func commandLine() (string, error) {
 const stopWait = 3 * time.Second
 
 // commandLinePort runs the command line beside the window, as a child process
-// (ADR121 point 2).
-type commandLinePort struct{}
+// (ADR121 point 2), with the account's variables as they are when the run
+// starts (environment.go).
+type commandLinePort struct{ account account }
 
 // Run starts certdoctor beside the window with args, waits for it, and answers
 // what it left: what it wrote, kept up to the window's limits, what it
@@ -52,13 +53,14 @@ type commandLinePort struct{}
 // started from a window it would flash one (S29, measured 2026-11-03: with the
 // flag neither it nor a console program it starts shows one). Its standard
 // input is input - the report Save report hands back - or nothing when that is
-// nil, its environment is the window's - the variables L0 reads are the ones
-// the person's programs see - and a run whose context ends is
+// nil, its environment is the window's with what the account's variables
+// became since - the variables L0 reads are the ones a program the person
+// starts now sees - and a run whose context ends is
 // asked to stop the way that system asks: an interrupt on Linux and macOS,
 // which the command line answers by ending its own children (ADR114), and on
 // Windows the end of the process, which its children outlive only until the
 // fixed script each one runs is done (OBS197).
-func (commandLinePort) Run(ctx context.Context, args []string, input []byte) flow.Process {
+func (port commandLinePort) Run(ctx context.Context, args []string, input []byte) flow.Process {
 	program, err := commandLine()
 	if err != nil {
 		return flow.Process{Program: commandLineFile, StartFailed: err}
@@ -69,6 +71,8 @@ func (commandLinePort) Run(ctx context.Context, args []string, input []byte) flo
 	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, program, args...) //nolint:gosec // G702: as above, and the arguments go as a list, never through a shell
 	cmd.Stdout, cmd.Stderr = out, printed
+	env, old := port.account.environment(os.Environ())
+	cmd.Env = env
 	if input != nil {
 		// Through a pipe the toolchain fills and closes, so the command line
 		// reads to the end of it - and a run that ends without reading all of
@@ -84,7 +88,7 @@ func (commandLinePort) Run(ctx context.Context, args []string, input []byte) flo
 		Program: program,
 		Out:     out.Bytes(), OutTooLong: out.Over(),
 		Printed: printed.Bytes(), PrintedTooLong: printed.Over(),
-		Stopped: ctx.Err(),
+		Stopped: ctx.Err(), OldVariables: old,
 	}
 	if cmd.ProcessState == nil {
 		// It never ran. Nothing there and something the system would not start

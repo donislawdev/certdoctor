@@ -273,7 +273,7 @@ func (win *window) showTrouble() {
 func (win *window) showReport(layer int) {
 	o := win.flow.Outcome()
 	page, act := screens.Report(win.icon, o.Report, layer, -1,
-		screens.Authority{Offered: win.flow.Authority() != nil, Saved: o.Saved})
+		screens.Authority{Offered: win.flow.Authority() != nil, Saved: o.Saved}, win.flow.Changes())
 	win.report = act
 	act.New.OnTapped = win.back
 	act.Again.OnTapped = win.again

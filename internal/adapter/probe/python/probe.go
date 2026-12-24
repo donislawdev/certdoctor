@@ -66,8 +66,13 @@ func Probe(source file.Source, resolve file.Resolve, alias file.AppAlias, files 
 // beside it when the interpreter has a pip - ADR112 part 1.
 func (m machine) storesFor(in interpreter, chain [][]byte, now time.Time) []report.TrustStore {
 	a, why := in.reply, in.why
+	if why != "" {
+		// PYTHON SAYS WHETHER IT HAS A PIP, so one that gave no answer has no row
+		// for it, and without a word the report would read like one of a Python
+		// that has none. A row would say there is one, which nobody established.
+		why += ", so nothing is known of a pip it may have"
+	}
 	python := m.storeFor(in, a, why, chain, now)
-	// An interpreter that could not be asked has an empty answer, so no pip.
 	if a.Pip == nil {
 		return []report.TrustStore{python}
 	}

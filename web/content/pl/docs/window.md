@@ -12,6 +12,15 @@ Wpisz adres, który nie działa, naciśnij **Diagnozuj** i przeczytaj raport: zd
 
 Okno uruchamia wiersz poleceń, który leży obok niego, i pokazuje to, co on zgłasza, więc nie wie niczego, czego nie wie wiersz poleceń, i oba nigdy się nie różnią. Opcje, które oferuje, to flagi wiersza poleceń.
 
+## Po naprawie
+
+Wykonaj komendę z raportu, a potem naciśnij **Uruchom ponownie** (po angielsku **Run again**). Pod nowym werdyktem okno powie, co się różni od poprzedniego przebiegu: czy zmienił się wynik, ile magazynów zaufania zaczęło ufać serwerowi, a ile przestało. **Co się zmieniło** (po angielsku **What changed**), nad warstwami, wymienia każdą różnicę z odpowiedzią wtedy i teraz. Gdy nic się nie zmieniło, okno też to powie.
+
+- Porównuje dwa przebiegi z tym samym adresem i tymi samymi opcjami. Pierwszy przebieg dla danego adresu nie ma się z czym porównać.
+- Poprzedni raport zostaje w pamięci do zamknięcia okna. Nie trafia na dysk.
+- Na Windowsie okno przed każdą diagnozą czyta od nowa zmienne środowiskowe Twojego konta, więc naprawę komendą `setx` widać od razu po naciśnięciu **Uruchom ponownie**. Terminal, który był już otwarty, ma nadal starą wartość. Jeśli okno uruchomiono z terminala, w którym ta zmienna ma własną wartość, okno dalej używa tamtej wartości.
+- Komenda `export` na Linuksie i macOS działa tylko w terminalu, w którym ją wpisano. Żeby sprawdzić taką naprawę, uruchom w nim `certdoctor`.
+
 ## Ustawienia
 
 Zakładka **Ustawienia** (po angielsku **Settings**), obok Diagnozy i Narzędzi, zawiera to, z czym okno startuje. Zmiana działa od razu, więc nie ma czego zapisywać.

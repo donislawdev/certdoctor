@@ -78,7 +78,7 @@ func run(args []string, errOut io.Writer) int {
 	w := a.NewWindow(words.T(words.AppName))
 	// Under --catalogue the catalogue of the window's parts instead (GUI
 	// rule 4).
-	if err := fill(w, picture, l, certdoctor.Version, s, commandLinePort{}); err != nil {
+	if err := fill(w, picture, l, certdoctor.Version, s, commandLinePort{openAccount(accountVariables)}); err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}

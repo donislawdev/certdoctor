@@ -11,6 +11,15 @@ Type the address that fails, press **Diagnose**, and read the report: the senten
 
 The window runs the command line that sits next to it and shows what it reports, so it knows nothing the command line does not, and the two never disagree. The options it offers are the command line's switches.
 
+## After a fix
+
+Run the command from the report, then press **Run again**. Under the new verdict the window says what is different from the run before: whether the result changed, how many trust stores now trust the server and how many no longer do. **What changed**, above the layers, lists every difference, with the answer then and the answer now. When nothing is different, the window says that too.
+
+- It compares two runs of the same address with the same options. The first run of an address has nothing to compare with.
+- The earlier report stays in memory until you close the window. It is not written to disk.
+- On Windows the window reads your account's environment variables again before every diagnosis, so a `setx` fix shows as soon as you press **Run again**. A terminal that was already open keeps the old value. If you started the window from a terminal that has its own value of that variable, the window keeps using that value.
+- An `export` command on Linux and macOS reaches only the terminal you typed it in. Run `certdoctor` there to check that fix.
+
 ## Settings
 
 The **Settings** tab, beside Diagnose and Tools, holds what the window starts with. A change applies at once, so there is nothing to save.

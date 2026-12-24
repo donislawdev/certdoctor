@@ -58,7 +58,9 @@ func notes() fyne.CanvasObject {
 		return parts.FieldWith(words.T(name), folder, note)
 	}
 	return parts.Form(
-		field(words.CatRest, func(*parts.FieldNote) {}),
+		field(words.CatRest, func(*parts.FieldNote) {
+			// Nothing has happened to the field, so its note keeps the hint.
+		}),
 		field(words.CatWaiting, func(n *parts.FieldNote) { n.Tell(words.T(words.SaveChoosingWhat)) }),
 		field(words.CatDone, func(n *parts.FieldNote) { n.Say(words.T(words.SettingsForgotten)) }),
 		field(words.CatRefused, func(n *parts.FieldNote) { n.Refuse(words.T(words.SettingsPassword)) }),

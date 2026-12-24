@@ -151,13 +151,43 @@ func TestAPartIsDrawnInTheStateItIsIn(t *testing.T) {
 	}
 }
 
+// TestWhatChangedIsChosenLikeALayerAndNumbersNone - the entry stands above the
+// layers and is chosen by the number after the last of them, so a layer keeps
+// the number it has in the report.
+func TestWhatChangedIsChosenLikeALayerAndNumbersNone(t *testing.T) {
+	newApp(t)
+	layers := sample(t).Layers
+	rail := NewRail("Layers", layers, "Changes: 3, since 14:32", 1)
+	var told []int
+	rail.OnChosen = func(i int) { told = append(told, i) }
+	w := test.NewTempWindow(t, rail)
+	w.Resize(fyne.NewSize(look.RailWidth, look.WindowHeight))
+
+	last := len(layers)
+	if len(rail.entries) != last+1 || !rail.entries[1].Open() || rail.entries[last].Open() {
+		t.Fatalf("%d entries for %d layers and what changed, layer 1 open %v", len(rail.entries), last, rail.entries[1].Open())
+	}
+	driver := fyne.CurrentApp().Driver()
+	if above, first := driver.AbsolutePositionForObject(rail.entries[last]), driver.AbsolutePositionForObject(rail.entries[0]); above.Y >= first.Y {
+		t.Errorf("what changed stands at %v, under the first layer at %v", above.Y, first.Y)
+	}
+	rail.entries[last].Tapped(nil)
+	rail.entries[0].Tapped(nil)
+	if rail.Chosen() != 0 || len(told) != 2 || told[0] != last || told[1] != 0 || rail.entries[last].Open() {
+		t.Errorf("chosen %d, told %v - want 0, told [%d 0]", rail.Chosen(), told, last)
+	}
+	if opened := NewRail("Layers", layers, "Changes: 3, since 14:32", last); !opened.entries[last].Open() || opened.entries[0].Open() {
+		t.Error("a rail opened on what changed does not have it chosen")
+	}
+}
+
 // TestARailHasOneChosenLayer chooses layers by pointer and by call, and
 // checks that one entry is open at a time and that whoever listens hears of
 // a change and of nothing else.
 func TestARailHasOneChosenLayer(t *testing.T) {
 	newApp(t)
 	layers := sample(t).Layers
-	rail := NewRail("Layers", layers, 1)
+	rail := NewRail("Layers", layers, "", 1)
 	var told []int
 	rail.OnChosen = func(i int) { told = append(told, i) }
 	test.NewTempWindow(t, rail)

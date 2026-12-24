@@ -125,6 +125,9 @@ type ReportView struct {
 	// authority's certificate, on the page of the first layer with stores -
 	// the one layer that has them - or nil for nothing.
 	above fyne.CanvasObject
+	// changes is what differs from the run before, or nil for no such run. Its
+	// page is the one after the last layer's.
+	changes *model.Changes
 }
 
 // Authority is what the report screen says about the authority's certificate
@@ -135,7 +138,8 @@ type Authority struct {
 	Saved   string
 }
 
-// Chosen is the layer the screen shows.
+// Chosen is the layer the screen shows, or the number after the last one for
+// the page of what changed.
 func (v *ReportView) Chosen() int { return v.rail.Chosen() }
 
 // Choose shows the layer at i, as pressing it on the list does.
@@ -153,8 +157,11 @@ func (v *ReportView) show(i int) {
 }
 
 // page is layer i's page, with what stands above the list of trust stores when that
-// layer has it.
+// layer has it - and after the last layer, the page of what changed.
 func (v *ReportView) page(i, open int) *parts.Scroll {
+	if i == len(v.report.Layers) {
+		return pageScroll(ChangesPage(*v.changes))
+	}
 	var above fyne.CanvasObject
 	if i == trustAt(v.report.Layers) {
 		above = v.above
@@ -172,12 +179,17 @@ func trustAt(layers []model.Layer) int {
 	return -1
 }
 
-// layerPage is a layer's page as the screen scrolls it. The room below the
-// last card and right of the cards is inside the scroll, so the page ends
-// clear of the window's edge and the scroll bar stands in that room rather
-// than over a card.
+// layerPage is a layer's page as the screen scrolls it.
 func layerPage(l model.Layer, open int, above fyne.CanvasObject) *parts.Scroll {
-	return parts.VScroll(parts.Inset(0, 0, look.InsetPage, look.InsetPage, layerDetail(l, open, above)))
+	return pageScroll(layerDetail(l, open, above))
+}
+
+// pageScroll is a page beside the rail as the screen scrolls it. The room
+// below the last card and right of the cards is inside the scroll, so the page
+// ends clear of the window's edge and the scroll bar stands in that room
+// rather than over a card.
+func pageScroll(page fyne.CanvasObject) *parts.Scroll {
+	return parts.VScroll(parts.Inset(0, 0, look.InsetPage, look.InsetPage, page))
 }
 
 // AuthorityNote is what stands above the list of trust stores about the authority's
@@ -202,7 +214,8 @@ func AuthorityNote(a Authority) (fyne.CanvasObject, *parts.Button) {
 // it, the verdict, then the layers down the side in the report's order and
 // the chosen layer beside them. selected is the layer it opens on, and open
 // the store of that layer whose command it opens on, -1 for none. authority
-// is what its trust matrix says about the authority's certificate.
+// is what its trust matrix says about the authority's certificate, and changes
+// what differs from the run before, or nil when there is none to compare with.
 //
 // ONLY THE LAYERS SCROLL - OBS218 (b). The title with its actions and the
 // verdict stand still at the top, and below them the list of layers and the
@@ -210,13 +223,14 @@ func AuthorityNote(a Authority) (fyne.CanvasObject, *parts.Button) {
 // takes the verdict, Save report and the list of layers off the screen as
 // soon as somebody reads down the trust matrix - seen on the window on
 // 2026-11-10.
-func Report(icon fyne.Resource, r model.Report, selected, open int, authority Authority) (fyne.CanvasObject, *ReportView) {
+func Report(icon fyne.Resource, r model.Report, selected, open int, authority Authority, changes *model.Changes) (fyne.CanvasObject, *ReportView) {
 	v := &ReportView{
-		New:    parts.NewButton(parts.Quiet, words.T(words.NewTarget), theme.NavigateBackIcon(), nil),
-		Save:   parts.NewButton(parts.Secondary, words.T(words.SaveReport), theme.DocumentSaveIcon(), nil),
-		Again:  parts.NewButton(parts.Primary, words.T(words.RunAgain), theme.ViewRefreshIcon(), nil),
-		rail:   parts.NewRail(words.T(words.LayersHead), r.Layers, selected),
-		report: r,
+		New:     parts.NewButton(parts.Quiet, words.T(words.NewTarget), theme.NavigateBackIcon(), nil),
+		Save:    parts.NewButton(parts.Secondary, words.T(words.SaveReport), theme.DocumentSaveIcon(), nil),
+		Again:   parts.NewButton(parts.Primary, words.T(words.RunAgain), theme.ViewRefreshIcon(), nil),
+		rail:    parts.NewRail(words.T(words.LayersHead), r.Layers, changedLine(changes), selected),
+		report:  r,
+		changes: changes,
 	}
 	v.above, v.SaveAuthority = AuthorityNote(authority)
 	v.pages = map[int]*parts.Scroll{selected: v.page(selected, open)}
@@ -231,7 +245,7 @@ func Report(icon fyne.Resource, r model.Report, selected, open int, authority Au
 		parts.Middle(actions),
 	)
 	top := parts.Column(look.PageWidth, parts.Inset(look.InsetPage, look.InsetPage, look.InsetPage, look.GapCard,
-		parts.Stack(look.GapCard, title, parts.Verdict(r))))
+		parts.Stack(look.GapCard, title, parts.Verdict(r, Since(changes)))))
 	rail := parts.VScroll(parts.Inset(0, 0, 0, look.InsetPage, v.rail))
 	lower := parts.ColumnFill(look.PageWidth, parts.Inset(look.InsetPage, 0, 0, 0,
 		parts.RowTop(look.GapCard, 1, parts.Tall(parts.Width(look.RailWidth, rail)), parts.Tall(v.shown))))

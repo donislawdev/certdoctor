@@ -76,9 +76,9 @@ func TestAWindowStartsWithWhatWasChosen(t *testing.T) {
 	}
 
 	var said bytes.Buffer
-	real := setUp(a, true, &said)
-	if !real.software || real.keep == nil || real.keep.At() != settingsFileOf(a).path || said.Len() != 0 {
-		t.Errorf("the program starts with %+v, saying %q", real, said.String())
+	second := setUp(a, true, &said)
+	if !second.software || second.keep == nil || second.keep.At() != settingsFileOf(a).path || said.Len() != 0 {
+		t.Errorf("the program starts with %+v, saying %q", second, said.String())
 	}
 }
 

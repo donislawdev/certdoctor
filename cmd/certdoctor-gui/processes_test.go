@@ -50,7 +50,13 @@ const (
 	// answerInput writes back what it reads on standard input when it is
 	// handed nothing - which has to be nothing, and at once.
 	answerInput = "input"
+	// answerVariable writes the value of plantedVariable, which the account
+	// was given after the window opened.
+	answerVariable = "variable"
 )
+
+// plantedVariable is a variable no machine has.
+const plantedVariable = "CERTDOCTOR_TEST_SET_LATER"
 
 // echoed is what the window hands the command line on standard input for
 // answerEcho.
@@ -66,6 +72,9 @@ func actAsCommandLine(args []string) int {
 		if _, err := io.Copy(os.Stdout, os.Stdin); err != nil {
 			return 1
 		}
+		return 0
+	case answerVariable:
+		fmt.Fprint(os.Stdout, os.Getenv(plantedVariable))
 		return 0
 	case answerFlood:
 		chunk := strings.Repeat("x", 1<<20)
@@ -85,7 +94,7 @@ func actAsCommandLine(args []string) int {
 // portAnswer is what a childPort process found, written for the test to read.
 type portAnswer struct {
 	Program, StartFailed, Out, Printed, Stopped string
-	Missing, OutTooLong                         bool
+	Missing, OutTooLong, OldVariables           bool
 	OutLength, Code                             int
 	TookMS                                      int64
 }
@@ -110,9 +119,15 @@ func actAsWindow(args []string) int {
 	if args[len(args)-1] == answerEcho {
 		input = []byte(echoed)
 	}
-	p := (commandLinePort{}).Run(ctx, args, input)
+	// The account has the variable from the second reading on.
+	var kept []string
+	port := commandLinePort{openAccount(func() (variables, error) {
+		defer func() { kept = []string{plantedVariable + "=after"} }()
+		return variablesOf(kept), nil
+	})}
+	p := port.Run(ctx, args, input)
 	a := portAnswer{Program: p.Program, Missing: p.Missing, Printed: string(p.Printed), OutLength: len(p.Out),
-		OutTooLong: p.OutTooLong, Code: p.Code, TookMS: time.Since(began).Milliseconds()}
+		OutTooLong: p.OutTooLong, OldVariables: p.OldVariables, Code: p.Code, TookMS: time.Since(began).Milliseconds()}
 	if len(p.Out) < 200 {
 		a.Out = string(p.Out)
 	}
@@ -166,6 +181,9 @@ func TestTheCommandLineBesideTheWindowIsRun(t *testing.T) {
 	if a := ask("--json", "--timeout=5", "--", answerReport); a.Out != "--json --timeout=5 -- report" ||
 		a.Printed != "a note\n" || a.Code != 4 || a.OutTooLong || a.Stopped != "" || a.Program != program {
 		t.Errorf("the run left %+v", a)
+	}
+	if a := ask("--json", "--", answerVariable); a.Out != "after" || a.OldVariables {
+		t.Errorf("a variable the account was given after the window opened reached the run as %q, an old value %v", a.Out, a.OldVariables)
 	}
 	if a := ask("--json", "--", answerFlood); !a.OutTooLong || a.OutLength != flow.MaxDocument || a.Code != 4 {
 		t.Errorf("a run writing more than the window keeps left %+v", a)

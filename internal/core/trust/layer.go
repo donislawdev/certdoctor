@@ -288,7 +288,7 @@ func (in Input) walkProbes(ctx context.Context, chain [][]byte) ([]row, int, err
 			// so, because "we could not ask git" is a different fact from "git
 			// does not trust this" and inviolable rule 15 wants the difference
 			// visible rather than averaged away.
-			rows = append(rows, unaskable(answered.descriptor, answered.err))
+			rows = append(rows, unaskableWith(answered.descriptor, answered.err)...)
 			continue
 		}
 		for _, store := range answered.stores {
@@ -565,6 +565,22 @@ func unaskable(descriptor Descriptor, err error) row {
 		},
 		summary: fmt.Sprintf("%s could not be asked: %v", descriptor.Runtime, err),
 	}
+}
+
+// unaskableWith is the rows of a probe that could not run: its own family's, and
+// one for each family whose stores the same probe finds.
+//
+// THOSE WERE NOT ASKED EITHER, AND NOBODY ELSE WOULD SAY SO. pip has no probe,
+// so when python's ran out of time the report had no word about pip, which
+// reads exactly like a machine without it.
+func unaskableWith(descriptor Descriptor, err error) []row {
+	rows := []row{unaskable(descriptor, err)}
+	for _, d := range descriptors {
+		if d.AskedBy == descriptor.ID {
+			rows = append(rows, unaskable(d, fmt.Errorf("it is asked together with %s, and %w", descriptor.Runtime, err)))
+		}
+	}
+	return rows
 }
 
 // verdict turns the rows into one status.

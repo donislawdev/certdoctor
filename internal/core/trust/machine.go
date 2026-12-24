@@ -72,6 +72,15 @@ type Machine struct {
 	Authority *report.Anchor
 }
 
+// accountCommand and shellCommand open the two commands that set a variable:
+// setx keeps it for the account, export for one shell. The window knows them by
+// these openings and says when it cannot see what such a command did, so it
+// holds copies of the two (internal/guard/window_test.go).
+const (
+	accountCommand = "setx "
+	shellCommand   = "export "
+)
+
 // The two things this program cannot know without --save-ca, spelled the same
 // way in every command so that a reader meets one vocabulary rather than three.
 const (

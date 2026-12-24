@@ -22,6 +22,12 @@ func TestEveryDescriptorCarriesItsSource(t *testing.T) {
 			t.Errorf("two descriptors answer to %q, and an id is an identity", d.ID)
 		}
 		seen[d.ID] = true
+		// The row of a probe that gave no answer is named after the id, and the
+		// window tells that row from a store by the name being the runtime's
+		// (model.Store.unanswered).
+		if d.ID != d.Runtime {
+			t.Errorf("descriptor %q writes rows of %q, so the window would read the row of a probe that failed as a store", d.ID, d.Runtime)
+		}
 	}
 }
 

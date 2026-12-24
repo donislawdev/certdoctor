@@ -73,7 +73,8 @@ staring at `PKIX path building failed` finds out it exists.
   is inside Alpine and Ubuntu images.
 - **Show the same report in a window** - `certdoctor-gui`, for Windows, Linux and macOS: type the
   address, press Diagnose, read the report and save it as HTML, Markdown or JSON. The window runs the
-  command line next to it, so it knows nothing the command line does not. It speaks English and Polish,
+  command line next to it, so it knows nothing the command line does not. After a fix, **Run again** says
+  what changed since the run before, down to each trust store. The window speaks English and Polish,
   and its **Settings** tab holds the language, the size of the text and what every diagnosis starts
   with. The report itself is in English.
 - **Decode and test offline** - a [JWT decoder](https://certdoctor.donislawdev.com/tools/jwt-decoder/),

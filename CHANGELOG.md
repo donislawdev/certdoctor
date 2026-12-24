@@ -16,6 +16,12 @@ This file records only what a person would notice by running the program. Intern
   window - the `certdoctor` command does not read them.
 - The window speaks Polish as well as English, and starts in the language of your system when it is
   one of the two. Reports and the answers of the tools stay in English.
+- **Run again** in the window says what changed since the run before: whether the result is another
+  one, how many trust stores now trust the server and how many no longer do. **What changed**, above
+  the layers, lists every difference with the answer then and the answer now. When nothing changed,
+  the window says so. It compares runs of the same address with the same options and keeps the
+  earlier report in memory only. On Windows the window reads your account's environment variables
+  again before every diagnosis, so a fix made with `setx` shows without opening the window again.
 - The window can suggest the last ten addresses you diagnosed. This is off until you turn it on, it
   keeps no path and no password, and **Forget** in Settings erases the list.
 - The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI
@@ -39,6 +45,10 @@ This file records only what a person would notice by running the program. Intern
 - When Cert Doctor could not read a line of `.yarnrc`, `.yarnrc.yml` or pnpm's `config.yaml`, the
   report quoted that line, which could show a token written on it. The report now gives only the
   line's number. If you shared a report made by 0.4.0 that quotes such a line, look at what it shows.
+- When Cert Doctor could not finish asking one program, the trust matrix left out the programs it asks
+  together with it: `pip` with `python`, `npm`, `yarn` and `pnpm` with `node`. The report then looked
+  like one of a machine without them. Each now has a row that says it could not be asked. The same goes
+  for a single Python that did not answer in time: its row now says that nothing is known of its `pip`.
 
 ## [0.4.0] - 2026-12-23
 

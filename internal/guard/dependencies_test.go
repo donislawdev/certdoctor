@@ -55,6 +55,11 @@ var externalImportAllowlist = map[string]bool{
 	// window remembered at a size this screen has no room for would open past
 	// its edge (ADR187).
 	"cmd/certdoctor-gui/mainscreen.go": true,
+	// The variables Windows keeps for the account, read from the registry before
+	// each run, so a setx command shows without opening the window again. The
+	// standard library cannot list the values of a key. The owner's decision
+	// (2026-12-24, ADR188), and registry_test.go holds the file to reading.
+	"cmd/certdoctor-gui/environment_windows.go": true,
 	// The system's own folder window, asked by the window when a person
 	// chooses where to save (ADR178, the owner's decision of 2026-12-22): on
 	// Windows through the same module's COM set-up and its lazy libraries from

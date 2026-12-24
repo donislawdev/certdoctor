@@ -467,8 +467,8 @@ const (
 //
 // NONE REACHES A node ALREADY RUNNING: Node reads both variables once, when it
 // starts - the same document - and every caveat says so. setx writes the
-// account's environment, read by windows opened afterwards and not by the one
-// it ran in - setx, Windows Commands reference, read 2026-10-20 at
+// account's environment, read by what is started afterwards and not by the
+// terminal it ran in - setx, Windows Commands reference, read 2026-10-20 at
 // https://learn.microsoft.com/windows-server/administration/windows-commands/setx
 // - and export reaches the commands this shell runs afterwards, IEEE Std
 // 1003.1-2024, export, at https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html
@@ -494,14 +494,14 @@ func nodeFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 	}
 	if m.OS == "windows" {
 		return &report.Fix{
-			Command:      "setx NODE_EXTRA_CA_CERTS " + certificate,
+			Command:      accountCommand + "NODE_EXTRA_CA_CERTS " + certificate,
 			Placeholders: m.placeholders(false),
-			Caveat: fullPath + " - setx keeps it for this account and only windows opened afterwards read it, " +
-				"so a node already running, and this window, keep the old value",
+			Caveat: fullPath + " - setx keeps it for this account and only programs started afterwards read it, " +
+				"so a node already running, and the terminal you run this in, keep the old value",
 		}, ""
 	}
 	return &report.Fix{
-		Command:      "export NODE_EXTRA_CA_CERTS=" + certificate,
+		Command:      shellCommand + "NODE_EXTRA_CA_CERTS=" + certificate,
 		Placeholders: m.placeholders(false),
 		Caveat: fullPath + " - export reaches this shell and what it starts from now on, so the line belongs in " +
 			"the shell's profile to stay, and a node already running keeps the old value",
@@ -524,14 +524,14 @@ func systemListFix(m Machine) *report.Fix {
 		"adds the certificates this system trusts to its own list"
 	if m.OS == "windows" {
 		return &report.Fix{
-			Command:      "setx NODE_USE_SYSTEM_CA 1",
+			Command:      accountCommand + "NODE_USE_SYSTEM_CA 1",
 			Placeholders: []string{},
-			Caveat: reach + ", and setx keeps it for this account and only windows opened afterwards read it, so a node " +
-				"already running, and this window, keep the old value",
+			Caveat: reach + ", and setx keeps it for this account and only programs started afterwards read it, so a node " +
+				"already running, and the terminal you run this in, keep the old value",
 		}
 	}
 	return &report.Fix{
-		Command:      "export NODE_USE_SYSTEM_CA=1",
+		Command:      shellCommand + "NODE_USE_SYSTEM_CA=1",
 		Placeholders: []string{},
 		Caveat: reach + ", and export reaches this shell and what it starts from now on, so the line belongs in the " +
 			"shell's profile to stay, and a node already running keeps the old value",

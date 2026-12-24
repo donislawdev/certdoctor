@@ -99,6 +99,27 @@ func TestTheWindowOffersTheCertificateByTheReportsMarks(t *testing.T) {
 	}
 }
 
+// THE WINDOW KNOWS A COMMAND THAT SETS A VARIABLE BY HOW IT OPENS. What an
+// export command did it cannot see, and what a setx command did only when it
+// could read the account's variables again, so it says under the verdict how to
+// check one. A command that opened another way in the report would leave that
+// sentence out, and "nothing changed" would read as "the command did not work".
+var variableSides = [][2]struct{ file, name string }{
+	{{"internal/core/trust/machine.go", "accountCommand"}, {"internal/gui/model/changes.go", "accountCommand"}},
+	{{"internal/core/trust/machine.go", "shellCommand"}, {"internal/gui/model/changes.go", "shellCommand"}},
+}
+
+// TestTheWindowKnowsTheCommandsThatSetAVariable compares each pair.
+func TestTheWindowKnowsTheCommandsThatSetAVariable(t *testing.T) {
+	for _, sides := range variableSides {
+		values := bothSides(t, sides, "the commands that set a variable")
+		if values[0] != values[1] {
+			t.Errorf("the report opens the command with %q (%s %s) and the window looks for %q (%s %s)",
+				values[0], sides[0].file, sides[0].name, values[1], sides[1].file, sides[1].name)
+		}
+	}
+}
+
 // bothSides reads the two string constants a guard compares, failing when a
 // file or a constant is not there - a guard with nothing to read would be
 // green about nothing. what names the guard in that failure.

@@ -784,7 +784,7 @@ func TestAnAliasThatDoesNotSayWhichItIsIsOneRowPerPackage(t *testing.T) {
 		t.Fatalf("got %d rows: %+v", len(stores), stores)
 	}
 	if stores[0].Instance != failing || !slices.Equal(stores[0].SelectedBy, []string{"PATH", "python", "python3"}) ||
-		stores[0].NotAssessed != "python exited with 1 when asked for its certificate list" {
+		stores[0].NotAssessed != "python exited with 1 when asked for its certificate list, so nothing is known of a pip it may have" {
 		t.Errorf("the failing alias gave %+v", stores[0])
 	}
 	if stores[1].Instance != silent || trustOf(stores[1]) != "trusted" {

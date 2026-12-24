@@ -118,12 +118,14 @@ func troubled(t Trouble, p Process) string {
 // Adopt puts the report of a run that saved the certificate in the place of
 // the one on the screen, and says whether it did. The request stays the
 // report's own, without --save-ca: Run again runs the diagnosis, and a person
-// asks for the file again with the button.
+// asks for the file again with the button. It is compared with the run the
+// report on the screen was compared with, and the next run is compared with it.
 func (f *Flow) Adopt(a *Authority) bool {
 	if a == nil || a.step != SaveDone || f.phase != Reported {
 		return false
 	}
 	f.outcome, f.began = a.outcome, a.began
+	f.last = &finished{f.request, f.began, f.outcome.Report}
 	return true
 }
 
