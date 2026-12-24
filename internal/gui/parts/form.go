@@ -1,6 +1,10 @@
 package parts
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 
@@ -39,9 +43,35 @@ func Form(fields ...fyne.CanvasObject) fyne.CanvasObject {
 // AppMark is the program's icon at the size of the bar it stands in.
 func AppMark(icon fyne.Resource) fyne.CanvasObject {
 	img := canvas.NewImageFromResource(icon)
+	if pixels := pixelsOf(icon); pixels != nil {
+		img = canvas.NewImageFromImage(pixels)
+	}
 	img.FillMode = canvas.ImageFillContain
 	img.SetMinSize(fyne.NewSquareSize(look.IconApp))
 	return img
+}
+
+// pixelCache holds a decoded picture under the name of its resource. The icon is
+// 1024 pixels square and stands on every screen, and the toolkit decodes a
+// resource again for each object that shows it: 12 ms and four megabytes for
+// every screen built (measured 2026-12-24).
+var pixelCache = map[string]image.Image{}
+
+// pixelsOf is the picture a PNG resource decodes to, or nil for anything else,
+// which the toolkit then reads and reports on itself.
+func pixelsOf(r fyne.Resource) image.Image {
+	if r == nil {
+		return nil
+	}
+	if kept, ok := pixelCache[r.Name()]; ok {
+		return kept
+	}
+	pixels, err := png.Decode(bytes.NewReader(r.Content()))
+	if err != nil {
+		return nil
+	}
+	pixelCache[r.Name()] = pixels
+	return pixels
 }
 
 // Header is the bar across the top: the program's mark and name on the

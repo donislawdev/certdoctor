@@ -70,7 +70,7 @@ func TestTheTargetGuardCanFail(t *testing.T) {
 	requireViolation(t, violations, "does not build windows/arm64")
 	requireViolation(t, violations, "builds darwin/amd64")
 
-	matrix, err := ciTargets("jobs:\n  release-build:\n    env:\n      TARGETS: linux/amd64 linux/amd64\n" +
+	matrix, err := ciTargets("jobs:\n  checks:\n    env:\n      TARGETS: linux/amd64 linux/amd64\n" +
 		"    steps:\n      - run: |\n          for target in $TARGETS; do\n  next:\n")
 	if err != nil {
 		t.Fatal(err)
@@ -81,9 +81,9 @@ func TestTheTargetGuardCanFail(t *testing.T) {
 		t.Error("a script with no target list was read as one")
 	}
 	if _, err := ciTargets("jobs:\n  test:\n"); err == nil {
-		t.Error("a workflow with no release-build job was read as one")
+		t.Error("a workflow with no checks job was read as one")
 	}
-	if _, err := ciTargets("jobs:\n  release-build:\n    env:\n      TARGETS: linux/amd64\n"); err == nil {
+	if _, err := ciTargets("jobs:\n  checks:\n    env:\n      TARGETS: linux/amd64\n"); err == nil {
 		t.Error("a job that names its targets and builds none of them was read as building them")
 	}
 }
@@ -382,7 +382,7 @@ func TestTheFenceGuardCanFail(t *testing.T) {
 		"publish can write and is not fenced behind a tag",
 		"uploads to a release",
 		"opens a release that is not a draft",
-		"never asks whether ci passed on the commit",
+		"never asks whether the commit was tested in full",
 		"never asks whether the changelog is closed",
 		"never asks whether the tag is the version the code says",
 		"can write, and a verifier that can publish",
@@ -703,7 +703,7 @@ func checkReleaseFences(release, verify string) []Violation {
 		at(releaseWorkflow, "opens a release that is not a draft")
 	}
 	for promise, sign := range map[string]string{
-		"never asks whether ci passed on the commit":              "--workflow=ci.yml",
+		"never asks whether the commit was tested in full":        "bash " + testedCommit + ` "$GITHUB_SHA"`,
 		"never asks whether the changelog is closed":              `awk '/^## \[Unreleased\]/{f=1;next}`,
 		"never asks whether the tag is the version the code says": "GITHUB_REF_NAME#v",
 	} {

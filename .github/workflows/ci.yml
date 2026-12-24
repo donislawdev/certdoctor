@@ -31,38 +31,62 @@ permissions:
 
 # A push to a pull request makes the run before it pointless, and the machines it
 # holds are the ones the new run waits for. Every other run is a group of its
-# own and is left to finish: a release asks whether this workflow passed on one
+# own and is left to finish: a release asks whether this workflow tested one
 # exact commit, and a cancelled run is no answer.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # WHETHER MAIN HAS ANYTHING LEFT TO TEST. A merge brings main the files the pull
+  # request had, and until 2026-12-24 every one of these jobs then ran again over
+  # them. The script says when that is so, and when everything runs all the same.
+  #
+  # On a push alone. On a pull request and on a run started by hand this job is
+  # skipped and the ones below it run, which is what their condition says: not
+  # "when it said so" but "unless it said no". A plan that fails tests
+  # everything too.
+  plan:
+    name: what is left to test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.plan.outputs.tested }}
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: compare with the pull request
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODULES: ${{ hashFiles('go.mod', 'go.sum') }}
+        run: bash .github/scripts/tested_already.sh "$MODULES"
+
   test:
     name: test (${{ matrix.os }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.tested != 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # macOS joined on 2026-08-03. Until then every claim about this program
-        # on macOS rested on cross-compilation, which proves it builds and
-        # nothing about whether it runs.
-        #
-        # NOT ON A PULL REQUEST, where nothing waits for its answer and it waits
-        # longest: GitHub lends an account five macOS machines at a time, and on
-        # 2026-12-23 one was waited for 24 minutes and never came. A pull request
-        # still compiles the command line for macOS, among the release builds,
-        # and main runs everything after the merge. A release needs this
-        # workflow green on its own commit, macOS included. For a change to what
-        # only macOS compiles, start this workflow by hand on the branch.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # macOS is a workflow of its own, macos.yml, which says why.
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: set up go
         uses: ./.github/actions/go
         with:
-          cache: test
+          cache: tests
 
       # gofmt -l lists unformatted files and still exits 0. Used as a bare step
       # it would be a green gate that never blocks anything.
@@ -101,19 +125,15 @@ jobs:
       # compiler. Whether the Windows image exposes one on PATH was NOT verified,
       # and a job that fails for reasons unrelated to the change teaches people
       # to ignore CI.
+      #
+      # Windows has no test step here: the coverage step below runs every test
+      # there, and running them all twice only made the job a minute longer.
       - name: test with the race detector
         if: runner.os == 'Linux'
         shell: bash
         env:
           CGO_ENABLED: "1"
         run: go test -race -count=1 ./...
-
-      # Windows has no such step: the coverage step below runs every test there,
-      # and running them all twice in one job only made it a minute longer.
-      - name: test without the race detector
-        if: runner.os == 'macOS'
-        shell: bash
-        run: go test -count=1 ./...
 
       # WHY THIS RUNS ON WINDOWS AND NOT ON LINUX, which is the opposite of the
       # obvious choice. The floors in tools/coverage-floor.txt were MEASURED on
@@ -136,7 +156,6 @@ jobs:
       # alone and drops Linux is a real signal, and until now nothing would have
       # seen it.
       - name: coverage is at or above its floor
-        if: runner.os != 'macOS'
         shell: bash
         run: bash tools/coverage-gate.sh
 
@@ -149,79 +168,81 @@ jobs:
       # findings in this project came from running the binary and from nothing
       # else, so the gap is measured rather than suspected.
       #
-      # It runs on all three systems on purpose. Two of those three findings
-      # were invisible from the system this is developed on.
+      # It runs on all three systems on purpose, macOS in macos.yml. Two of those
+      # three findings were invisible from the system this is developed on.
       - name: the shipped binary behaves as promised
         shell: bash
         run: bash tools/acceptance.sh
 
-      # THE ONE PROBE THAT HAS TO BE PUBLIC, and it is worth saying why since
-      # every other one lives outside this repository.
-      #
-      # It answers whether the macOS trust anchors can be listed with cgo
-      # disabled. That is the second reason this project is written in Go -
-      # cross-compiling without a C toolchain. CI has a Mac and sees only what is
-      # committed, so this probe cannot live with the others.
-      #
-      # CGO_ENABLED IS SET EXPLICITLY AND THAT IS THE WHOLE POINT. The default on
-      # a developer machine is 1, so a probe built without saying so would answer
-      # a question nobody asked.
-      #
-      # IT BLOCKS, and the failure it blocks on is narrow: no route enumerated
-      # anything. That result would weaken a decision already taken, which is the
-      # kind of thing that should stop a pipeline rather than sit in a log.
-      #
-      # A step of this job since 2026-12-23 and a job of its own before that. It
-      # takes twelve seconds, and a macOS machine to run it on took up to twenty
-      # minutes to get, when one came at all. Asked even when a step above
+      # The window as the release builds it, on the two systems this workflow has.
+      # Its packages are compiled and tested above, and what this adds is the
+      # link: the C libraries and the toolchain the release script asks for.
+      # Last, because the script refuses a checkout with a file in it that is not
+      # committed, and so says when a test left one. Asked even when a step above
       # failed, because it answers a question of its own.
-      - name: the macOS trust anchors can be listed without cgo
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      - name: the window builds
+        if: ${{ !cancelled() }}
         shell: bash
-        working-directory: tools/probe-macos-truststore
-        env:
-          CGO_ENABLED: "0"
-        run: go run .
+        run: bash .github/scripts/build_window.sh "$(go env GOOS)/$(go env GOARCH)" "$RUNNER_TEMP/window"
 
-  # WHICH CHECKS RUN is staticcheck.conf at the root, and nothing is passed on
-  # the command line, because -checks would replace that file without a word.
-  # A check list on the command line is how this job came to run no check at
-  # all: -checks=SA,U names no check, since a family is SA* and a bare SA
-  # matches nothing. The file says what was measured when that was found.
+  # FOUR CHECKS ON ONE MACHINE since 2026-12-24 - staticcheck, golangci-lint,
+  # govulncheck and the release builds. Each was a job of its own, worked for ten
+  # or twenty seconds, and spent as long again on getting a machine, Go and the
+  # headers, while a job of another project waited for that machine.
   #
-  # Pinned to a version rather than @latest. A tool that changes under us turns
-  # an unrelated commit red, which teaches people that red means nothing.
-  #
-  # MOVED 2025.1.1 -> 2026.2.1 ON 2026-09-01, BECAUSE THE TOOLCHAIN MOVED AND
-  # THIS TOOL READS ITS OUTPUT. Measured that day against Go 1.27.0: 2025.1.1
-  # answered "export data version 4 is greater than maximum supported version 2"
-  # for four standard library packages and exited 1, which is a red job that says
-  # nothing about this code. 2026.2.1 - released 2026-08-21, and the release note
-  # says it covers Go 1.27 - runs clean here. Licence read at
-  # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.1/LICENSE on
-  # 2026-09-01: MIT, Copyright (c) 2016 Dominik Honnef. It is a CI tool and
-  # never reaches a user, so it is the lightest of the three sieves in docs/22
-  # section 7a - and it is still read rather than assumed.
-  #
-  # MOVED 2026.2.1 -> 2026.2.2 ON 2026-10-14, FOR THE SAME REASON ONE STEP
-  # LATER. The toolchain went to 1.27.2, and 2026.2.1 answered "export data
-  # version 5 is greater than maximum supported version 4" for five standard
-  # library packages - measured on Windows that day. The 2026.2.2 release note
-  # says it supports the updated export data format used by Go 1.27.2. Released
-  # 2026-10-12 per proxy.golang.org. Licence read at
-  # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.2/LICENSE on
-  # 2026-10-14: MIT, Copyright (c) 2016 Dominik Honnef, unchanged.
-  static-analysis:
-    name: staticcheck
+  # ONE THAT FAILS DOES NOT HIDE THE NEXT, as it did not when they were jobs:
+  # each asks only for what it needs, Go or the step it reads the result of.
+  checks:
+    name: linters and known vulnerabilities
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The five the release ships, held to that list by internal/guard. A target
+    # that fails does not hide the ones after it.
+    env:
+      TARGETS: linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/arm64
     steps:
       - name: check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: set up go
+        id: go
         uses: ./.github/actions/go
         with:
-          cache: staticcheck
+          cache: checks
+
+      # WHICH CHECKS RUN is staticcheck.conf at the root, and nothing is passed on
+      # the command line, because -checks would replace that file without a word.
+      # A check list on the command line is how this job came to run no check at
+      # all: -checks=SA,U names no check, since a family is SA* and a bare SA
+      # matches nothing. The file says what was measured when that was found.
+      #
+      # Pinned to a version rather than @latest. A tool that changes under us turns
+      # an unrelated commit red, which teaches people that red means nothing.
+      #
+      # MOVED 2025.1.1 -> 2026.2.1 ON 2026-09-01, BECAUSE THE TOOLCHAIN MOVED AND
+      # THIS TOOL READS ITS OUTPUT. Measured that day against Go 1.27.0: 2025.1.1
+      # answered "export data version 4 is greater than maximum supported version 2"
+      # for four standard library packages and exited 1, which is a red job that says
+      # nothing about this code. 2026.2.1 - released 2026-08-21, and the release note
+      # says it covers Go 1.27 - runs clean here. Licence read at
+      # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.1/LICENSE on
+      # 2026-09-01: MIT, Copyright (c) 2016 Dominik Honnef. It is a CI tool and
+      # never reaches a user, so it is the lightest of the three sieves in docs/22
+      # section 7a - and it is still read rather than assumed.
+      #
+      # MOVED 2026.2.1 -> 2026.2.2 ON 2026-10-14, FOR THE SAME REASON ONE STEP
+      # LATER. The toolchain went to 1.27.2, and 2026.2.1 answered "export data
+      # version 5 is greater than maximum supported version 4" for five standard
+      # library packages - measured on Windows that day. The 2026.2.2 release note
+      # says it supports the updated export data format used by Go 1.27.2. Released
+      # 2026-10-12 per proxy.golang.org. Licence read at
+      # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.2/LICENSE on
+      # 2026-10-14: MIT, Copyright (c) 2016 Dominik Honnef, unchanged.
       - name: staticcheck
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
 
@@ -231,6 +252,7 @@ jobs:
       # carries: nothing is run, and the Python is parsed rather than compiled,
       # so no bytecode is written into the checkout.
       - name: the release scripts parse
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -243,33 +265,22 @@ jobs:
             echo "$script parses"
           done
 
-  # WHICH LINTERS RUN, and what was measured before each went in, is
-  # .golangci.yml at the root. Nothing on the command line changes the set,
-  # because a switch there replaces the file in silence.
-  #
-  # Installed once, pinned, and run twice: as Linux builds the tree, with cgo
-  # and the window's headers, and as Windows builds it, where the probes of
-  # the registry, the certificate stores and the processes live. GOOS on the
-  # run and not on the install, so the linter itself is built for the runner.
-  #
-  # Pinned for the reason staticcheck is: a tool that changes under us turns
-  # an unrelated commit red. v2.15.0, released 2026-10-16 per the project's
-  # release page and the newest that day. Licence read at
-  # https://github.com/golangci/golangci-lint/blob/v2.15.0/LICENSE on
-  # 2026-11-24: GPL-3.0. A CI tool that never reaches a user, so the lightest of
-  # the three sieves in docs/22 section 7a - and still read rather than
-  # assumed.
-  linters:
-    name: linters
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: set up go
-        uses: ./.github/actions/go
-        with:
-          cache: linters
+      # WHICH LINTERS RUN, and what was measured before each went in, is
+      # .golangci.yml at the root. Nothing on the command line changes the set,
+      # because a switch there replaces the file in silence.
+      #
+      # Installed once, pinned, and run twice: as Linux builds the tree, with cgo
+      # and the window's headers, and as Windows builds it, where the probes of
+      # the registry, the certificate stores and the processes live. GOOS on the
+      # run and not on the install, so the linter itself is built for the runner.
+      #
+      # Pinned for the reason staticcheck is: a tool that changes under us turns
+      # an unrelated commit red. v2.15.0, released 2026-10-16 per the project's
+      # release page and the newest that day. Licence read at
+      # https://github.com/golangci/golangci-lint/blob/v2.15.0/LICENSE on
+      # 2026-11-24: GPL-3.0. A CI tool that never reaches a user, so the lightest of
+      # the three sieves in docs/22 section 7a - and still read rather than
+      # assumed.
       # Compiled away from this job's cache, which then keeps the one file rather
       # than the few hundred packages it is built from. The copy the cache
       # brings back is used when it says it is this very version, built with the
@@ -278,6 +289,8 @@ jobs:
       # back, and a linter built with an older one refuses the tree
       # (CheckGoVersion in pkg/goutil/version.go of golangci-lint v2.16.0).
       - name: the linter, pinned
+        id: linter
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -294,35 +307,29 @@ jobs:
       # this refuses: a key that does not exist, or a value the schema does not
       # allow, is otherwise ignored without a word.
       - name: the configuration is valid
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
         shell: bash
         run: '"$HOME/.cache/certdoctor-ci/golangci-lint" config verify'
       - name: golangci-lint as Linux builds the tree
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
         shell: bash
         run: '"$HOME/.cache/certdoctor-ci/golangci-lint" run ./...'
       - name: golangci-lint as Windows builds the tree
+        if: ${{ !cancelled() && steps.linter.outcome == 'success' }}
         shell: bash
         env:
           GOOS: windows
         run: '"$HOME/.cache/certdoctor-ci/golangci-lint" run ./...'
 
-  # A security-adjacent tool with no dependencies still runs on a standard
-  # library that gets advisories of its own, and the Go version is pinned in
-  # go.mod - so the thing most likely to carry a known vulnerability here is
-  # the toolchain, not somebody else's package.
-  #
-  # Neither this nor staticcheck enters go.mod. They are separate processes run
-  # over our code, which is the category where a licence has no bearing on what
-  # we ship - the release binary links neither of them.
-  vulnerabilities:
-    name: known vulnerabilities
-    runs-on: ubuntu-latest
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: set up go
-        uses: ./.github/actions/go
-        with:
-          cache: vulnerabilities
+      # A security-adjacent tool with no dependencies still runs on a standard
+      # library that gets advisories of its own, and the Go version is pinned in
+      # go.mod - so the thing most likely to carry a known vulnerability here is
+      # the toolchain, not somebody else's package.
+      #
+      # Neither this nor staticcheck enters go.mod. They are separate processes run
+      # over our code, which is the category where a licence has no bearing on what
+      # we ship - the release binary links neither of them.
+      #
       # THE PIN IS A MEASUREMENT AND NOT THE NEWEST NUMBER, and the version it
       # replaced is named here because the failure was invisible from the
       # owner's machine.
@@ -355,56 +362,19 @@ jobs:
       # BSD-3-Clause, read at source that day at
       # https://raw.githubusercontent.com/golang/vuln/v1.9.0/LICENSE, unchanged.
       - name: govulncheck
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
-  # Semgrep with its public rule set over the whole tree - Go, the release
-  # scripts, the workflows and the site. The other analysers here read Go only.
-  semgrep:
-    name: semgrep
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Which semgrep, why it comes as an image, and what is passed to it and what
-      # is not, are in .github/semgrep/Dockerfile and in the script.
-      - name: scan
-        run: bash .github/scripts/semgrep_scan.sh "$RUNNER_TEMP/semgrep.json"
-      # Separate from the scan on purpose: a semgrep whose core fails can print
-      # its errors, exit 0 and write a file that is not JSON. Reading the exit
-      # code would call that a clean tree. The gate reads the report.
-      - name: decide
-        run: python3 .github/scripts/semgrep_gate.py "$RUNNER_TEMP/semgrep.json"
-
-  # EVERY TARGET THAT WILL BE RELEASED, not just the one the runner happens to
-  # be. This job used to build for Linux alone, so the claim that certdoctor
-  # cross-compiles rested on somebody having tried it by hand once. The packages
-  # that make that claim worth checking are the two split by //go:build -
-  # privilege reads a process token on Windows and an effective user id
-  # elsewhere, render asks the console for its code page on Windows and nothing
-  # anywhere else - and they are exactly the ones a Linux-only build never
-  # compiles.
-  release-build:
-    name: the release builds
-    runs-on: ubuntu-latest
-    # The five the release ships, held to that list by internal/guard. One job
-    # and not a matrix of five, because each of them compiled for twenty seconds
-    # and took a machine another job was waiting for. A target that fails does
-    # not hide the ones after it.
-    env:
-      TARGETS: linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/arm64
-    steps:
-      - name: check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: set up go
-        uses: ./.github/actions/go
-        with:
-          cache: release-builds
-          window: "false"
-
+      # EVERY TARGET THAT WILL BE RELEASED, not just the one the runner happens to
+      # be. This job used to build for Linux alone, so the claim that certdoctor
+      # cross-compiles rested on somebody having tried it by hand once. The packages
+      # that make that claim worth checking are the two split by //go:build -
+      # privilege reads a process token on Windows and an effective user id
+      # elsewhere, render asks the console for its code page on Windows and nothing
+      # anywhere else - and they are exactly the ones a Linux-only build never
+      # compiles.
+      #
       # THE WINDOWS RESOURCES ARE BINARY FILES IN THE REPOSITORY, and a binary
       # nobody regenerates is a blob nobody reviews. The rsrc_windows_*.syso in
       # cmd/certdoctor and cmd/certdoctor-gui are what the linker puts into each
@@ -420,6 +390,7 @@ jobs:
       # draws. That needs Pillow and numpy, and the drawing is reviewed by eye,
       # at every size, rather than by a hash.
       - name: the Windows resources come from the committed icon, descriptions and version
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -439,6 +410,8 @@ jobs:
       # Into RUNNER_TEMP and never into the checkout, because a build records
       # whether its tree had uncommitted changes and an untracked file counts.
       - name: build with cgo disabled
+        id: builds
+        if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
         env:
           CGO_ENABLED: "0"
@@ -463,6 +436,7 @@ jobs:
       # signal below, which asks the toolchain rather than the linker and works
       # on every artefact.
       - name: prove the Linux builds are static
+        if: ${{ !cancelled() && steps.builds.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -491,6 +465,7 @@ jobs:
       # embedded build settings read CGO_ENABLED=0 and CGO_ENABLED=1
       # respectively, so this line does discriminate.
       - name: prove cgo was disabled
+        if: ${{ !cancelled() && steps.builds.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -517,6 +492,7 @@ jobs:
       # Run for the runner, not for the target: GOOS and GOARCH are set on the
       # build alone.
       - name: the bill of materials accepts each build
+        if: ${{ !cancelled() && steps.builds.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -524,3 +500,26 @@ jobs:
             go version -m "$RUNNER_TEMP/builds/$target/certdoctor" | go run ./cmd/sbom > "$RUNNER_TEMP/certdoctor.spdx.json"
             echo "$(wc -c < "$RUNNER_TEMP/certdoctor.spdx.json") bytes of SPDX for $target"
           done
+
+  # Semgrep with its public rule set over the whole tree - Go, the release
+  # scripts, the workflows and the site. The other analysers here read Go only.
+  semgrep:
+    name: semgrep
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.tested != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Which semgrep, why it comes as an image, and what is passed to it and what
+      # is not, are in .github/semgrep/Dockerfile and in the script.
+      - name: scan
+        run: bash .github/scripts/semgrep_scan.sh "$RUNNER_TEMP/semgrep.json"
+      # Separate from the scan on purpose: a semgrep whose core fails can print
+      # its errors, exit 0 and write a file that is not JSON. Reading the exit
+      # code would call that a clean tree. The gate reads the report.
+      - name: decide
+        run: python3 .github/scripts/semgrep_gate.py "$RUNNER_TEMP/semgrep.json"
