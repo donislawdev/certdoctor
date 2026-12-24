@@ -81,11 +81,11 @@ func (r pipReading) prefixOf(resolve file.Resolve, interpreter string) string {
 	if probe.Readable(r.source, filepath.Join(above, "pyvenv.cfg")) {
 		return above
 	}
-	real := probe.Resolved(resolve, interpreter)
+	installed := probe.Resolved(resolve, interpreter)
 	if r.on.Platform == "windows" {
-		return filepath.Dir(real)
+		return filepath.Dir(installed)
 	}
-	return filepath.Dir(filepath.Dir(real))
+	return filepath.Dir(filepath.Dir(installed))
 }
 
 func (r pipReading) variable(name string) string {

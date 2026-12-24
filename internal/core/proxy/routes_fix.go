@@ -170,11 +170,11 @@ func (s surroundings) pythonToo() string {
 // git can be told.
 func (s surroundings) gitCommand(at proxyAt) (*report.Fix, string) {
 	t := s.target.normalise()
-	host := t.Host
-	if t.Port != "" && t.Port != defaultProxyPorts["https"] {
-		host += ":" + t.Port
+	host, port := t.Host, defaultProxyPorts["https"]
+	if t.Port != "" && t.Port != port {
+		host, port = host+":"+t.Port, t.Port
 	}
-	if !nameAndPort.MatchString(t.Host + ":443") {
+	if !nameAndPort.MatchString(t.Host + ":" + port) {
 		return nil, unwritableProxy
 	}
 	setting := "http.https://" + host + ".proxy"

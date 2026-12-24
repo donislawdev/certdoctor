@@ -112,7 +112,7 @@ func urllibOverride(list string, t Target) (bool, error) {
 	for _, entry := range strings.Split(list, ";") {
 		entry = strings.TrimSpace(entry)
 		switch {
-		case entry == "<local>":
+		case entry == localMacro:
 			if !strings.Contains(host, ".") {
 				return true, nil
 			}
@@ -138,7 +138,7 @@ func requestsOverride(list string, t Target) (bool, error) {
 	for _, entry := range strings.Split(list, ";") {
 		switch {
 		case entry == "":
-		case entry == "<local>" && !strings.Contains(host, "."):
+		case entry == localMacro && !strings.Contains(host, "."):
 			return true, nil
 		case strings.ContainsAny(entry, `[](){}+^$|\`):
 			return false, errPattern
@@ -159,7 +159,7 @@ func requestsOverride(list string, t Target) (bool, error) {
 func javaOverride(list string, t Target) (bool, error) {
 	host := lower(unwrap(t.Host))
 	return slices.ContainsFunc(splitList(list, "; "), func(entry string) bool {
-		return strings.HasPrefix(host, entry) || strings.HasPrefix("<local>", entry) && !strings.Contains(host, ".")
+		return strings.HasPrefix(host, entry) || strings.HasPrefix(localMacro, entry) && !strings.Contains(host, ".")
 	}), nil
 }
 

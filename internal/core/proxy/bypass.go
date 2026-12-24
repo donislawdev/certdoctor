@@ -619,7 +619,11 @@ func asAbbreviatedPrefix(entry string) (netip.Prefix, bool) {
 // the mutating half of probe S14: with "<local>;*.s14.invalid" written to
 // ProxyOverride, WinHttpGetIEProxyConfigForCurrentUser hands the token back
 // verbatim. It is now our own measurement rather than an inference.
-func isLocalMacro(entry string) bool { return strings.EqualFold(entry, "<local>") }
+func isLocalMacro(entry string) bool { return strings.EqualFold(entry, localMacro) }
+
+// localMacro is that entry as Windows writes it, for the programs that compare it
+// letter by letter.
+const localMacro = "<local>"
 
 // splitWinINETEntry pulls an optional scheme and an optional port off an entry.
 //

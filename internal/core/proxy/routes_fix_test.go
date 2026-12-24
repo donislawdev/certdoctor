@@ -110,6 +110,8 @@ func TestACommandIsWithheldWithAReason(t *testing.T) {
 	plain.target = Target{Scheme: "http", Host: "api.example.com", Port: "80"}
 	address := account(nil)
 	address.target = Target{Scheme: "https", Host: "2001:db8::1", Port: "443"}
+	oddPort := account(nil)
+	oddPort.target = Target{Scheme: "https", Host: "api.example.com", Port: "8443;x"}
 	held := account(nil)
 	held.env = map[string]string{"JAVA_TOOL_OPTIONS": "-Xmx1g"}
 	heldBeside := machine{env: map[string]string{"JAVA_TOOL_OPTIONS": "-Xmx1g", "HTTPS_PROXY": "http://" + variableProxy}}
@@ -128,6 +130,7 @@ func TestACommandIsWithheldWithAReason(t *testing.T) {
 		{"a proxy at an IPv6 address", "curl", account(func(l *Lens) { l.Servers[0].Address = "[::1]:3128" }), letThrough(), unwritableProxy},
 		{"a proxy whose name starts like an option", "curl", account(func(l *Lens) { l.Servers[0].Address = "-x.example:1" }), letThrough(), unwritableProxy},
 		{"a server at an IPv6 address, for git", "git", address, letThrough(), unwritableProxy},
+		{"a port of the server a shell reads more from, for git", "git", oddPort, letThrough(), unwritableProxy},
 		{"node and settings it cannot be sent to", "node", account(nil), letThrough(), "so both have to be set"},
 		{"options java already has, and the settings", "java", held, letThrough(), "add -Djava.net.useSystemProxies=true to it"},
 		{"options java already has, and a variable", "java", heldBeside, letThrough(), "-Dhttps.proxyHost= and -Dhttps.proxyPort="},

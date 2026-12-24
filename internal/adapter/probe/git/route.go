@@ -86,7 +86,7 @@ func proxyFor(settings Settings, target probe.Target) (*proxy.OwnProxy, string) 
 	case won == nil:
 		return nil, ""
 	case won.bare:
-		return nil, won.where + " sets " + won.name() + " with no value, and git stops there"
+		return nil, won.said() + " with no value, and git stops there"
 	}
 	return won.own(), ""
 }
@@ -167,9 +167,12 @@ func (s *proxySetting) name() string {
 	return "http." + scheme + "://" + rest + ".proxy"
 }
 
+// said is where the setting stands and which one it is.
+func (s *proxySetting) said() string { return s.where + " sets " + s.name() }
+
 func (s *proxySetting) unsettled() string {
 	if s.condition != "" {
-		return s.condition + ", and " + s.where + " sets " + s.name() + " there"
+		return s.condition + ", and " + s.said() + " there"
 	}
-	return s.where + " sets " + s.name() + ", and whether that is for the address git asks for is not known here"
+	return s.said() + ", and whether that is for the address git asks for is not known here"
 }
