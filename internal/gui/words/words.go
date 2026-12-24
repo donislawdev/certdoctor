@@ -42,7 +42,10 @@ const (
 	NewTarget       Key = "action.new"
 	SaveReport      Key = "action.save"
 	Copy            Key = "action.copy"
+	Copying         Key = "action.copying"
 	Copied          Key = "action.copied"
+	CopyTicket      Key = "action.ticket"
+	TicketFailed    Key = "ticket.failed"
 	Cancel          Key = "action.cancel"
 
 	ExitCode   Key = "verdict.exit"
@@ -243,7 +246,10 @@ var english = map[Key]string{
 	NewTarget:       "New target",
 	SaveReport:      "Save report",
 	Copy:            "Copy",
+	Copying:         "Copying",
 	Copied:          "Copied",
+	CopyTicket:      "Copy for a ticket",
+	TicketFailed:    "The text was not copied",
 	Cancel:          "Cancel",
 
 	ExitCode:   "exit code",

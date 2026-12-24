@@ -22,6 +22,11 @@ This file records only what a person would notice by running the program. Intern
   the window says so. It compares runs of the same address with the same options and keeps the
   earlier report in memory only. On Windows the window reads your account's environment variables
   again before every diagnosis, so a fix made with `setx` shows without opening the window again.
+- `--format ticket` writes a short text to paste into a ticket or an e-mail: the verdict, the layers
+  that did not pass and the certificates the server sent, with their dates. It leaves out the trust
+  stores, the proxy settings and the environment variables of your machine, and says so. In the
+  window, **Copy for a ticket** beside the verdict puts the same text on the clipboard. The other
+  formats have not changed.
 - The window can suggest the last ten addresses you diagnosed. This is off until you turn it on, it
   keeps no path and no password, and **Forget** in Settings erases the list.
 - The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI
@@ -49,6 +54,9 @@ This file records only what a person would notice by running the program. Intern
   together with it: `pip` with `python`, `npm`, `yarn` and `pnpm` with `node`. The report then looked
   like one of a machine without them. Each now has a row that says it could not be asked. The same goes
   for a single Python that did not answer in time: its row now says that nothing is known of its `pip`.
+- A certificate issued for an IP address was shown as presenting no name at all. The report and the
+  window now say that it has no DNS names. An empty name in a certificate now shows as
+  "(an empty name)" instead of leaving no trace.
 
 ## [0.4.0] - 2026-12-23
 

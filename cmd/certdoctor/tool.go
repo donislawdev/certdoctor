@@ -144,9 +144,10 @@ func parseTool(tool spec.Tool, args []string) (*toolOptions, *fault) {
 // check applies the rules between a tool's switches. Each is CONFIG: spelled
 // right, asking for something that cannot be done.
 func (o *toolOptions) check(given map[string]bool, asJSON bool) *fault {
-	switch o.format {
-	case "terminal", formatJSON:
-	case "md", "html":
+	switch _, known := formatFor(o.format); {
+	case o.format == "terminal", o.format == formatJSON:
+		// the two a tool writes
+	case known:
 		return configFault("a tool writes its page for a terminal or its document with --json, and %s is a "+
 			"format of the diagnosis's report", o.format)
 	default:

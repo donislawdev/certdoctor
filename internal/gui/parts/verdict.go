@@ -23,9 +23,11 @@ import (
 // status and the run's details a line each, and the layer's page began below
 // the fold.
 //
-// below is what stands under the sentence in the same card - what changed
-// since the run before (Since) - or nil for nothing.
-func Verdict(r model.Report, below fyne.CanvasObject) fyne.CanvasObject {
+// action is a button at the far edge of that line, for what is done with the
+// verdict itself, or nil for none. below is what stands under the sentence in
+// the same card - what changed since the run before (Since) - or nil for
+// nothing.
+func Verdict(r model.Report, action *Button, below fyne.CanvasObject) fyne.CanvasObject {
 	tone := ToneOf(r.Verdict.Status)
 	head := Row(look.GapField,
 		Inked(Heading, look.ToneRole(tone), string(r.Verdict.Status)),
@@ -34,11 +36,17 @@ func Verdict(r model.Report, below fyne.CanvasObject) fyne.CanvasObject {
 		Text(CaptionMuted, fmt.Sprintf("%s %s", words.T(words.Privilege), r.Privilege)),
 		Text(CaptionMuted, fmt.Sprintf("%s %s/%s", words.T(words.Platform), r.OS, r.Arch)),
 	)
+	if action != nil {
+		head = RowGrow(look.GapField, 0, head, action)
+	}
 	said := []fyne.CanvasObject{Stack(look.GapTight, head, Limit(look.ProseWidth, Para(Lead, r.Verdict.Sentence)))}
 	if below != nil {
 		said = append(said, below)
 	}
-	body := RowTop(look.GapField, 1, Mark(tone, look.MarkLarge), Stack(look.GapRow, said...))
+	// The mark stands in the middle of the line of the status, whose height is
+	// the button's when there is one.
+	mark := AtLeast(0, head.MinSize().Height, Middle(Mark(tone, look.MarkLarge)))
+	body := RowTop(look.GapField, 1, mark, Stack(look.GapRow, said...))
 	face := canvas.NewRectangle(look.Colour(look.Surface))
 	face.CornerRadius = look.RadiusCard
 	face.StrokeColor = look.Colour(look.EdgeCard)

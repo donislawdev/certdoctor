@@ -134,6 +134,8 @@ func TestAToolRefusesWhatItCannotUse(t *testing.T) {
 		{"an unknown switch", toolRun(nil, nil, nil, "tool", "jwt", "--key", "k"), exitcode.Usage, "--help lists"},
 		{"a format of the report", toolRun(ptr(testToken), nil, nil, "tool", "jwt", "--format", "md"), exitcode.Config,
 			"format of the diagnosis"},
+		{"the format for a ticket", toolRun(ptr(testToken), nil, nil, "tool", "jwt", "--format", "ticket"), exitcode.Config,
+			"format of the diagnosis"},
 		{"an unknown format", toolRun(ptr(testToken), nil, nil, "tool", "jwt", "--format", "xml"), exitcode.Usage,
 			"terminal or json"},
 		{"two formats", toolRun(ptr(testToken), nil, nil, "tool", "jwt", "--json", "--format", "terminal"),

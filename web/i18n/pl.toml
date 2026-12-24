@@ -366,7 +366,7 @@ other = "przeczytaj też ten skrypt automatycznej konfiguracji proxy (PAC) i pow
 other = "zamiast adresu: zapisz raport zapisany wcześniej z --json jeszcze raz, w wybranym formacie, niczego nie uruchamiając. Pojedynczy myślnik czyta go ze standardowego wejścia"
 
 [switch_format]
-other = "jak zapisać raport. Domyślnie terminal"
+other = "jak zapisać raport. Domyślnie terminal. ticket to krótki wyciąg w Markdownie do wklejenia w zgłoszeniu albo e-mailu: werdykt, warstwy, które nie przeszły, i certyfikaty wysłane przez serwer"
 
 [switch_json]
 other = "to samo co --format json"

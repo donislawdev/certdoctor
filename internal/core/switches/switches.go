@@ -94,7 +94,7 @@ func IsBudget(typed string) bool {
 }
 
 // Formats are the values --format accepts, in the order the help names them.
-var Formats = []string{"terminal", "json", "md", "html"}
+var Formats = []string{"terminal", "json", "md", "html", "ticket"}
 
 // MaxReport is the largest saved report --from reads, in bytes, and so the
 // most the window keeps of what a run writes: a report the window drew is one
@@ -132,7 +132,8 @@ var Groups = []Group{
 var All = []Switch{
 	{
 		Name: "format", Arg: "<" + strings.Join(Formats, "|") + ">", Group: "output",
-		Summary: "how to write the report. Defaults to terminal",
+		Summary: "how to write the report. Defaults to terminal. ticket is a short Markdown extract to paste into a " +
+			"ticket or an e-mail: the verdict, the layers that did not pass and the certificates the server sent",
 	},
 	{
 		Name: "json", Group: "output",

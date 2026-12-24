@@ -593,7 +593,7 @@ func subjectLine(certificate report.Certificate) string {
 	case len(certificate.DNSNames) > 0:
 		return "(no subject - identified by the names below, which RFC 5280 requires)"
 	}
-	return "(no subject and no names - this certificate does not say what it is for)"
+	return "(no subject and no DNS names)"
 }
 
 // namesLine is what the certificate says it is FOR, or the empty string when
@@ -612,10 +612,17 @@ func namesLine(certificate report.Certificate) string {
 		if certificate.IsCA {
 			return ""
 		}
-		return "none presented"
+		// Of the DNS names alone: a certificate issued for an address has no
+		// other kind, and the report does not carry the addresses (OBS286).
+		return "no DNS names"
 	}
 	shown := make([]string, 0, len(certificate.DNSNames))
 	for _, name := range certificate.DNSNames {
+		if name == "" {
+			// Written out, because a line of nothing is no line, and the subject
+			// above may have sent the reader to the names below.
+			name = "(an empty name)"
+		}
 		shown = append(shown, visible(name))
 	}
 	return strings.Join(shown, ", ")

@@ -50,12 +50,18 @@ func (win *window) notVisited(address string) {
 		if l.Address != address {
 			continue
 		}
-		if win.notice != nil {
-			win.notice.Hide()
-		}
-		notice := parts.Notice(words.T(words.LinkFailed), words.T(words.LinkFailedNote), address)
-		win.notice = widget.NewPopUp(notice, win.w.Canvas())
-		win.notice.ShowAtPosition(under(l.Button, notice))
+		win.sayUnder(l.Button, words.T(words.LinkFailed), words.T(words.LinkFailedNote), address)
 		return
 	}
+}
+
+// sayUnder shows a notice under the button whose work did not come about, in
+// place of the one before. A press anywhere else puts it away.
+func (win *window) sayUnder(button *parts.Button, title, note, address string) {
+	if win.notice != nil {
+		win.notice.Hide()
+	}
+	notice := parts.Notice(title, note, address)
+	win.notice = widget.NewPopUp(notice, win.w.Canvas())
+	win.notice.ShowAtPosition(under(button, notice))
 }

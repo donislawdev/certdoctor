@@ -48,7 +48,10 @@
     "action.new": "Nowy adres",
     "action.save": "Zapisz raport",
     "action.copy": "Kopiuj",
+    "action.copying": "Kopiowanie",
     "action.copied": "Skopiowano",
+    "action.ticket": "Kopiuj do zgłoszenia",
+    "ticket.failed": "Tekst nie został skopiowany",
     "action.cancel": "Anuluj",
 
     "verdict.exit": "kod wyjścia",
@@ -165,9 +168,9 @@
     "save.taken.what": "Zastąp go tym raportem albo podaj inną nazwę pliku.",
     "save.writing": "Zapisywanie raportu",
     "save.failed": "Raport nie został zapisany",
-    "save.stopped": "Po %s s certdoctor nadal go zapisywał, więc okno go zatrzymało.",
-    "save.ended.code": "certdoctor zakończył się kodem wyjścia %d (%s) i nie zapisał pliku.",
-    "save.ended": "certdoctor zakończył się i nie zapisał pliku.",
+    "save.stopped": "Po %s s certdoctor nadal pracował, więc okno go zatrzymało.",
+    "save.ended.code": "certdoctor zakończył się kodem wyjścia %d (%s) i niczego nie zapisał.",
+    "save.ended": "certdoctor zakończył się i niczego nie zapisał.",
     "save.done": "Zapisano",
     "save.done.what": "Raport jest w tym pliku.",
 
@@ -222,7 +225,7 @@
     "cert.authority.no": "nie",
     "cert.none": "brak",
     "cert.nosubject": "identyfikują go nazwy hostów, na co pozwala RFC 5280",
-    "cert.nosubject.nonames": "nazw hostów też nie ma, więc certyfikat nie mówi, do czego służy",
+    "cert.nosubject.nonames": "certyfikat nie ma też żadnej nazwy hosta",
     "cert.clock": "2006-01-02 15:04:05 UTC",
 
     "notset.card": "Nieustawione",

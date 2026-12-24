@@ -457,10 +457,10 @@ func TestACertificateWithNoSubjectSaysSoRatherThanRenderingBlank(t *testing.T) {
 		r.Layers[i].Findings = []report.Finding{finding}
 	}
 	bare := renderPage(t, r)
-	if !strings.Contains(bare, "(no subject and no names") {
+	if !strings.Contains(bare, "(no subject and no DNS names)") {
 		t.Errorf("a certificate identifying nothing claimed to be identified by names:\n%s", bare)
 	}
-	if !strings.Contains(bare, "names      none presented") {
+	if !strings.Contains(bare, "names      no DNS names") {
 		t.Error("a leaf presenting no name says nothing about it, and that is the reason a client would refuse it")
 	}
 }

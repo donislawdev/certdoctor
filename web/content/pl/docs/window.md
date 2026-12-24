@@ -8,7 +8,7 @@ lead: "Ta sama diagnoza bez terminala, dla każdego, kto woli wpisać adres w po
 
 ## Co robi
 
-Wpisz adres, który nie działa, naciśnij **Diagnozuj** i przeczytaj raport: zdanie z przyczyną na górze, warstwy po lewej, dowody każdej z nich obok. Zapisz raport jako HTML, Markdown albo JSON do zgłoszenia.
+Wpisz adres, który nie działa, naciśnij **Diagnozuj** i przeczytaj raport: zdanie z przyczyną na górze, warstwy po lewej, dowody każdej z nich obok. Zapisz raport jako HTML, Markdown albo JSON albo naciśnij **Kopiuj do zgłoszenia** (po angielsku **Copy for a ticket**) obok werdyktu: w schowku znajdzie się [krótki tekst](/docs/reports/), gotowy do wklejenia w zgłoszeniu albo e-mailu.
 
 Okno uruchamia wiersz poleceń, który leży obok niego, i pokazuje to, co on zgłasza, więc nie wie niczego, czego nie wie wiersz poleceń, i oba nigdy się nie różnią. Opcje, które oferuje, to flagi wiersza poleceń.
 

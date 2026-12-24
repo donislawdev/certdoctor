@@ -45,7 +45,7 @@ x The server's certificate CN=*.badssl.com,OU=Domain Control Validated+OU=Positi
 
 ## Napraw to
 
-Wygasły certyfikat serwera albo certyfikat pośredni naprawia się na serwerze: odnów go i wysyłaj aktualny łańcuch. Załącz raport, zrobiony z `--redact --format md`, do zgłoszenia dla tego, kto prowadzi serwer.
+Wygasły certyfikat serwera albo certyfikat pośredni naprawia się na serwerze: odnów go i wysyłaj aktualny łańcuch. Do zgłoszenia dla tego, kto prowadzi serwer, wklej [krótki tekst](/docs/reports/), który wypisuje `--format ticket`: zawiera certyfikaty wysłane przez serwer i ich daty.
 
 Zły zegar naprawia się na tej maszynie, synchronizując czas.
 

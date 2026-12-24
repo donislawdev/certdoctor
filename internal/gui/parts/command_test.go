@@ -47,3 +47,44 @@ func buttonUnder(o fyne.CanvasObject) *Button {
 	}
 	return nil
 }
+
+// TestAButtonThatCopiesWhatIsMadeAfterThePress goes through its words: what it
+// copies, Copying while the text is made, Copied once it is on the clipboard
+// with this system's line breaks, and what it copies again - after its time, or
+// when no text came. Nothing beside it moves in between.
+func TestAButtonThatCopiesWhatIsMadeAfterThePress(t *testing.T) {
+	newApp(t)
+	const label = "Copy for a ticket"
+	c := NewCopier(label)
+	var shown *fyne.Animation
+	c.start = func(a *fyne.Animation) { shown = a }
+	wide := c.MinSize().Width
+	says := func(when, want string) {
+		t.Helper()
+		if c.Label != want || c.MinSize().Width != wide {
+			t.Errorf("%s the button says %q and is %v wide, want %q and %v", when, c.Label, c.MinSize().Width, want, wide)
+		}
+	}
+
+	c.Making()
+	says("while the text is made", words.T(words.Copying))
+	c.Stopped()
+	says("when none came", label)
+	c.Put("one\ntwo\n")
+	says("just after", words.T(words.Copied))
+	if got, want := fyne.CurrentApp().Clipboard().Content(), "one"+lineBreak+"two"+lineBreak; got != want {
+		t.Errorf("the clipboard holds %q, want %q", got, want)
+	}
+	shown.Tick(0.5)
+	says("half of the time later", words.T(words.Copied))
+	shown.Tick(1)
+	says("once the time is over", label)
+
+	// Pressed again while it says Copied: the time of the first press no longer
+	// ends the word of the second.
+	c.Put("three")
+	c.Making()
+	if c.back != nil {
+		t.Error("the time of the press before still runs")
+	}
+}

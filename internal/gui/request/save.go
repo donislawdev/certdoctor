@@ -30,6 +30,11 @@ var SaveFormats = []Format{
 // PEM file, the one form every store's command takes (ADR166 point 2).
 const AuthorityEnding = ".pem"
 
+// TicketArgs is the command line that writes the text Copy for a ticket copies,
+// from the report it reads on standard input to its standard output: the
+// extract --format ticket makes, so the window composes none of it (ADR189).
+func TicketArgs() []string { return []string{"--from=-", "--format=ticket"} }
+
 // SaveArgs is the command line that writes the report it reads on standard
 // input to path, as f: --from - reads it, --format writes it in f, and --out
 // puts it at path, replacing whatever is there - which the window asks about

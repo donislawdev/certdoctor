@@ -48,6 +48,7 @@ const (
 	CatTrackFull  Key = "cat.track.full"
 	CatChanging   Key = "cat.changing"
 	CatCopied     Key = "cat.copied"
+	CatMaking     Key = "cat.making"
 	CatNothing    Key = "cat.nothing"
 	CatSelFocus   Key = "cat.selected.focus"
 	CatSave       Key = "cat.save"
@@ -142,6 +143,7 @@ var catalogue = map[Key]string{
 	CatTrackFull:  "at the limit",
 	CatChanging:   "set again while the screen stands",
 	CatCopied:     "just copied",
+	CatMaking:     "while the text is made",
 	CatNothing:    "nothing to open",
 	CatSelFocus:   "selected, keyboard focus",
 	CatSave:       "Save report dialog",

@@ -45,7 +45,7 @@ x The server's certificate CN=*.badssl.com,OU=Domain Control Validated+OU=Positi
 
 ## Fix it
 
-An expired server certificate or intermediate is fixed on the server: renew it, and send the current chain. Attach the report, made with `--redact --format md`, to the ticket for whoever runs the server.
+An expired server certificate or intermediate is fixed on the server: renew it, and send the current chain. In the ticket for whoever runs the server, paste the [short text](/docs/reports/) that `--format ticket` writes: it has the certificates the server sent, with their dates.
 
 A wrong clock is fixed on this machine, by synchronising its time.
 

@@ -36,6 +36,10 @@ import (
 // because it did its job - somebody flipping the built bit was told there was a
 // list here waiting for them. A fourth surface would need the same treatment,
 // and the shape to copy is the one that just retired.
+//
+// Ticket IS A FORMAT AND NOT A SURFACE HERE - ADR189. It is an extract, and what
+// it has to do instead of carrying everything is to say what it left out and to
+// name every layer, which ticket_test.go asks of it.
 type surface struct {
 	name   string
 	render func(report.Report) (string, error)

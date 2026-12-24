@@ -3,7 +3,7 @@ title: Raporty i formaty
 slug: raporty
 seoTitle: Raporty Cert Doctor - Markdown, HTML, JSON i maskowanie
 description: "Zapisz raport Cert Doctor jako Markdown do zgłoszenia, samodzielną stronę HTML albo JSON, zamaskuj nazwy hostów przez --redact i zrób stronę z JSON-a."
-lead: "Jeden przebieg, cztery sposoby na zachowanie tego, co znalazł, i maska na to, co nie powinno wyjść poza firmę."
+lead: "Jeden przebieg, cztery sposoby na zachowanie tego, co znalazł, krótki tekst do zgłoszenia i maska na to, co nie powinno wyjść poza firmę."
 ---
 
 ## Cztery formaty
@@ -11,11 +11,25 @@ lead: "Jeden przebieg, cztery sposoby na zachowanie tego, co znalazł, i maska n
 | Format | Flaga | Co to jest |
 |---|---|---|
 | terminal | domyślny | raport tak, jak go czytasz, na 100 kolumn, w kolorze, gdy wyjściem jest terminal |
-| Markdown | `--format md` | ten sam raport do zgłoszenia albo na czat |
+| Markdown | `--format md` | ten sam raport jako załącznik do zgłoszenia |
 | HTML | `--format html` | jedna samodzielna strona, bez żadnego skryptu i bez pobierania czegokolwiek |
 | JSON | `--format json` albo `--json` | raport jako dane, sprawdzony ze schematem, zanim zostanie wypisany |
 
-Każdy format niesie te same ustalenia. Raport w jednym formacie nie pomija niczego, co ma inny.
+Wszystkie cztery niosą te same ustalenia. Raport w jednym z nich nie pomija niczego, co ma inny.
+
+## Krótki tekst do zgłoszenia
+
+Cały raport jest długi i w większości mówi o Twojej maszynie. `--format ticket` wypisuje wyciąg do wklejenia w zgłoszeniu albo e-mailu do tego, kto prowadzi serwer:
+
+```
+certdoctor https://api.example.com/ --redact --format ticket
+```
+
+Zawiera werdykt, każdą warstwę, która nie przeszła, razem z powodem, nazwy warstw, które przeszły, oraz certyfikaty wysłane przez serwer: ich nazwy, daty i odciski palca. Pomija magazyny zaufania, ustawienia proxy i zmienne środowiskowe Twojej maszyny, i mówi o tym w ostatnim akapicie. Gdy ktoś o nie poprosi, wyślij cały raport.
+
+Tekst jest w Markdownie i dobrze się czyta także tam, gdzie Markdown nie jest formatowany. W oknie ten sam tekst kopiuje do schowka przycisk **Kopiuj do zgłoszenia** (po angielsku **Copy for a ticket**) obok werdyktu.
+
+> Zdania w wyciągu mogą zawierać nazwę wewnętrznego hosta albo proxy. Dodaj `--redact`, gdy zgłoszenie wychodzi poza firmę, i przeczytaj tekst przed wysłaniem.
 
 ## Zapis do pliku
 
