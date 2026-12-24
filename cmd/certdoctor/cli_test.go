@@ -1296,7 +1296,9 @@ func TestNoEnvironmentCredentialReachesEitherSurface(t *testing.T) {
 		if strings.Contains(everything, secret) {
 			t.Errorf("%s: the password from the environment reached the output", format)
 		}
-		if !strings.Contains(everything, "proxy.example") {
+		// The extract for a ticket leaves the proxy settings out and says so, so
+		// it is asked for the password alone.
+		if format != "ticket" && !strings.Contains(everything, "proxy.example") {
 			t.Errorf("%s: the proxy host was removed as well, and the host is the diagnosis", format)
 		}
 	}
@@ -1907,5 +1909,18 @@ func TestTheMarkdownFormatIsDispatchedAndAsksTheEnvironmentNothing(t *testing.T)
 		if strings.Count(page, "| "+id.String()+" |") != 1 {
 			t.Errorf("the layer overview does not carry exactly one row for %s", id)
 		}
+	}
+}
+
+// TestTheExtractForATicketIsDispatched - the format written is the extract and
+// not the arm that runs when nothing matched, and its code is the run's own.
+func TestTheExtractForATicketIsDispatched(t *testing.T) {
+	h := invoke("https://example.com", "--format", "ticket")
+	if h.code != exitcode.Inconclusive {
+		t.Fatalf("ended with %s (%d): %s", h.code.Name(), h.code.Int(), h.stderr.String())
+	}
+	page := h.stdout.String()
+	if !strings.HasPrefix(page, "**") || !strings.Contains(page, "This is an extract.") || strings.Contains(page, "\x1b") {
+		t.Errorf("--format ticket wrote something else:\n%s", page)
 	}
 }

@@ -164,6 +164,7 @@ var formats = []formatDecl{
 	{name: formatJSON, built: true},
 	{name: "md", built: true},
 	{name: "html", built: true},
+	{name: "ticket", built: true},
 }
 
 func formatNames() []string {

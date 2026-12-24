@@ -105,9 +105,14 @@ func buttonsOf(l []Link) []fyne.CanvasObject {
 }
 
 // ReportView is the report screen as whoever runs the window wires it: back
-// to the form, save what this run made, run it again - and the layer shown.
+// to the form, copy the text for a ticket, save what this run made, run it
+// again - and the layer shown.
 type ReportView struct {
 	New, Save, Again *parts.Button
+	// Ticket is Copy for a ticket, on the card of the verdict, which is what
+	// the text begins with. The command line writes it after the press. Beside
+	// the other three it would leave the address of the smallest window no room.
+	Ticket *parts.Copier
 	// SaveAuthority is Save the authority's certificate, above the trust
 	// matrix - nil when the report is not offered it (Authority).
 	SaveAuthority *parts.Button
@@ -226,6 +231,7 @@ func AuthorityNote(a Authority) (fyne.CanvasObject, *parts.Button) {
 func Report(icon fyne.Resource, r model.Report, selected, open int, authority Authority, changes *model.Changes) (fyne.CanvasObject, *ReportView) {
 	v := &ReportView{
 		New:     parts.NewButton(parts.Quiet, words.T(words.NewTarget), theme.NavigateBackIcon(), nil),
+		Ticket:  parts.NewCopier(words.T(words.CopyTicket)),
 		Save:    parts.NewButton(parts.Secondary, words.T(words.SaveReport), theme.DocumentSaveIcon(), nil),
 		Again:   parts.NewButton(parts.Primary, words.T(words.RunAgain), theme.ViewRefreshIcon(), nil),
 		rail:    parts.NewRail(words.T(words.LayersHead), r.Layers, changedLine(changes), selected),
@@ -245,7 +251,7 @@ func Report(icon fyne.Resource, r model.Report, selected, open int, authority Au
 		parts.Middle(actions),
 	)
 	top := parts.Column(look.PageWidth, parts.Inset(look.InsetPage, look.InsetPage, look.InsetPage, look.GapCard,
-		parts.Stack(look.GapCard, title, parts.Verdict(r, Since(changes)))))
+		parts.Stack(look.GapCard, title, parts.Verdict(r, v.Ticket.Button, Since(changes)))))
 	rail := parts.VScroll(parts.Inset(0, 0, 0, look.InsetPage, v.rail))
 	lower := parts.ColumnFill(look.PageWidth, parts.Inset(look.InsetPage, 0, 0, 0,
 		parts.RowTop(look.GapCard, 1, parts.Tall(parts.Width(look.RailWidth, rail)), parts.Tall(v.shown))))

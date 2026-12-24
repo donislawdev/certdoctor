@@ -7,7 +7,7 @@ lead: "The same diagnosis without a terminal, for anyone who would rather type a
 
 ## What it does
 
-Type the address that fails, press **Diagnose**, and read the report: the sentence naming the cause on top, the layers on the left, the evidence of each one beside them. Save the report as HTML, Markdown or JSON for a ticket.
+Type the address that fails, press **Diagnose**, and read the report: the sentence naming the cause on top, the layers on the left, the evidence of each one beside them. Save the report as HTML, Markdown or JSON, or press **Copy for a ticket** beside the verdict: it puts a [short text](/docs/reports/) on the clipboard, ready to paste into a ticket or an e-mail.
 
 The window runs the command line that sits next to it and shows what it reports, so it knows nothing the command line does not, and the two never disagree. The options it offers are the command line's switches.
 

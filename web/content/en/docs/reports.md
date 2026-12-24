@@ -2,7 +2,7 @@
 title: Reports and formats
 seoTitle: Cert Doctor reports - Markdown, HTML, JSON and redaction
 description: "Write a Cert Doctor report as Markdown for a ticket, one self-contained HTML page or JSON, mask host names with --redact, and turn saved JSON into a page later."
-lead: "One run, four ways to keep what it found, and a mask for the parts that should not leave the building."
+lead: "One run, four ways to keep what it found, a short text for a ticket, and a mask for the parts that should not leave the building."
 ---
 
 ## Four formats
@@ -10,11 +10,25 @@ lead: "One run, four ways to keep what it found, and a mask for the parts that s
 | Format | Switch | What it is |
 |---|---|---|
 | terminal | the default | the report as you read it, 100 columns wide, in colour when the output is a terminal |
-| Markdown | `--format md` | the same report for a ticket or a chat |
+| Markdown | `--format md` | the same report to attach to a ticket |
 | HTML | `--format html` | one self-contained page, with no script in it and nothing fetched from anywhere |
 | JSON | `--format json`, or `--json` | the report as data, checked against its schema before it is printed |
 
-Every format carries the same findings. A report written in one says nothing another would leave out.
+All four carry the same findings. A report written in one says nothing another would leave out.
+
+## A short text for a ticket
+
+A whole report is long, and most of it is about your machine. `--format ticket` writes an extract to paste into a ticket or an e-mail for whoever runs the server:
+
+```
+certdoctor https://api.example.com/ --redact --format ticket
+```
+
+It has the verdict, every layer that did not pass with the sentence that says why, the names of the layers that passed, and the certificates the server sent with their names, dates and fingerprints. It leaves out the trust stores, the proxy settings and the environment variables of your machine, and its last paragraph says so. When somebody asks for those, send the whole report.
+
+The text is Markdown, and reads well where Markdown is not drawn. In the window, **Copy for a ticket** beside the verdict puts the same text on the clipboard.
+
+> The sentences it keeps can name an internal host or a proxy. Add `--redact` when the ticket leaves your company, and read the text before you send it.
 
 ## Writing to a file
 

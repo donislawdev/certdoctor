@@ -247,12 +247,15 @@ func Message(sign fyne.Resource, title, sentence string) fyne.CanvasObject {
 // desktop did not open its page: what happened, and the address with Copy,
 // so the page is still one paste away. It stands over the screen like a
 // menu, on the same surface and edge, and goes when the pointer is pressed
-// anywhere else.
+// anywhere else. With no address it is what went wrong with the button's own
+// work: the title and the note alone.
 func Notice(title, note, address string) fyne.CanvasObject {
+	said := []fyne.CanvasObject{Stack(look.GapTight, Text(Strong, title), Para(CaptionMuted, note))}
+	if address != "" {
+		said = append(said, Command(address, false, "", "", nil))
+	}
 	return Width(look.NoticeWidth, Panel(look.Raised, look.EdgeControl, look.RadiusCard,
-		Pad(look.InsetCard, Stack(look.GapRow,
-			Stack(look.GapTight, Text(Strong, title), Para(CaptionMuted, note)),
-			Command(address, false, "", "", nil)))))
+		Pad(look.InsetCard, Stack(look.GapRow, said...))))
 }
 
 // Problem is what the window says when certdoctor itself could not run -

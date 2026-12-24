@@ -485,7 +485,7 @@ func renderReport(o *options, env environment, finished report.Report) ([]byte, 
 	// the shape this tree keeps measuring: one rule written twice drifts, and
 	// the drift is invisible because both halves look right.
 	//
-	// TWO OF THE THREE TAKE NO OPTIONS AND ASK THE ENVIRONMENT NOTHING. Those
+	// THREE OF THE FOUR TAKE NO OPTIONS AND ASK THE ENVIRONMENT NOTHING. Those
 	// documents are read by whatever the person pastes them into or opens them
 	// with, and none of that is knowable from here, so there is no colour to
 	// decide and no glyph set to detect - which also makes them the same bytes
@@ -505,6 +505,8 @@ func renderReport(o *options, env environment, finished report.Report) ([]byte, 
 		page = render.Markdown{}
 	case "html":
 		page = render.HTML{}
+	case "ticket":
+		page = render.Ticket{}
 	default:
 		terminal := render.Terminal{}
 		// Colour and glyphs are for a person at a console. A report going into a

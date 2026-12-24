@@ -39,6 +39,10 @@ func TestEveryFormatSaveReportOffersIsOneTheCommandLineWrites(t *testing.T) {
 func TestASaveIsTheCommandLineReadingTheReportBack(t *testing.T) {
 	got := SaveArgs(SaveFormats[1], "-report.md")
 	want := []string{"--from=-", "--format=md", "--out=-report.md"}
+	if ticket := TicketArgs(); !slices.Equal(ticket, []string{"--from=-", "--format=ticket"}) ||
+		!slices.Contains(switches.Formats, "ticket") {
+		t.Errorf("Copy for a ticket runs %v, and --format takes %v", ticket, switches.Formats)
+	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("a copy in Markdown to -report.md is asked as %q, want %q", got, want)
 	}

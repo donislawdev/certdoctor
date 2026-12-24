@@ -100,7 +100,7 @@ var evidence = map[Key]string{
 	CertAuthorityNo:      "no",
 	CertNone:             "none",
 	CertNoSubject:        "identified by its host names, which RFC 5280 allows",
-	CertNoSubjectNoNames: "with no host names either, the certificate does not say what it is for",
+	CertNoSubjectNoNames: "and the certificate has no host names either",
 	CertClock:            "2006-01-02 15:04:05 UTC",
 
 	NotSetCard: "Not set",

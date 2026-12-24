@@ -65,8 +65,8 @@
         {
           "name": "format",
           "aliases": [],
-          "arg": "<terminal|json|md|html>",
-          "summary": "how to write the report. Defaults to terminal"
+          "arg": "<terminal|json|md|html|ticket>",
+          "summary": "how to write the report. Defaults to terminal. ticket is a short Markdown extract to paste into a ticket or an e-mail: the verdict, the layers that did not pass and the certificates the server sent"
         },
         {
           "name": "json",

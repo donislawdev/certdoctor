@@ -320,7 +320,10 @@ docker exec my-container /tmp/certdoctor https://api.example.com/
 # The question this tool exists for: why does this URL fail here?
 certdoctor https://api.example.com/
 
-# A report to attach to a ticket, with host names and the account name in paths masked
+# A short text to paste into a ticket: the verdict, the layers that did not pass, the server's certificates
+certdoctor https://api.example.com/ --redact --format ticket
+
+# The whole report to attach to one, with host names and the account name in paths masked
 certdoctor https://api.example.com/ --redact --format md --out report.md
 
 # One HTML page with no script in it and nothing fetched from anywhere

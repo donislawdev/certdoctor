@@ -35,7 +35,7 @@ x The server presented 1 certificate(s) and did not send the issuer of the first
 
 Gdy któryś magazyn na tej maszynie ma już brakujący certyfikat, werdykt liczy magazyny, które go mają, i te, które go nie mają. Naprawić trzeba nadal serwer: linia `L4` mówi, że nie przysłał wystawcy.
 
-Raport zrobiony z `--redact --format md` jest dowodem do załączenia w zgłoszeniu dla tego, kto prowadzi serwer.
+`--format ticket` wypisuje dowód jako [krótki tekst](/docs/reports/) do wklejenia w zgłoszeniu dla tego, kto prowadzi serwer: co jest nie tak i jakie certyfikaty wysłał serwer.
 
 ## Napraw to
 

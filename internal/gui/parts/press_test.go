@@ -261,31 +261,30 @@ func TestAStoreIsNamedInFullHoweverLongItsPath(t *testing.T) {
 func TestCopyPutsTheLineOnTheClipboardAndSaysSo(t *testing.T) {
 	newApp(t)
 	var running []*fyne.Animation
-	c := &copier{line: "certutil -user -addstore Root x.pem", start: func(a *fyne.Animation) { running = append(running, a) }}
-	c.button = NewButton(Secondary, "", nil, c.copy)
-	c.button.fits = []string{words.T(words.Copy), words.T(words.Copied)}
-	c.say(false)
-	test.NewTempWindow(t, c.button)
-	before := c.button.MinSize()
+	const line = "certutil -user -addstore Root x.pem"
+	c := copierOf(line)
+	c.start = func(a *fyne.Animation) { running = append(running, a) }
+	test.NewTempWindow(t, c.Button)
+	before := c.MinSize()
 
-	c.button.Tapped(nil)
-	if got := fyne.CurrentApp().Clipboard().Content(); got != c.line {
+	c.Tapped(nil)
+	if got := fyne.CurrentApp().Clipboard().Content(); got != line {
 		t.Fatalf("the clipboard holds %q", got)
 	}
-	if c.button.Label != words.T(words.Copied) || c.button.MinSize() != before {
-		t.Fatalf("after a press the button says %q at %v, was %v", c.button.Label, c.button.MinSize(), before)
+	if c.Label != words.T(words.Copied) || c.MinSize() != before {
+		t.Fatalf("after a press the button says %q at %v, was %v", c.Label, c.MinSize(), before)
 	}
-	c.button.Tapped(nil)
+	c.Tapped(nil)
 	if len(running) != 2 {
 		t.Fatalf("%d times were started for two presses", len(running))
 	}
 	running[1].Tick(0.5)
-	if c.button.Label != words.T(words.Copied) {
+	if c.Label != words.T(words.Copied) {
 		t.Error("the button stopped saying Copied before its time was up")
 	}
 	running[1].Tick(1)
-	if c.button.Label != words.T(words.Copy) {
-		t.Errorf("after its time the button says %q", c.button.Label)
+	if c.Label != words.T(words.Copy) {
+		t.Errorf("after its time the button says %q", c.Label)
 	}
 
 	shown := CopyButton("x", true)

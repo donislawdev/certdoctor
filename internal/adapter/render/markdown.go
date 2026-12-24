@@ -157,15 +157,27 @@ func (m Markdown) writeChain(b *strings.Builder, finding report.Finding) {
 			subject += " (CA)"
 		}
 		fmt.Fprintf(b, "  - %d. %s\n", i+1, mdText(subject))
-		if names := namesLine(certificate); names != "" {
-			fmt.Fprintf(b, "    - names: %s\n", mdCode(names))
-		}
-		fmt.Fprintf(b, "    - issued by: %s\n", mdCode(certificate.Issuer))
-		fmt.Fprintf(b, "    - sha256: %s\n", mdCode(certificate.FingerprintSHA256))
-		fmt.Fprintf(b, "    - valid: %s to %s\n",
-			mdCode(certificate.NotBefore.UTC().Format(time.RFC3339)),
-			mdCode(certificate.NotAfter.UTC().Format(time.RFC3339)))
+		writeCertificate(b, "    ", certificate, len(certificate.DNSNames))
 	}
+}
+
+// writeCertificate prints what one certificate says of itself as a list under
+// its subject, indented by indent, with at most most of its names and the rest
+// counted. One place for the whole report and for the extract (Ticket).
+func writeCertificate(b *strings.Builder, indent string, certificate report.Certificate, most int) {
+	more := ""
+	if over := len(certificate.DNSNames) - most; over > 0 {
+		certificate.DNSNames = certificate.DNSNames[:most]
+		more = fmt.Sprintf(" and %d more", over)
+	}
+	if names := namesLine(certificate); names != "" {
+		fmt.Fprintf(b, "%s- names: %s%s\n", indent, mdCode(names), more)
+	}
+	fmt.Fprintf(b, "%s- issued by: %s\n", indent, mdCode(certificate.Issuer))
+	fmt.Fprintf(b, "%s- sha256: %s\n", indent, mdCode(certificate.FingerprintSHA256))
+	fmt.Fprintf(b, "%s- valid: %s to %s\n", indent,
+		mdCode(certificate.NotBefore.UTC().Format(time.RFC3339)),
+		mdCode(certificate.NotAfter.UTC().Format(time.RFC3339)))
 }
 
 // writeFix prints the only line this program ever asks somebody to run.

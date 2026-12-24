@@ -12,7 +12,7 @@ import (
 // verdicts is the card a report opens with, on its own and with what changed
 // since the run before under its sentence.
 func verdicts(r model.Report) fyne.CanvasObject {
-	return parts.Stack(look.GapCard, parts.Card(words.T(words.CatVerdict), nil, parts.Verdict(r, nil)), changes(r))
+	return parts.Stack(look.GapCard, parts.Card(words.T(words.CatVerdict), nil, parts.Verdict(r, nil, nil)), changes(r))
 }
 
 // changes is the comparison with the run before: what stands under a verdict,
@@ -29,7 +29,7 @@ func changes(r model.Report) fyne.CanvasObject {
 	}
 	const line = "Changes: 3, since 14:32"
 	return parts.Card(words.T(words.CatChanges), nil, parts.Stack(look.GapCard,
-		parts.Verdict(r, parts.Since("Compared with the run at 14:32. The result is still FAIL.", words.T(words.ChangesAccount))),
+		parts.Verdict(r, parts.NewCopier(words.T(words.CopyTicket)).Button, parts.Since("Compared with the run at 14:32. The result is still FAIL.", words.T(words.ChangesAccount))),
 		parts.Since(words.T(words.CatSampleLong), ""),
 		parts.Row(look.GapCard,
 			entry(words.CatRest, line, false, parts.Rest),
