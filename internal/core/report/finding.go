@@ -109,6 +109,14 @@ const (
 	// target past - is a place a reader may still be wondering about, and a
 	// silent omission reads as "certdoctor checked and found nothing wrong".
 	FindingProxyChallenge FindingKind = "proxy_challenge"
+
+	// FindingProgramRoute - which way one program goes to this target, and what
+	// decides it - ADR191.
+	//
+	// THE UNIT IS THE PROGRAM, and it is the first row of this layer that is not
+	// about a place or an endpoint. A place says what is written there, and two
+	// programs on one machine read different places.
+	FindingProgramRoute FindingKind = "program_route"
 )
 
 // findingKindMeanings is the registry. The registry test refuses a kind that is
@@ -124,6 +132,7 @@ var findingKindMeanings = map[FindingKind]string{
 	FindingStackDivergence:     "how the proxy configuration stacks on this machine differ from one another",
 	FindingPACScript:           "one automatic configuration script this run resolved, and what it says about this target",
 	FindingProxyChallenge:      "one proxy endpoint this run asked whether it wants credentials, or why it was not asked",
+	FindingProgramRoute:        "whether one program goes to this target through a proxy, and what decides it",
 }
 
 // AllFindingKinds lists every kind exactly once, in declaration order.
@@ -153,6 +162,7 @@ var AllFindingKinds = []FindingKind{
 	FindingStackDivergence,
 	FindingPACScript,
 	FindingProxyChallenge,
+	FindingProgramRoute,
 }
 
 // Valid reports whether k is one of the declared kinds.
@@ -250,6 +260,8 @@ type Finding struct {
 	PACScript *PACScript
 	// ProxyChallenge is set when Kind is FindingProxyChallenge.
 	ProxyChallenge *ProxyChallenge
+	// ProgramRoute is set when Kind is FindingProgramRoute.
+	ProgramRoute *ProgramRoute
 }
 
 // EnvironmentVariable is the body of an environment variable finding.
@@ -296,6 +308,7 @@ var findingBodies = map[FindingKind]func(Finding) bool{
 	FindingStackDivergence:     func(f Finding) bool { return f.StackDivergence != nil },
 	FindingPACScript:           func(f Finding) bool { return f.PACScript != nil },
 	FindingProxyChallenge:      func(f Finding) bool { return f.ProxyChallenge != nil },
+	FindingProgramRoute:        func(f Finding) bool { return f.ProgramRoute != nil },
 }
 
 // Breach names what is wrong with a finding, or returns the empty string for one
@@ -369,6 +382,8 @@ func (f Finding) bodyBreach() string {
 		return f.PACScript.breach()
 	case f.ProxyChallenge != nil:
 		return f.ProxyChallenge.breach()
+	case f.ProgramRoute != nil:
+		return f.ProgramRoute.breach()
 	}
 	return ""
 }

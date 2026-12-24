@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -59,6 +60,35 @@ func FuzzABundleGitOnSchannelReads(f *testing.F) {
 			if !bytes.Contains(bundle, bytes.TrimSuffix(block, []byte("\n"))) {
 				t.Fatalf("%q was read out of %q", block, bundle)
 			}
+		}
+	})
+}
+
+// FuzzAProxyForSomeAddressesIsMatchedAndNamed matches the URL of an
+// [http "<url>"] section against the address of a run.
+//
+// What it holds: a section taken as certain is for this very host, and the name
+// it gets in the report has no user and no password of the URL.
+func FuzzAProxyForSomeAddressesIsMatchedAndNamed(f *testing.F) {
+	for _, seed := range []string{
+		"https://git.corp.example", "https://*.corp.example/", "https://jdoe:hunter2@git.corp.example", "https://git.corp.example:0443",
+		"https://git.corp.example:port", "https://git.corp.example/a@b", "HTTPS://GIT.CORP.EXAMPLE", "git.corp.example", "https://%zz", "u:p@x://", "",
+	} {
+		f.Add(seed)
+	}
+	wanted, err := url.Parse("https://git.corp.example/")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, scope string) {
+		setting := proxySetting{scope: scope}
+		length, applies, certain := setting.appliesTo(wanted)
+		if applies && certain && scope != "" && (length == 0 || !strings.HasPrefix(strings.ToLower(scope), "https://") ||
+			strings.Contains(scope, "@")) {
+			t.Fatalf("%q was taken for the address, %d of its host", scope, length)
+		}
+		if name := setting.name(); strings.Contains(name, "@") || !strings.HasSuffix(name, ".proxy") {
+			t.Fatalf("%q is named %q", scope, name)
 		}
 	})
 }

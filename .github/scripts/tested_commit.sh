@@ -27,7 +27,8 @@ semgrep"
 # they test the commit merged into main as main was that day. A question GitHub
 # did not answer counts as no run, so what to start is said all the same.
 green() {
-  gh api "repos/$repo/actions/workflows/$1/runs?head_sha=$sha&status=success&per_page=30" \
+  local workflow="$1"
+  gh api "repos/$repo/actions/workflows/$workflow/runs?head_sha=$sha&status=success&per_page=30" \
     --jq '.workflow_runs[] | select(.event != "pull_request") | .id'
 }
 
@@ -36,7 +37,7 @@ full=""
 runs="$(green ci.yml)" || runs=""
 for run in $runs; do
   passed="$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" \
-    --jq '.jobs[] | select(.conclusion == "success") | .name')"
+    --jq '.jobs[] | select(.conclusion == "success") | .name')" || passed=""
   missing=0
   while IFS= read -r job; do
     grep -Fxq -- "$job" <<<"$passed" || missing=1

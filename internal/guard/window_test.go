@@ -65,6 +65,35 @@ var notSetSides = [][2]struct{ file, name string }{
 	{{"internal/core/report/finding.go", "SourceDefault"}, {"internal/gui/model/model.go", "sourceDefault"}},
 }
 
+// THE WINDOW SORTS THE PROGRAMS BY THE REPORT'S OWN WORDS (ADR191). It tells a
+// program that goes past a proxy from one that goes through it by the route and
+// the place that decided, and holds copies of those tokens for the reason above.
+// One renamed in the report would turn every program into "not established".
+var programSides = [][2]struct{ file, name string }{
+	{{programRoute, "RouteProxy"}, {windowPrograms, "routeProxy"}},
+	{{programRoute, "RouteDirect"}, {windowPrograms, "routeDirect"}},
+	{{programRoute, "DecidedByOwnSettings"}, {windowPrograms, "ByOwnSettings"}},
+	{{programRoute, "DecidedByEnvironment"}, {windowPrograms, "ByEnvironment"}},
+	{{programRoute, "DecidedBySystemSettings"}, {windowPrograms, "BySystemSettings"}},
+	{{programRoute, "DecidedByScript"}, {windowPrograms, "ByScript"}},
+	{{programRoute, "DecidedByNothing"}, {windowPrograms, "ByNothing"}},
+}
+
+const (
+	programRoute   = "internal/core/report/program_route.go"
+	windowPrograms = "internal/gui/model/programs.go"
+)
+
+// TestTheWindowSortsTheProgramsByTheReportsWords compares each pair.
+func TestTheWindowSortsTheProgramsByTheReportsWords(t *testing.T) {
+	for _, sides := range programSides {
+		if values := bothSides(t, sides, "which way a program goes"); values[0] != values[1] {
+			t.Errorf("the report writes %q (%s) and the window looks for %q (%s)",
+				values[0], sides[0].name, values[1], sides[1].name)
+		}
+	}
+}
+
 // TestTheWindowSetsApartTheVariablesTheReportSetsApart compares each pair.
 func TestTheWindowSetsApartTheVariablesTheReportSetsApart(t *testing.T) {
 	for _, sides := range notSetSides {
@@ -105,8 +134,8 @@ func TestTheWindowOffersTheCertificateByTheReportsMarks(t *testing.T) {
 // check one. A command that opened another way in the report would leave that
 // sentence out, and "nothing changed" would read as "the command did not work".
 var variableSides = [][2]struct{ file, name string }{
-	{{"internal/core/trust/machine.go", "accountCommand"}, {"internal/gui/model/changes.go", "accountCommand"}},
-	{{"internal/core/trust/machine.go", "shellCommand"}, {"internal/gui/model/changes.go", "shellCommand"}},
+	{{"internal/core/report/remediation.go", "SetForAccount"}, {"internal/gui/model/changes.go", "accountCommand"}},
+	{{"internal/core/report/remediation.go", "SetForShell"}, {"internal/gui/model/changes.go", "shellCommand"}},
 }
 
 // TestTheWindowKnowsTheCommandsThatSetAVariable compares each pair.

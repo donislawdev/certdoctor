@@ -828,3 +828,109 @@ func TestAWalkWithNoAuthorisersStillAnswers(t *testing.T) {
 		t.Error("a run with no way to ask claims a proxy was asked")
 	}
 }
+
+// aProgramRow is a program that goes past the proxy, with the proxy, the server
+// and an account's folder in every place a row can hold one.
+func aProgramRow(change func(*report.ProgramRoute)) report.Finding {
+	row := report.ProgramRoute{
+		Program: "git", Path: `C:\Users\jdoe\git\git.exe`, Route: report.RouteDirect, DecidedBy: report.DecidedByNothing,
+		GoesPast: &report.PassedProxy{NamedBy: report.DecidedBySystemSettings,
+			Server: report.ProxyServer{Address: "proxy.corp.internal:8080"}},
+		Fix: &report.Fix{Placeholders: []string{}, Caveat: "git uses it only for addresses that begin with https://api.example.com",
+			Command: "git config --global http.https://api.example.com.proxy http://proxy.corp.internal:8080"},
+	}
+	if change != nil {
+		change(&row)
+	}
+	return report.Finding{Kind: report.FindingProgramRoute, Source: report.SourceDerived, ProgramRoute: &row,
+		Summary: report.ProgramRouteSaid([]string{row.Program}, row)}
+}
+
+func programFrom(t *testing.T, mode redact.Mode, finding report.Finding) report.Finding {
+	t.Helper()
+	o := baseOptions(newClock())
+	o.Redaction = redact.New(mode)
+	o.Layers[layer.Proxy] = proxyLayerOf(finding)
+	r, err := Execute(context.Background(), o)
+	if err != nil {
+		t.Fatalf("the walk failed: %v", err)
+	}
+	row := rowFor(t, r, layer.Proxy)
+	if len(row.Findings) == 0 || row.Findings[0].ProgramRoute == nil {
+		t.Fatal("the proxy row carries no program at all")
+	}
+	return row.Findings[0]
+}
+
+// TestNothingOfThisNetworkIsLeftInAProgramsRow: the proxy, the server and the
+// name of the account, in each of the shapes a command and a setting give them.
+//
+// THE CANARY IS THE SAME ROW WITHOUT --redact, which has to hold them: a test
+// looking for a name that was never there would pass for any code.
+func TestNothingOfThisNetworkIsLeftInAProgramsRow(t *testing.T) {
+	command := func(line string) func(*report.ProgramRoute) {
+		return func(r *report.ProgramRoute) { r.Fix.Command = line }
+	}
+	for name, change := range map[string]func(*report.ProgramRoute){
+		"git's setting, named after the server": nil,
+		"a variable":                            command("setx HTTPS_PROXY http://proxy.corp.internal:8080"),
+		"java, whose host stands alone":         command(`setx JAVA_TOOL_OPTIONS "-Dhttps.proxyHost=proxy.corp.internal -Dhttps.proxyPort=8080"`),
+		"a setting that decides, named after the server": func(r *report.ProgramRoute) {
+			r.DecidedBy, r.Setting, r.SettingFile = report.DecidedByOwnSettings, "http.https://api.example.com.proxy", `C:\Users\jdoe\.gitconfig`
+			r.Route, r.Proxy, r.GoesPast, r.Fix = report.RouteProxy, &report.ProxyServer{Address: "proxy.corp.internal:8080"}, nil, nil
+		},
+		"conda's setting, named after the server": func(r *report.ProgramRoute) {
+			r.DecidedBy, r.Setting, r.SettingFile = report.DecidedByOwnSettings, "proxy_servers.https://api.example.com", `C:\Users\jdoe\.condarc`
+			r.Route, r.Proxy, r.GoesPast, r.Fix = report.RouteProxy, &report.ProxyServer{Address: "proxy.corp.internal:8080"}, nil, nil
+		},
+		"a reason with a path in it": func(r *report.ProgramRoute) {
+			*r = report.ProgramRoute{Program: "npm", Path: r.Path, Route: report.RouteUndetermined,
+				Detail: `C:\Users\jdoe\.npmrc could not be read`}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			secrets := []string{"proxy.corp.internal", "api.example.com", "jdoe"}
+			printed := func(mode redact.Mode) string {
+				finding := programFrom(t, mode, aProgramRow(change))
+				row := *finding.ProgramRoute
+				said := []string{finding.Summary, row.Path, row.Setting, row.SettingFile, row.Detail}
+				if row.Proxy != nil {
+					said = append(said, row.Proxy.Address)
+				}
+				if row.GoesPast != nil {
+					said = append(said, row.GoesPast.Server.Address)
+				}
+				if row.Fix != nil {
+					said = append(said, row.Fix.Command, row.Fix.Caveat)
+				}
+				return strings.Join(said, "\n")
+			}
+			open, masked := printed(redact.Credentials), printed(redact.Everything)
+			if !strings.Contains(open, "jdoe") {
+				t.Fatalf("canary: the row holds no name to mask:\n%s", open)
+			}
+			for _, secret := range secrets {
+				if strings.Contains(masked, secret) {
+					t.Errorf("%s is left in the row:\n%s", secret, masked)
+				}
+			}
+			if strings.Contains(open, "8080") && !strings.Contains(masked, "8080") {
+				t.Errorf("the port went with the name:\n%s", masked)
+			}
+		})
+	}
+}
+
+// TestAMaskedCommandNamesTheProxyTheRowNames: a person comparing the command
+// with the address beside it has to see one proxy, and git's setting keeps the
+// ending git reads it by.
+func TestAMaskedCommandNamesTheProxyTheRowNames(t *testing.T) {
+	row := *programFrom(t, redact.Everything, aProgramRow(nil)).ProgramRoute
+	words := strings.Fields(row.Fix.Command)
+	if last := words[len(words)-1]; last != "http://"+row.GoesPast.Server.Address {
+		t.Errorf("the command names %s and the row %s", last, row.GoesPast.Server.Address)
+	}
+	if setting := words[len(words)-2]; !strings.HasPrefix(setting, "http.https://") || !strings.HasSuffix(setting, ".proxy") {
+		t.Errorf("git's setting came out as %s", setting)
+	}
+}

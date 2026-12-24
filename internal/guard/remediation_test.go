@@ -36,6 +36,13 @@ var remediationAllowlist = map[string]bool{
 	// one is refused. Without the line a page written from a saved report
 	// would carry no command where the run's page carried one.
 	"internal/adapter/render/decode_trust.go": true,
+	// Added 2026-12-24 with ADR191. IT IS ANOTHER KIND OF COMMAND AND NOT A SECOND
+	// HOME OF THE FIRST: it tells a program which proxy to use and puts no
+	// certificate anywhere, so none of the three conditions of fix.go is about
+	// it. Its own ones live together there the same way - a program that goes
+	// past a proxy, a proxy that answered and took no password, and an address
+	// with no sign a shell would read.
+	"internal/core/proxy/routes_fix.go": true,
 }
 
 // TestNothingOutsideTheAllowlistBuildsARemediationCommand is the rule turned

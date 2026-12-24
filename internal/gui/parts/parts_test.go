@@ -280,3 +280,22 @@ func TestATrackAndALineChangeInPlace(t *testing.T) {
 		}
 	}
 }
+
+// TestOnlyAProgramThatGoesPastAProxyIsAWarning: each way of a program has its
+// own words, and going straight where nothing names a proxy is no warning.
+func TestOnlyAProgramThatGoesPastAProxyIsAWarning(t *testing.T) {
+	said := map[string]bool{}
+	for way, tone := range map[model.Way]look.Tone{
+		model.WayPast: look.ToneWarn, model.WayProxy: look.ToneNeutral, model.WayDirect: look.ToneNeutral,
+		model.WayUnknown: look.ToneUnknown,
+	} {
+		side := WaySide(way, false)
+		if side.Tone != tone || side.Word == "" || said[side.Word] {
+			t.Errorf("%v is %+v, want the tone %v and words of its own", way, side, tone)
+		}
+		said[side.Word] = true
+	}
+	if gone := WaySide(model.WayPast, true); gone != TrustSide(model.Trust(0), true) {
+		t.Errorf("a program this run did not find is %+v", gone)
+	}
+}

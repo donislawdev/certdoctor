@@ -58,6 +58,10 @@ staring at `PKIX path building failed` finds out it exists.
   side by side. It runs your PAC script in a sandbox to see where your URL really goes, and asks the
   proxy whether it wants credentials. On Windows with automatic proxy detection on, it asks Windows
   where the network's PAC script is and runs that one too.
+- **Tell you which programs go past the proxy** - `git`, `npm` and Java do not read the Windows proxy
+  settings, so the browser works and they do not. For each program on your PATH the report says
+  whether it uses the proxy for this URL and what decides that, and prints the command that sends it
+  through.
 - **Look at DNS twice** - every configured resolver asked directly, and the system resolver, with the
   difference classified: split horizon, a leak past a VPN, a name that resolves nowhere.
 - **Try every address** - a TCP connection to each address the name resolves to, and the full
@@ -429,7 +433,7 @@ not exist was a tool that checks every cause on the machine in front of you and 
 |---|---|---|
 | `L0` Context | which of the 27 environment variables that decide trust and proxying are set | `HTTPS_PROXY` set while `https_proxy` is not - programs disagree about which one counts |
 | `L1` Name resolution | what each resolver says, and what your system says | the two views sharing no address at all - what split horizon DNS looks like |
-| `L2` Proxy | which proxy this URL really goes through, and who decided that | a PAC script sending this host direct while every setting names a proxy |
+| `L2` Proxy | which proxy this URL really goes through, who decided that, and which programs use it | `git` connecting straight to the server while the Windows settings name a proxy |
 | `L3` TCP | which of the resolved addresses accept a connection | refused, unreachable and timed out told apart, per address |
 | `L4` TLS | what the server presented, and whether that chain is complete | a server that did not send its intermediate certificate |
 | `L5` Trust matrix | which trust stores on this machine accept that chain | one JDK refusing a root that another JDK and the Windows store accept |

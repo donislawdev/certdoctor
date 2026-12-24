@@ -107,6 +107,8 @@ type Settings struct {
 	// this program does not evaluate - an [includeIf] or an [http "<url>"]
 	// section, OBS179. The empty key stands for every key at once.
 	Conditional map[string]string
+	// Proxies are the http.proxy settings in the order git reads them - ADR191.
+	Proxies []proxySetting
 }
 
 // Environment is what this package is handed by the entry point, so the package

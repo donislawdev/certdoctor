@@ -42,6 +42,26 @@ func TrustSide(t model.Trust, absent bool) Side {
 	return Side{tone, words.T(word)}
 }
 
+// WaySide is which way a program goes, as a pill and as a side of a change, or
+// that the run did not find the program. Only a program that goes past a proxy
+// is a warning: going straight where no proxy is named is what it should do.
+func WaySide(w model.Way, absent bool) Side {
+	if absent {
+		return Side{look.ToneNeutral, words.T(words.ChangesAbsent)}
+	}
+	switch w {
+	case model.WayPast:
+		return Side{look.ToneWarn, words.T(words.ProgramPast)}
+	case model.WayProxy:
+		return Side{look.ToneNeutral, words.T(words.ProgramViaProxy)}
+	case model.WayDirect:
+		return Side{look.ToneNeutral, words.T(words.ProgramDirect)}
+	case model.WayUnknown:
+		// below
+	}
+	return Side{look.ToneUnknown, words.T(words.ProgramUnknown)}
+}
+
 // ChangeHead names the columns of the rows under it: then, now, and what
 // changed.
 func ChangeHead() fyne.CanvasObject {

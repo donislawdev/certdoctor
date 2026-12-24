@@ -43,7 +43,7 @@ func TestTheSentenceUnderTheVerdictSaysWhatMovedAndLeavesNothingOut(t *testing.T
 		want    string
 	}{
 		{"nothing", compared(model.Fail, model.Fail),
-			"Compared with the run at 14:32. Nothing changed: every layer and every trust store has the same result."},
+			"Compared with the run at 14:32. Nothing changed: every layer and every trust store has the same result, and every program goes to the server the same way."},
 		{"the result and two stores", compared(model.Fail, model.Pass, yes, yes),
 			"Compared with the run at 14:32. The result went from FAIL to PASS. Trust stores that now trust this server: 2."},
 		{"both ways", compared(model.Fail, model.Fail, yes, no),

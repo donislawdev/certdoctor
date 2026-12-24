@@ -26,11 +26,15 @@ repo="${GITHUB_REPOSITORY:?}"
 sha="${GITHUB_SHA:?}"
 
 answer() {
-  echo "$2"
-  echo "tested=$1" >> "${GITHUB_OUTPUT:?}"
+  local tested="$1" why="$2"
+  echo "$why"
+  echo "tested=$tested" >> "${GITHUB_OUTPUT:?}"
   exit 0
 }
-everything() { answer false "Everything runs: $1."; }
+everything() {
+  local why="$1"
+  answer false "Everything runs: $why."
+}
 
 git diff --quiet HEAD^ HEAD -- certdoctor.go ||
   everything "certdoctor.go changed, and a release needs a full run on the commit that names its version"

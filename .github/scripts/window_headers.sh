@@ -22,8 +22,9 @@ packages=(libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev)
 mirrors=/etc/apt/apt-mirrors.txt
 
 download() {
-  sudo timeout "$1" apt-get update &&
-    sudo timeout "$1" apt-get install -y --no-install-recommends --download-only "${packages[@]}"
+  local seconds="$1"
+  sudo timeout "$seconds" apt-get update &&
+    sudo timeout "$seconds" apt-get install -y --no-install-recommends --download-only "${packages[@]}"
 }
 
 if ! download 45; then

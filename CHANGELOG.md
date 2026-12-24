@@ -29,6 +29,15 @@ This file records only what a person would notice by running the program. Intern
   formats have not changed.
 - The window can suggest the last ten addresses you diagnosed. This is off until you turn it on, it
   keeps no path and no password, and **Forget** in Settings erases the list.
+- The proxy layer has a row for every program that has to reach the server: git, curl, Node.js, npm,
+  Yarn, pnpm, Python, pip, the Azure CLI, gcloud, Conda, the AWS CLI, Java, and on Windows both
+  PowerShells. It says whether the program goes through the proxy to this address or straight to the
+  server, and which setting or variable decides that. A program that goes past a proxy this machine
+  names gets the command that sends it through, or a sentence that says why there is none. No program
+  is started to find this out. In the window the rows are in a card called "Programs and the proxy".
+- When a program goes past the proxy, the proxy layer now ends in `WARN` where it ended in `PASS`,
+  and names the program. The exit code has not changed. The JSON report has the rows as
+  `program_route`, and its schema is 2.9.
 - The trust matrix has a row for every Azure CLI, Google Cloud CLI (`gcloud`), Conda and AWS CLI
   version 2 on PATH. Each of them brings a list of authorities of its own and does not ask this
   machine's store, so a company root installed in Windows or Linux does not reach them. The row says

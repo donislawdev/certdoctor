@@ -255,6 +255,8 @@ func TestAReleaseNeedsACommitThatWasTestedInFull(t *testing.T) {
 		{"no run of ci", "", "9", "", "", 1, "gh workflow run ci.yml"},
 		{"no run on macOS", "7", "", every, "", 1, "gh workflow run macos.yml"},
 		{"ci not answered", "FAIL", "9", "", "", 1, "gh workflow run ci.yml"},
+		{"the jobs of the first run not answered", "7\n8", "9", "FAIL", every, 0, "in full: run 8"},
+		{"the jobs of the only run not answered", "7", "", "FAIL", "", 1, "gh workflow run macos.yml"},
 		{"macOS not answered", "7", "FAIL", every, "", 1, "gh workflow run macos.yml"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

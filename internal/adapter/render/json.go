@@ -306,7 +306,18 @@ import (
 // not_assessed says why. Only node and pip used to say nothing about it. L5
 // counts these rows apart and warns where it used to be unknown, so a run whose
 // only remark is one of them ends with code 0 rather than 5.
-const SchemaVersion = "2.8"
+//
+// 2.9 ADDS THE program_route BODY - ADR191, decided by the owner. A MINOR by
+// rule 2: nothing removed, nothing renamed. L2 has a row for each program on
+// PATH that says whether it goes to this target through a proxy, what decides
+// it, and - where it goes past a proxy this machine names - the command that
+// sends it through that proxy.
+//
+// WHAT CHANGES FOR A CONSUMER THAT ALREADY SHIPPED. Every finding carries one
+// key more, and L2 has more rows. A run whose L2 passed warns now when a program
+// goes past a proxy this machine names for the target. The exit code does not
+// change: a warning is not a failure (ADR4).
+const SchemaVersion = "2.9"
 
 // JSON renders the machine readable report.
 //
@@ -400,6 +411,7 @@ type jsonFinding struct {
 	StackDivergence     *jsonStackDivergence     `json:"stack_divergence"`
 	PACScript           *jsonPACScript           `json:"pac_script"`
 	ProxyChallenge      *jsonProxyChallenge      `json:"proxy_challenge"`
+	ProgramRoute        *jsonProgramRoute        `json:"program_route"`
 }
 
 type jsonEnvironmentVariable struct {
@@ -581,6 +593,7 @@ func findingsOf(row report.LayerResult) *[]jsonFinding {
 			ProxyStack:          proxyStackOf(finding),
 			PACScript:           pacScriptOf(finding),
 			ProxyChallenge:      proxyChallengeOf(finding),
+			ProgramRoute:        programRouteOf(finding),
 			StackDivergence:     stackDivergenceOf(finding),
 		})
 	}
