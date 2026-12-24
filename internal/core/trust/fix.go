@@ -467,8 +467,8 @@ const (
 //
 // NONE REACHES A node ALREADY RUNNING: Node reads both variables once, when it
 // starts - the same document - and every caveat says so. setx writes the
-// account's environment, read by windows opened afterwards and not by the one
-// it ran in - setx, Windows Commands reference, read 2026-10-20 at
+// account's environment, read by what is started afterwards and not by the
+// terminal it ran in - setx, Windows Commands reference, read 2026-10-20 at
 // https://learn.microsoft.com/windows-server/administration/windows-commands/setx
 // - and export reaches the commands this shell runs afterwards, IEEE Std
 // 1003.1-2024, export, at https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html
@@ -496,8 +496,8 @@ func nodeFix(store report.TrustStore, m Machine) (*report.Fix, string) {
 		return &report.Fix{
 			Command:      accountCommand + "NODE_EXTRA_CA_CERTS " + certificate,
 			Placeholders: m.placeholders(false),
-			Caveat: fullPath + " - setx keeps it for this account and only windows opened afterwards read it, " +
-				"so a node already running, and this window, keep the old value",
+			Caveat: fullPath + " - setx keeps it for this account and only programs started afterwards read it, " +
+				"so a node already running, and the terminal you run this in, keep the old value",
 		}, ""
 	}
 	return &report.Fix{
@@ -526,8 +526,8 @@ func systemListFix(m Machine) *report.Fix {
 		return &report.Fix{
 			Command:      accountCommand + "NODE_USE_SYSTEM_CA 1",
 			Placeholders: []string{},
-			Caveat: reach + ", and setx keeps it for this account and only windows opened afterwards read it, so a node " +
-				"already running, and this window, keep the old value",
+			Caveat: reach + ", and setx keeps it for this account and only programs started afterwards read it, so a node " +
+				"already running, and the terminal you run this in, keep the old value",
 		}
 	}
 	return &report.Fix{

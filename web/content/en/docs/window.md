@@ -17,7 +17,7 @@ Run the command from the report, then press **Run again**. Under the new verdict
 
 - It compares two runs of the same address with the same options. The first run of an address has nothing to compare with.
 - The earlier report stays in memory until you close the window. It is not written to disk.
-- A `setx` command on Windows reaches only the programs opened after it. Close Cert Doctor and open it again before you check that fix.
+- On Windows the window reads your account's environment variables again before every diagnosis, so a `setx` fix shows as soon as you press **Run again**. A terminal that was already open keeps the old value. If you started the window from a terminal that has its own value of that variable, the window keeps using that value.
 - An `export` command on Linux and macOS reaches only the terminal you typed it in. Run `certdoctor` there to check that fix.
 
 ## Settings

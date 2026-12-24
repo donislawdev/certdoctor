@@ -23,8 +23,7 @@ const (
 	ChangesSent   Key = "changes.sent"
 	ChangesListed Key = "changes.listed"
 	ChangesNone   Key = "changes.none"
-	// A command that sets a variable, which a window that was already open
-	// does not see.
+	// A command that sets a variable the run may not have been given.
 	ChangesAccount Key = "changes.account"
 	ChangesShell   Key = "changes.shell"
 
@@ -47,14 +46,14 @@ var changes = map[Key]string{
 
 	ChangesResult: "The result went from %s to %s.",
 	ChangesStill:  "The result is still %s.",
-	ChangesGained: "Stores that now trust this server: %d.",
-	ChangesLost:   "Stores that no longer trust this server: %d.",
+	ChangesGained: "Trust stores that now trust this server: %d.",
+	ChangesLost:   "Trust stores that no longer trust this server: %d.",
 	ChangesReason: "The result is still %s, but the report explains it differently.",
 	ChangesSent:   "The server sent another certificate.",
 	ChangesListed: "Listed under What changed: %d.",
 	ChangesNone:   "Nothing changed: every layer and every trust store has the same result.",
 	ChangesAccount: "If you ran a setx command, close Cert Doctor and open it again before you check: " +
-		"this window still has the old value.",
+		"this window may still have the old value.",
 	ChangesShell: "If you ran an export command, only the terminal you typed it in has the variable. " +
 		"To check it, run certdoctor there.",
 
@@ -66,6 +65,6 @@ var changes = map[Key]string{
 	ChangesLeafCard:   "Certificate the server sent",
 	ChangesThen:       "Then",
 	ChangesNow:        "Now",
-	ChangesSaid:       "What the earlier run said",
+	ChangesSaid:       "What the earlier report said",
 	ChangesAbsent:     "Not found",
 }

@@ -56,6 +56,8 @@ func TestEveryWayAStoreCanChangeIsSaidAsWhatItIs(t *testing.T) {
 		{"the same answer", store(TrustNo), store(TrustNo), nil, 0, 0},
 		{"installed since", nil, store(TrustYes), &StoreChange{Is: TrustYes, New: true}, 0, 0},
 		{"gone since", store(TrustYes), nil, &StoreChange{Was: TrustYes, Gone: true}, 0, 0},
+		{"there since, and not assessed", nil, store(TrustNotAssessed), nil, 0, 0},
+		{"gone since, and not assessed before", store(TrustNotAssessed), nil, nil, 0, 0},
 	} {
 		// A store that did not change stands in both, so neither run is one
 		// that asked no store.
@@ -93,10 +95,14 @@ func TestARunThatAskedNoStoreListsNone(t *testing.T) {
 // TestAFamilyThatGaveNoAnswerIsNotReadAsOneThatWasNotThere - its programs ran
 // past the limit in one of the runs, so that run has one row named after the
 // family. The stores the other run found are not assessed in it, which is not
-// the same as not on the machine, and a family neither run answered for is no
-// change at all.
+// the same as not on the machine, a family neither run answered for is no change
+// at all, and neither is one the other run did not find. A family that was asked
+// and is not there is another matter, whatever else the run could not ask.
 func TestAFamilyThatGaveNoAnswerIsNotReadAsOneThatWasNotThere(t *testing.T) {
 	git := Store{Runtime: "git", Instance: "/usr/bin/git", Trust: TrustNo}
+	node := Store{Runtime: "node", Instance: "/usr/bin/node", Trust: TrustNo}
+	python := func(trust Trust) Store { return Store{Runtime: "python", Instance: "/usr/bin/python3", Trust: trust} }
+	pip := Store{Runtime: "pip", Instance: "/usr/bin/python3", Trust: TrustNo}
 	none := Store{Runtime: "java", Instance: "java", Trust: TrustNotAssessed}
 	found := []Store{git, {Runtime: "java", Instance: "jdk-21", Trust: TrustYes}, {Runtime: "java", Instance: "jdk-25", Trust: TrustNo}}
 	for _, c := range []struct {
@@ -110,13 +116,22 @@ func TestAFamilyThatGaveNoAnswerIsNotReadAsOneThatWasNotThere(t *testing.T) {
 		{"now", found, []Store{git, none}, []StoreChange{
 			{Runtime: "java", Instance: "jdk-21", Was: TrustYes, Is: TrustNotAssessed},
 			{Runtime: "java", Instance: "jdk-25", Was: TrustNo, Is: TrustNotAssessed}}},
-		{"and one the same probe answers for, with no row of its own", []Store{git, none},
-			[]Store{git, {Runtime: "java", Instance: "jdk-25", Trust: TrustNo}, {Runtime: "keytool", Instance: "jdk-25", Trust: TrustYes}}, []StoreChange{
-				{Runtime: "java", Instance: "jdk-25", Was: TrustNotAssessed, Is: TrustNo},
-				{Runtime: "keytool", Instance: "jdk-25", Was: TrustNotAssessed, Is: TrustYes}}},
+		{"then, and another program was installed since", []Store{git, none}, []Store{git, node}, []StoreChange{
+			{Runtime: "node", Instance: "/usr/bin/node", Is: TrustNo, New: true}}},
+		{"now, and another program was taken off since", []Store{git, node}, []Store{git, none}, []StoreChange{
+			{Runtime: "node", Instance: "/usr/bin/node", Was: TrustNo, Gone: true}}},
 		{"in both", []Store{git, none}, []Store{git, none}, nil},
-		{"and the other run found none of it", []Store{git}, []Store{git, none}, []StoreChange{
-			{Runtime: "java", Instance: "java", Is: TrustNotAssessed, New: true}}},
+		{"now, and the other run found none of it", []Store{git}, []Store{git, none}, nil},
+		{"and it is the only row", []Store{none}, []Store{git}, []StoreChange{
+			{Runtime: "git", Instance: "/usr/bin/git", Is: TrustNo, New: true}}},
+		{"one python then, so nobody asked about its pip", []Store{python(TrustNotAssessed)}, []Store{python(TrustNo), pip}, []StoreChange{
+			{Runtime: "python", Instance: "/usr/bin/python3", Was: TrustNotAssessed, Is: TrustNo},
+			{Runtime: "pip", Instance: "/usr/bin/python3", Was: TrustNotAssessed, Is: TrustNo}}},
+		{"one python now", []Store{python(TrustNo), pip}, []Store{python(TrustNotAssessed)}, []StoreChange{
+			{Runtime: "python", Instance: "/usr/bin/python3", Was: TrustNo, Is: TrustNotAssessed},
+			{Runtime: "pip", Instance: "/usr/bin/python3", Was: TrustNo, Is: TrustNotAssessed}}},
+		{"the python answered, and pip was installed since", []Store{python(TrustNo)}, []Store{python(TrustNo), pip}, []StoreChange{
+			{Runtime: "pip", Instance: "/usr/bin/python3", Is: TrustNo, New: true}}},
 	} {
 		got := Compare(asReport(Fail, c.was...), asReport(Fail, c.is...))
 		if !slices.Equal(got.Stores, c.want) || got.Gained() != 0 || got.Lost() != 0 {

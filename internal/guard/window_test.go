@@ -99,11 +99,11 @@ func TestTheWindowOffersTheCertificateByTheReportsMarks(t *testing.T) {
 	}
 }
 
-// THE WINDOW KNOWS A COMMAND THAT SETS A VARIABLE BY HOW IT OPENS. It cannot see
-// what such a command did after it was opened itself, and says so under a
-// verdict that did not change. A command that opened another way in the report
-// would leave that sentence out, and "nothing changed" would read as "the
-// command did not work".
+// THE WINDOW KNOWS A COMMAND THAT SETS A VARIABLE BY HOW IT OPENS. What an
+// export command did it cannot see, and what a setx command did only when it
+// could read the account's variables again, so it says under the verdict how to
+// check one. A command that opened another way in the report would leave that
+// sentence out, and "nothing changed" would read as "the command did not work".
 var variableSides = [][2]struct{ file, name string }{
 	{{"internal/core/trust/machine.go", "accountCommand"}, {"internal/gui/model/changes.go", "accountCommand"}},
 	{{"internal/core/trust/machine.go", "shellCommand"}, {"internal/gui/model/changes.go", "shellCommand"}},

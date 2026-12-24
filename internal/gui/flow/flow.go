@@ -53,6 +53,9 @@ type Process struct {
 	// Stopped is why the run's context ended before the process did: the
 	// window's own deadline, or Cancel.
 	Stopped error
+	// OldVariables says a variable of the account may have changed since the
+	// window opened without this run being given the new value.
+	OldVariables bool
 }
 
 // The most the window keeps of what the command line writes. A report is tens
@@ -187,6 +190,11 @@ func (f *Flow) Changes() *model.Changes {
 	}
 	c := model.Compare(f.before.report, f.outcome.Report)
 	c.Then, c.Now = f.before.began, f.began
+	if c.Variable == model.ForAccount && !f.outcome.OldVariables {
+		// The run had what the command set, so one that was run did not help,
+		// and there is nothing to advise about checking it.
+		c.Variable = model.NoVariable
+	}
 	return &c
 }
 

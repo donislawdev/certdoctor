@@ -79,6 +79,31 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 	}
 }
 
+// TestTheHintAboutSetxIsForARunThatMayNotHaveSeenIt - a run given the account's
+// variables as they are now has seen what the command did, so the window says
+// nothing about how to check it. What an export command did no window can see.
+func TestTheHintAboutSetxIsForARunThatMayNotHaveSeenIt(t *testing.T) {
+	for _, c := range []struct {
+		command string
+		old     bool
+		want    model.VariableCommand
+	}{
+		{"setx NODE_USE_SYSTEM_CA 1", false, model.NoVariable},
+		{"setx NODE_USE_SYSTEM_CA 1", true, model.ForAccount},
+		{"export NODE_USE_SYSTEM_CA=1", false, model.ForShell},
+	} {
+		r := model.Report{Layers: []model.Layer{{ID: "L5", Stores: []model.Store{
+			{Runtime: "node", Instance: "/usr/bin/node", Trust: model.TrustNo, Command: c.command}}}}}
+		f := &Flow{phase: Reported, outcome: Outcome{Report: r, OldVariables: c.old}, before: &finished{report: r}}
+		if got := f.Changes().Variable; got != c.want {
+			t.Errorf("%s, a run with an old value %v: the hint is %d, want %d", c.command, c.old, got, c.want)
+		}
+	}
+	if o := judge(Process{Out: report(t), Code: 4, OldVariables: true}, version, 0); !o.OldVariables {
+		t.Error("what a run says of its variables does not reach its report")
+	}
+}
+
 // TestTheRunThatSavesTheCertificateKeepsTheComparison - it takes the place of
 // the report on the screen, so that report's comparison is made of it, and the
 // next run is compared with it.

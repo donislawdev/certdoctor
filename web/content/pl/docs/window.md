@@ -18,7 +18,7 @@ Wykonaj komendę z raportu, a potem naciśnij **Uruchom ponownie** (po angielsku
 
 - Porównuje dwa przebiegi z tym samym adresem i tymi samymi opcjami. Pierwszy przebieg dla danego adresu nie ma się z czym porównać.
 - Poprzedni raport zostaje w pamięci do zamknięcia okna. Nie trafia na dysk.
-- Komenda `setx` na Windowsie działa tylko na programy otwarte po niej. Zanim sprawdzisz taką naprawę, zamknij Cert Doctor i otwórz go ponownie.
+- Na Windowsie okno przed każdą diagnozą czyta od nowa zmienne środowiskowe Twojego konta, więc naprawę komendą `setx` widać od razu po naciśnięciu **Uruchom ponownie**. Terminal, który był już otwarty, ma nadal starą wartość. Jeśli okno uruchomiono z terminala, w którym ta zmienna ma własną wartość, okno dalej używa tamtej wartości.
 - Komenda `export` na Linuksie i macOS działa tylko w terminalu, w którym ją wpisano. Żeby sprawdzić taką naprawę, uruchom w nim `certdoctor`.
 
 ## Ustawienia
