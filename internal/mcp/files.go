@@ -56,7 +56,7 @@ func isFileName(name string) bool {
 
 // errName is a name that is not taken.
 var errName = fmt.Errorf("file takes the name of a file and no folder: letters without accents, digits, spaces, dots, hyphens and underscores, "+
-	"at most %d of them, not starting with a hyphen or a dot", longestName)
+	"at most %d of them, not starting with a hyphen or a dot, and no name Windows keeps for itself, such as CON", longestName)
 
 // withEnding is a name with the ending of what is in the file, added when it has
 // another.
@@ -86,7 +86,7 @@ type Saved struct {
 	// Path is where it is, left out while the person asks for masked reports,
 	// because it may hold their account name.
 	Path  string `json:"path,omitempty"`
-	Bytes int    `json:"bytes"`
+	Bytes int    `json:"bytes,omitzero"`
 	Note  string `json:"note,omitempty"`
 }
 
@@ -275,6 +275,9 @@ func saveCertificate(ctx context.Context, c *call, in certificateInput) (any, er
 			return nil, fmt.Errorf("%s The report of this run is %s", why, s.Report)
 		}
 		saved := Saved{File: name, Note: "The commands in the part commands of the report " + s.Report + " name this file."}
+		if s.Commands == 0 {
+			saved.Note = "The report " + s.Report + " has no commands, so nothing on this computer waits for this file."
+		}
 		if !c.allowed.Redact {
 			saved.Path = path
 		}

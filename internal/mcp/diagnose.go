@@ -47,6 +47,10 @@ type againInput struct {
 	Variables map[string]string `json:"with_variables" says:"Environment variables for this run only, in place of the ones the first run had, to check what a change would do before the person makes it. An empty value takes the variable away. Left out, the run is the same as the first."`
 }
 
+// longestHost is the longest host a sentence repeats, which is the longest name
+// DNS carries (RFC 1035 section 2.3.4).
+const longestHost = 253
+
 // asked is a diagnosis as it was asked for, kept so it can be asked for again.
 // The address is the one that was typed and may hold a secret in its path, so
 // what is shown is always the report's own.
@@ -87,7 +91,7 @@ func (c *call) hostOf(address, what string) (string, error) {
 		return "", err
 	}
 	if !c.allowed.Allows(host) {
-		return "", notOnTheList(protocol.Clean(host, 253))
+		return "", notOnTheList(protocol.Clean(host, longestHost))
 	}
 	return host, nil
 }
@@ -237,7 +241,7 @@ func diagnoseMany(ctx context.Context, c *call, in manyInput) (any, error) {
 			case ctx.Err() != nil:
 				return nil, ctx.Err()
 			case err != nil:
-				out.Reports = append(out.Reports, ManyLine{ReportLine{Address: protocol.Clean(a.host, 253)}, sentence(err)})
+				out.Reports = append(out.Reports, ManyLine{ReportLine{Address: protocol.Clean(a.host, longestHost)}, sentence(err)})
 			default:
 				out.Reports = append(out.Reports, ManyLine{ReportLine: k.shown()})
 			}

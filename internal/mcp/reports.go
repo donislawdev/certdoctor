@@ -34,6 +34,10 @@ type kept struct {
 type ReportLine struct {
 	Report  string `json:"report,omitempty"`
 	Address string `json:"address"`
+	// Host is the host the assistant asked about, in a report that masks it. It
+	// knows that name already, and without it three masked reports of three
+	// servers would all be about [host-1].
+	Host    string `json:"asked_about,omitempty"`
 	Started string `json:"started,omitempty"`
 	Result  string `json:"result,omitempty"`
 	Verdict string `json:"verdict,omitempty"`
@@ -60,6 +64,9 @@ func toTheSecond(at string) string {
 func (k kept) shown() ReportLine {
 	line := k.line
 	line.Report, line.With, line.File = k.id, k.asked.names(), k.file
+	if k.masked {
+		line.Host = protocol.Clean(k.asked.host, longestHost)
+	}
 	return line
 }
 
@@ -101,6 +108,7 @@ func (c *call) opened(id string) (kept, document.Report, error) {
 type Summary struct {
 	Report    string      `json:"report"`
 	Address   string      `json:"address"`
+	Host      string      `json:"asked_about,omitempty"`
 	Started   string      `json:"started"`
 	Seconds   int         `json:"seconds"`
 	Result    string      `json:"result"`
@@ -148,7 +156,7 @@ func (c *call) summary(k kept) (Summary, error) {
 	}
 	line := k.shown()
 	s := Summary{
-		Report: k.id, Address: line.Address, Started: line.Started, Seconds: k.seconds, Result: line.Result, Verdict: cut(r.Verdict.Sentence),
+		Report: k.id, Address: line.Address, Host: line.Host, Started: line.Started, Seconds: k.seconds, Result: line.Result, Verdict: cut(r.Verdict.Sentence),
 		ExitCode: r.Verdict.ExitCode, DecidedBy: r.Verdict.Layer, With: line.With, File: k.file, Masked: k.masked,
 		Next: "read_report has the details. Its part \"commands\" holds the commands that repair what was found, for the person to run.",
 	}
@@ -314,10 +322,24 @@ func compareReports(_ context.Context, c *call, in compareInput) (any, error) {
 		return nil, err
 	}
 	changes, err := changesOf(was, is)
-	if err == nil && was.line.Address != is.line.Address {
-		changes.Note = strings.TrimSpace("The two reports are about different addresses, so what differs may be the addresses and nothing on this computer. " + changes.Note)
+	if err == nil {
+		changes.Note = strings.TrimSpace(aboutOneAddress(was, is) + " " + changes.Note)
 	}
 	return changes, err
+}
+
+// aboutOneAddress is what to know before two reports are compared when they are
+// not about one address, or when that cannot be told: two masked reports both
+// say [host-1], whatever the hosts were.
+func aboutOneAddress(was, is kept) string {
+	known := was.asked.host != "" && is.asked.host != ""
+	switch {
+	case was.line.Address != is.line.Address, known && was.asked.host != is.asked.host:
+		return "The two reports are about different addresses, so what differs may be the addresses and nothing on this computer."
+	case was.masked && is.masked && !known && was.id != is.id:
+		return "Both reports mask the host, and one was opened from a file, so whether they are about one address cannot be told."
+	}
+	return ""
 }
 
 func changesOf(was, is kept) (Changes, error) {

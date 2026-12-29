@@ -282,6 +282,41 @@ func TestReportsOfTwoAddressesAreComparedWithAWarning(t *testing.T) {
 	s.refused("compare_reports", object{"earlier": "r5", "later": "r1"}, `"r5"`)
 }
 
+// TestMaskedReportsAreToldApart: every masked report calls its own host
+// [host-1], so the host the assistant asked about stands beside it, and two of
+// them are not compared as if they were about one address.
+func TestMaskedReportsAreToldApart(t *testing.T) {
+	p := everything
+	p.Redact = true
+	s := serve(t, p)
+	many := s.must("diagnose_many", object{"addresses": []any{"https://a.example.com/", "https://jdoe:secret@b.example.com:8443/path"}})
+	for i, host := range []string{"a.example.com", "b.example.com"} {
+		if got := many["reports"].([]any)[i].(object); got["asked_about"] != host {
+			t.Errorf("report %d is %v, want it to name %s", i, got, host)
+		}
+		if got := s.must("read_report", object{"report": fmt.Sprintf("r%d", i+1), "part": "summary"}); got["asked_about"] != host {
+			t.Errorf("the summary of report %d names %v", i, got["asked_about"])
+		}
+	}
+	if got := s.must("compare_reports", object{"earlier": "r1", "later": "r2"}); !strings.HasPrefix(got["note"].(string), "The two reports are about different addresses") {
+		t.Errorf("two hosts under one label are compared as %v", got)
+	}
+	s.files["a.json"] = "a masked report"
+	answers, masked := s.answers, s.runs()[0]
+	s.answers = func(ctx context.Context, _ ranWith) child.Process {
+		return child.Process{Out: answers(ctx, masked).Out}
+	}
+	s.must("open_report", sample["open_report"])
+	if got := s.must("compare_reports", object{"earlier": "r1", "later": "r3"}); !strings.Contains(got["note"].(string), "cannot be told") {
+		t.Errorf("a masked report from a file is compared as %v", got)
+	}
+
+	s = serve(t, everything)
+	if got := s.must("diagnose", sample["diagnose"]); got["asked_about"] != nil {
+		t.Errorf("a report that names its host names it twice: %v", got)
+	}
+}
+
 // TestWhatIsNewAndGoneIsSaidOnce holds the words of a change.
 func TestWhatIsNewAndGoneIsSaidOnce(t *testing.T) {
 	for _, c := range []struct {

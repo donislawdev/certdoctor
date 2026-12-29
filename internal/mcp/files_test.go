@@ -208,6 +208,25 @@ func TestTheCertificateOfAnAuthorityIsSaved(t *testing.T) {
 	}
 }
 
+// TestACertificateNothingWaitsForIsSaidToBeOne: every store trusts the server
+// already, so a file saved from a report with no commands repairs nothing.
+func TestACertificateNothingWaitsForIsSaidToBeOne(t *testing.T) {
+	s := serve(t, everything)
+	s.answers = func(_ context.Context, r ranWith) child.Process {
+		if slices.ContainsFunc(r.args, func(arg string) bool { return strings.HasPrefix(arg, "--save-ca=") }) {
+			s.computer.mu.Lock()
+			defer s.computer.mu.Unlock()
+			s.files["root.pem"] = "certificate"
+		}
+		return child.Process{Out: report(t, "wrong-host")}
+	}
+	s.must("diagnose", sample["diagnose"])
+	saved := s.must("save_certificate", object{"report": "r1", "file": "root"})["saved"].(object)
+	if !strings.Contains(saved["note"].(string), "nothing on this computer waits for this file") || saved["bytes"] != nil {
+		t.Errorf("it was saved as %v", saved)
+	}
+}
+
 // TestATicketIsTheCommandLinesOwn.
 func TestATicketIsTheCommandLinesOwn(t *testing.T) {
 	s := serve(t, everything)

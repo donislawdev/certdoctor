@@ -95,7 +95,7 @@ func tools() []offer {
 		offered("list_reports", "List the reports", reading, tells, listReports,
 			"Lists the reports of this connection, and the files in the folder the person opened to assistants."),
 		offered("write_ticket", "Write a text for a ticket", reading, tells, writeTicket,
-			"Turns a report into a short text in Markdown for a support ticket, a chat or an issue: the cause, the layers that are not fine and the server's certificates."),
+			"Turns a report into a short text in Markdown for a support ticket, a chat or an issue: the cause, the layers that are not fine and the server's certificates. To keep it as a file, call save_report with the format ticket."),
 		offered("open_report", "Open a saved report", fromFile, tells, openReport,
 			"Opens a report saved as JSON from the folder the person opened to assistants, such as one from another computer, so it can be read and compared like the others."),
 		offered("save_report", "Save a report as a file", fromFile, addsFile, saveReport,
