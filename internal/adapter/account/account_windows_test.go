@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package account
 
 import (
 	"slices"
@@ -28,8 +28,8 @@ func TestTheAccountsVariablesAreWhatWindowsGivesANewProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	given := variablesOf(block)
-	read, err := accountVariables()
+	given := Of(block)
+	read, err := Read()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestTheAccountGoesBeforeTheMachine(t *testing.T) {
 			{"TAKEN_AWAY", "machine", false}, {"EMPTY", "", false}},
 		[]kept{{"PATH", tools, false}, {"NAMES_ANOTHER", `%both%\100%`, true}, {"Both", "account", false},
 			{"TAKEN_AWAY", "", false}, {"EMPTY", "account", false}, {"PLAIN", "%SystemRoot%", false}, {"UNKNOWN", "%NOT_THERE%", true}},
-		variablesOf([]string{`SystemRoot=C:\Windows`}))
+		Of([]string{`SystemRoot=C:\Windows`}))
 	want := map[string]string{
 		"PATH": system + ";" + tools, "BOTH": "account", "OS": "Windows_NT", "EMPTY": "account",
 		"NAMES_ANOTHER": `account\100%`, "PLAIN": "%SystemRoot%", "UNKNOWN": "%NOT_THERE%",

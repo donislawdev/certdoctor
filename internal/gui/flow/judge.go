@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -49,7 +50,7 @@ const maxPrintedLines = 20
 // decision of 2026-11-09). What is asked is what the window has to trust to
 // draw it - its version, its schema, an exit code that is the program's own,
 // and layers to show.
-func judge(p Process, version string, limit float64) Outcome {
+func judge(p child.Process, version string, limit float64) Outcome {
 	printed := excerpt(p.Printed, p.PrintedTooLong)
 	trouble := func(t Trouble) Outcome {
 		t.Printed = printed

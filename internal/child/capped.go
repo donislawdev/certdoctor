@@ -1,4 +1,4 @@
-package flow
+package child
 
 // Capped is a stream the command line writes into that keeps at most a limit
 // of what it was given and says whether there was more.
@@ -6,8 +6,8 @@ package flow
 // A write is never refused. A writer that returned an error would stop the
 // copy from the child's pipe, and a child writing into a pipe nobody reads
 // waits for ever - so the rest is taken and dropped, the child ends as it
-// would have, and the window says the output was too long instead of hanging
-// with it (rule 35: input from outside can be too big).
+// would have, and whoever started it says the output was too long instead of
+// hanging with it (rule 35: input from outside can be too big).
 //
 // One writer at a time: the process package copies each stream from one
 // goroutine of its own and is done with it before Wait returns, which is when

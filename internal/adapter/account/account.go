@@ -1,12 +1,6 @@
-package main
-
-import (
-	"maps"
-	"slices"
-	"strings"
-)
-
-// WHAT THE COMMAND LINE IS GIVEN AS ITS ENVIRONMENT (ADR188).
+// Package account is what a run of the command line is given as its
+// environment by a program that stays open while it is changed (ADR188): the
+// window, and the server for AI assistants (ADR195).
 //
 // A program gets its variables once, when it starts. The repair the report
 // prints for Windows is often a setx command, which changes the variables
@@ -20,26 +14,33 @@ import (
 // ONLY WHAT CHANGED, NOT ALL THE ACCOUNT HAS. A window started from a terminal
 // has that terminal's variables, and so do the programs a person runs there,
 // which are the ones the report is about.
+package account
+
+import (
+	"maps"
+	"slices"
+	"strings"
+)
 
 // variable is one environment variable.
 type variable struct{ name, value string }
 
-// variables is a set of them, each under its name in capitals: Windows takes a
+// Variables is a set of them, each under its name in capitals: Windows takes a
 // name in any spelling for the same variable.
-type variables map[string]variable
+type Variables map[string]variable
 
-func (v variables) put(name, value string) { v[strings.ToUpper(name)] = variable{name, value} }
+func (v Variables) put(name, value string) { v[strings.ToUpper(name)] = variable{name, value} }
 
 // agree is whether both sets hold the same under key, nothing included.
-func (v variables) agree(other variables, key string) bool {
+func (v Variables) agree(other Variables, key string) bool {
 	a, there := v[key]
 	b, too := other[key]
 	return there == too && a.value == b.value
 }
 
-// variablesOf is the variables among the entries of an environment.
-func variablesOf(entries []string) variables {
-	all := variables{}
+// Of is the variables among the entries of an environment.
+func Of(entries []string) Variables {
+	all := Variables{}
 	for _, entry := range entries {
 		if name, value, ok := split(entry); ok {
 			all.put(name, value)
@@ -51,24 +52,24 @@ func variablesOf(entries []string) variables {
 // searchPath is the variable that lists the folders programs are looked for in.
 const searchPath = "PATH"
 
-// account is the variables the system keeps for the account the window runs
-// as: how to read them, and what they were when the window opened.
-type account struct {
-	read func() (variables, error)
-	then variables
+// Account is the variables the system keeps for the account this program runs
+// as: how to read them, and what they were when it started.
+type Account struct {
+	read func() (Variables, error)
+	then Variables
 	err  error
 }
 
-// openAccount reads the variables for the first time.
-func openAccount(read func() (variables, error)) account {
+// Open reads the variables for the first time.
+func Open(read func() (Variables, error)) Account {
 	then, err := read()
-	return account{read: read, then: then, err: err}
+	return Account{read: read, then: then, err: err}
 }
 
-// environment is what a run is given: own, the window's variables, with what
+// Environment is what a run is given: own, the window's variables, with what
 // the account's have become since the window opened. old says that a value from
 // before a change may still be among them.
-func (a account) environment(own []string) (env []string, old bool) {
+func (a Account) Environment(own []string) (env []string, old bool) {
 	now, err := a.read()
 	if a.err != nil || err != nil {
 		return own, true
@@ -80,9 +81,9 @@ func (a account) environment(own []string) (env []string, old bool) {
 // then. left says there was one it did not take, because own holds a value for
 // it that did not come from the account: whatever started the window had set
 // it, and that program's word goes before the account's.
-func withChanges(own []string, then, now variables) (env []string, left bool) {
-	had := variablesOf(own)
-	either := variables{}
+func withChanges(own []string, then, now Variables) (env []string, left bool) {
+	had := Of(own)
+	either := Variables{}
 	maps.Copy(either, then)
 	maps.Copy(either, now)
 	replaced := map[string]bool{}

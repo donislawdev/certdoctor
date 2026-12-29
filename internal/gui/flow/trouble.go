@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -22,7 +23,7 @@ const (
 	Missing Kind = iota + 1
 	// NotStarted: something is there and the system did not start it.
 	NotStarted
-	// Overran: the run was still going Grace after its limit and the window
+	// Overran: the run was still going child.Grace after its limit and the window
 	// stopped it.
 	Overran
 	// Refused: the command line refused what it was asked - USAGE or CONFIG.
@@ -86,13 +87,13 @@ func (t Trouble) Sentences() Sentences {
 			fmt.Sprintf(words.T(words.NotStartedWhat), t.Program, withoutFullStop(t.Said)), words.T(words.NotStartedTodo)
 	case Overran:
 		s.Title, s.What, s.Todo = words.T(words.OverranTitle),
-			fmt.Sprintf(words.T(words.OverranWhat), seconds(Grace.Seconds()), seconds(t.Limit)), words.T(words.OverranTodo)
+			fmt.Sprintf(words.T(words.OverranWhat), seconds(child.Grace.Seconds()), seconds(t.Limit)), words.T(words.OverranTodo)
 	case Refused:
 		s.Title, s.Todo = words.T(words.RefusedTitle), words.T(words.RefusedTodo)
 	case Crashed:
 		s.Title, s.What, s.Todo = words.T(words.CrashedTitle), crashed(t.Code), words.T(words.CrashedTodo)
 	case TooLong:
-		unreadable(fmt.Sprintf(words.T(words.UnreadableLong), MaxDocument>>20))
+		unreadable(fmt.Sprintf(words.T(words.UnreadableLong), child.MaxDocument>>20))
 	case NotAReport:
 		unreadable(fmt.Sprintf(words.T(words.UnreadableNotReport), withoutFullStop(t.Said)))
 	case NoHead:

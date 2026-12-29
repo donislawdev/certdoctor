@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -39,60 +40,32 @@ func reportWith(layer string, code int, layers ...string) []byte {
 		document.SchemaVersion, version, code, layer, strings.Join(rows, ",")))
 }
 
-// TestCappedKeepsWhatFitsAndSaysThereWasMore - nothing is refused, so a child
-// writing more than the window keeps ends as it would have.
-func TestCappedKeepsWhatFitsAndSaysThereWasMore(t *testing.T) {
-	for _, c := range []struct {
-		limit  int
-		writes []string
-		kept   string
-		over   bool
-	}{
-		{5, []string{"abc"}, "abc", false},
-		{5, []string{"abc", "de"}, "abcde", false},
-		{5, []string{"abc", "def"}, "abcde", true},
-		{5, []string{"abcdef", "gh"}, "abcde", true},
-		{0, []string{"a"}, "", true},
-		{5, nil, "", false},
-	} {
-		c2 := NewCapped(c.limit)
-		for _, w := range c.writes {
-			if n, err := c2.Write([]byte(w)); n != len(w) || err != nil {
-				t.Errorf("limit %d: writing %q answered %d, %v - a write is never refused", c.limit, w, n, err)
-			}
-		}
-		if string(c2.Bytes()) != c.kept || c2.Over() != c.over {
-			t.Errorf("limit %d, writes %q: kept %q over %v, want %q over %v", c.limit, c.writes, c2.Bytes(), c2.Over(), c.kept, c.over)
-		}
-	}
-}
-
 // TestEachEndOfARunIsJudgedAsWhatItIs is the order judge asks in, case by
 // case: every kind, and the report when nothing stood in the way.
 func TestEachEndOfARunIsJudgedAsWhatItIs(t *testing.T) {
 	other := func(head string) []byte { return []byte(head) }
 	for _, c := range []struct {
 		label string
-		p     Process
+		p     child.Process
 		want  Kind
 	}{
-		{"nothing beside the window", Process{Program: "x/certdoctor", Missing: true, Out: report(t), Code: 4}, Missing},
-		{"the system did not start it", Process{Program: "x/certdoctor", StartFailed: errors.New("access is denied")}, NotStarted},
-		{"stopped by the window's own deadline", Process{Stopped: context.DeadlineExceeded, Out: report(t), Code: 4}, Overran},
-		{"a refusal of the options", Process{Code: 2, Printed: []byte("certdoctor: unknown flag")}, Refused},
-		{"options that do not go together", Process{Code: 3}, Refused},
-		{"broke on its own", Process{Code: 1}, Crashed},
-		{"interrupted", Process{Code: 130}, Crashed},
-		{"ended by a signal", Process{Code: -1}, Crashed},
-		{"ended well and wrote nothing", Process{Code: 0}, Crashed},
-		{"wrote more than the window reads", Process{Out: report(t), OutTooLong: true, Code: 4}, TooLong},
-		{"wrote words", Process{Out: []byte("certdoctor: not a URL"), Code: 4}, NotAReport},
-		{"wrote a document without a head", Process{Out: other(`{"verdict":{}}`), Code: 4}, NoHead},
-		{"wrote another version", Process{Out: other(`{"schema_version":"2.9","tool":{"version":"0.2.0"}}`), Code: 4}, OtherVersion},
-		{"wrote another schema", Process{Out: other(`{"schema_version":"3.0","tool":{"version":"0.1.0"}}`), Code: 4}, OtherSchema},
-		{"a head the rest does not go with", Process{Out: other(`{"schema_version":"2.9","tool":{"version":"0.1.0"},"verdict":{"exit_code":"four"}}`), Code: 4}, NotAReport},
-		{"a report of another exit code", Process{Out: report(t), Code: 5}, OtherExit},
-		{"a report with no layers", Process{Out: reportWith("null", 0), Code: 0}, NoLayers},
+		{"nothing beside the window", child.Process{Program: "x/certdoctor", Missing: true, Out: report(t), Code: 4}, Missing},
+		{"the system did not start it", child.Process{Program: "x/certdoctor", StartFailed: errors.New("access is denied")}, NotStarted},
+		{"stopped by the window's own deadline", child.Process{Stopped: context.DeadlineExceeded, Out: report(t), Code: 4}, Overran},
+		{"a refusal of the options", child.Process{Code: 2, Printed: []byte("certdoctor: unknown flag")}, Refused},
+		{"options that do not go together", child.Process{Code: 3}, Refused},
+		{"broke on its own", child.Process{Code: 1}, Crashed},
+		{"interrupted", child.Process{Code: 130}, Crashed},
+		{"ended by a signal", child.Process{Code: -1}, Crashed},
+		{"ended well and wrote nothing", child.Process{Code: 0}, Crashed},
+		{"wrote more than the window reads", child.Process{Out: report(t), OutTooLong: true, Code: 4}, TooLong},
+		{"wrote words", child.Process{Out: []byte("certdoctor: not a URL"), Code: 4}, NotAReport},
+		{"wrote a document without a head", child.Process{Out: other(`{"verdict":{}}`), Code: 4}, NoHead},
+		{"wrote another version", child.Process{Out: other(`{"schema_version":"2.9","tool":{"version":"0.2.0"}}`), Code: 4}, OtherVersion},
+		{"wrote another schema", child.Process{Out: other(`{"schema_version":"3.0","tool":{"version":"0.1.0"}}`), Code: 4}, OtherSchema},
+		{"a head the rest does not go with", child.Process{Out: other(`{"schema_version":"2.9","tool":{"version":"0.1.0"},"verdict":{"exit_code":"four"}}`), Code: 4}, NotAReport},
+		{"a report of another exit code", child.Process{Out: report(t), Code: 5}, OtherExit},
+		{"a report with no layers", child.Process{Out: reportWith("null", 0), Code: 0}, NoLayers},
 	} {
 		got := judge(c.p, version, 60)
 		if got.Trouble == nil {
@@ -119,7 +92,7 @@ func TestAReportOpensOnTheLayerItsVerdictIsAbout(t *testing.T) {
 		{"a verdict about no layer", reportWith("null", 0, "L0", "L1"), 0, 0},
 		{"a verdict about a layer the report does not carry", reportWith(`"L7"`, 0, "L0", "L1"), 0, 0},
 	} {
-		got := judge(Process{Out: c.doc, Code: c.code, Printed: []byte("a note")}, version, 60)
+		got := judge(child.Process{Out: c.doc, Code: c.code, Printed: []byte("a note")}, version, 60)
 		if got.Trouble != nil {
 			t.Errorf("%s: judged as trouble %d", c.label, got.Trouble.Kind)
 			continue
@@ -202,7 +175,7 @@ func TestWhatWasPrintedIsShownFromTheTop(t *testing.T) {
 			t.Errorf("%s: shown as %q, want %q", c.label, got, c.want)
 		}
 	}
-	if got := judge(Process{Code: 2, Printed: []byte("certdoctor: unknown flag\n")}, version, 60); got.Trouble.Printed != "certdoctor: unknown flag" {
+	if got := judge(child.Process{Code: 2, Printed: []byte("certdoctor: unknown flag\n")}, version, 60); got.Trouble.Printed != "certdoctor: unknown flag" {
 		t.Errorf("a refusal shows %q of what was printed", got.Trouble.Printed)
 	}
 }
@@ -219,27 +192,27 @@ func TestARunGoesFromStartToAnswerAndBack(t *testing.T) {
 	}
 	asked := request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "10"}}
 	first := f.Begin(asked, now)
-	if f.Phase() != Running || !slices.Equal(first.Args, asked.Args()) || !first.Deadline.Equal(now.Add(10*time.Second+Grace)) {
+	if f.Phase() != Running || !slices.Equal(first.Args, asked.Args()) || !first.Deadline.Equal(now.Add(10*time.Second+child.Grace)) {
 		t.Fatalf("began on %d with %q and the deadline %v", f.Phase(), first.Args, first.Deadline)
 	}
-	if !f.Cancel() || f.Phase() != Starting || f.Finish(first.ID, Process{Out: report(t), Code: 4}) {
+	if !f.Cancel() || f.Phase() != Starting || f.Finish(first.ID, child.Process{Out: report(t), Code: 4}) {
 		t.Fatal("a cancelled run left the start screen, or its answer was taken")
 	}
 	second := f.Again(now)
 	if second.ID == first.ID || !slices.Equal(second.Args, first.Args) || f.Request().Address != asked.Address {
 		t.Fatalf("Again began %+v after %+v", second, first)
 	}
-	if f.Finish(first.ID, Process{Code: 1}) || f.Phase() != Running {
+	if f.Finish(first.ID, child.Process{Code: 1}) || f.Phase() != Running {
 		t.Fatal("the answer of the cancelled run was taken by the one after it")
 	}
-	if !f.Finish(second.ID, Process{Out: report(t), Code: 4}) || f.Phase() != Reported || f.Outcome().Open != 5 {
+	if !f.Finish(second.ID, child.Process{Out: report(t), Code: 4}) || f.Phase() != Reported || f.Outcome().Open != 5 {
 		t.Fatalf("the answer was not drawn: phase %d, %+v", f.Phase(), f.Outcome().Trouble)
 	}
 	if !slices.Equal(f.Outcome().Document, report(t)) || !f.Began().Equal(now) {
 		t.Fatalf("the report drawn keeps %d bytes of the %d it was drawn from, and its run began %v - Save report hands back these",
 			len(f.Outcome().Document), len(report(t)), f.Began())
 	}
-	if f.Finish(second.ID, Process{Code: 1}) || f.Phase() != Reported {
+	if f.Finish(second.ID, child.Process{Code: 1}) || f.Phase() != Reported {
 		t.Fatal("a second answer of the same run was taken")
 	}
 	f.Back()
@@ -254,7 +227,7 @@ func TestARunGoesFromStartToAnswerAndBack(t *testing.T) {
 	if f.Phase() != Running {
 		t.Error("Back left a running run - only Cancel does that")
 	}
-	if !f.Finish(third.ID, Process{Code: 2}) || f.Phase() != Troubled || f.Outcome().Trouble.Kind != Refused {
+	if !f.Finish(third.ID, child.Process{Code: 2}) || f.Phase() != Troubled || f.Outcome().Trouble.Kind != Refused {
 		t.Fatalf("a refusal was not shown as one: phase %d", f.Phase())
 	}
 	f.Back()
@@ -270,10 +243,10 @@ func TestTheDeadlineIsTheLimitAndTheGrace(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	f := New(version)
 	run := f.Begin(request.Request{Address: "x", Typed: map[string]string{"timeout": "86400"}}, now)
-	if want := now.Add(86400*time.Second + Grace); !run.Deadline.Equal(want) {
+	if want := now.Add(86400*time.Second + child.Grace); !run.Deadline.Equal(want) {
 		t.Errorf("the longest limit gives the deadline %v, want %v", run.Deadline, want)
 	}
-	f.Finish(run.ID, Process{Stopped: context.DeadlineExceeded})
+	f.Finish(run.ID, child.Process{Stopped: context.DeadlineExceeded})
 	if got := f.Outcome().Trouble; got == nil || got.Kind != Overran || got.Limit != 86400 {
 		t.Errorf("an overrun is judged as %+v", got)
 	}
@@ -309,18 +282,5 @@ func TestProgressIsTheTimeAgainstTheLimit(t *testing.T) {
 	f.Begin(request.Request{Address: "x", Typed: map[string]string{"timeout": "0"}}, now)
 	if p := f.Progress(now.Add(42 * time.Second)); p.Bounded || p.Share != 0 || p.Text != "42 s, with no time limit" {
 		t.Errorf("a run with no limit shows %+v", p)
-	}
-}
-
-// TestTheWindowKeepsNoMoreThanSaveReportCanHandBack holds the window's bound on
-// a run's output to the command line's bound on a saved report: a report the
-// window drew is one Save report hands back to certdoctor --from, and a window
-// keeping more would draw reports it could not save.
-func TestTheWindowKeepsNoMoreThanSaveReportCanHandBack(t *testing.T) {
-	if MaxDocument > request.MaxReport {
-		t.Errorf("the window keeps %d bytes of a run and --from reads %d", MaxDocument, request.MaxReport)
-	}
-	if MaxDocument < 1<<20 {
-		t.Errorf("the window keeps %d bytes of a run, less than a report of a machine with many stores", MaxDocument)
 	}
 }

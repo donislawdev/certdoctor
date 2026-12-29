@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/lang"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
@@ -65,7 +66,7 @@ func TestALanguageChosenIsSpokenAtOnceAndNothingIsLost(t *testing.T) {
 	tools.List.Choose("jwt")
 	tools.Pages["jwt"].Inputs["token"].SetText("eyJ.eyJ.sig")
 	tools.Pages["jwt"].Run.OnTapped()
-	h.runs[len(h.runs)-1].done(flow.Process{Out: []byte(toolAnswer)})
+	h.runs[len(h.runs)-1].done(child.Process{Out: []byte(toolAnswer)})
 	tools.Pages["cert"].Inputs["certificates"].SetText("typed and not read")
 
 	win.goTo(screens.PlaceSettings)
@@ -141,11 +142,11 @@ func TestARunGoesOnThroughAChangeOfLanguage(t *testing.T) {
 	if !p.Run.Disabled() || !showsText(win.w.Content(), inPolish(t, words.ToolRunning)) {
 		t.Error("the tool under way is not shown running")
 	}
-	h.runs[1].done(flow.Process{Out: []byte(toolAnswer)})
+	h.runs[1].done(child.Process{Out: []byte(toolAnswer)})
 	if !showsText(win.w.Content(), "Valid for 50 minutes more.") || p.Run.Disabled() {
 		t.Error("the answer of the tool did not land on its new page")
 	}
-	h.runs[0].done(flow.Process{Missing: true})
+	h.runs[0].done(child.Process{Missing: true})
 	choosePolishAgain(win)
 	win.goTo(screens.PlaceDiagnose)
 	if win.flow.Phase() != flow.Troubled || findButton(win.w.Content(), words.T(words.Back)) == nil {

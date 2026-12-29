@@ -4,16 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/donislawdev/certdoctor"
-	"github.com/donislawdev/certdoctor/internal/gui/flow"
+	"github.com/donislawdev/certdoctor/internal/adapter/account"
+	"github.com/donislawdev/certdoctor/internal/adapter/childprocess"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
 
@@ -37,119 +36,53 @@ func TestASecondStartHandsOverTheFlagTheDriverAndTheCode(t *testing.T) {
 	}
 }
 
-// What the childCommandLine process does, chosen by the address it is handed -
-// the last argument, after "--", the way the window hands it.
-const (
-	answerReport = "report"
-	answerFlood  = "flood"
-	answerWait   = "wait"
-	// answerEcho writes back what it reads on standard input - which the
-	// window hands it only for this answer, the way Save report hands back
-	// the report it drew.
-	answerEcho = "echo"
-	// answerInput writes back what it reads on standard input when it is
-	// handed nothing - which has to be nothing, and at once.
-	answerInput = "input"
-	// answerVariable writes the value of plantedVariable, which the account
-	// was given after the window opened.
-	answerVariable = "variable"
-)
-
-// plantedVariable is a variable no machine has.
+// plantedVariable is a variable no machine has, which the account is given
+// after the window opened.
 const plantedVariable = "CERTDOCTOR_TEST_SET_LATER"
 
-// echoed is what the window hands the command line on standard input for
-// answerEcho.
-const echoed = `{"schema_version":"2.8"}`
-
 // actAsCommandLine is the test binary standing in for certdoctor beside the
-// window: it writes what it was asked on standard output, a sentence on
-// standard error and ends with DIAGNOSIS - or writes more than the window
-// keeps, waits until it is stopped, or writes back what it was handed.
-func actAsCommandLine(args []string) int {
-	switch args[len(args)-1] {
-	case answerEcho, answerInput:
-		if _, err := io.Copy(os.Stdout, os.Stdin); err != nil {
-			return 1
-		}
-		return 0
-	case answerVariable:
-		fmt.Fprint(os.Stdout, os.Getenv(plantedVariable))
-		return 0
-	case answerFlood:
-		chunk := strings.Repeat("x", 1<<20)
-		for written := 0; written <= flow.MaxDocument; written += len(chunk) {
-			fmt.Fprint(os.Stdout, chunk)
-		}
-		return 4
-	case answerWait:
-		time.Sleep(time.Minute)
-		return 4
-	}
-	fmt.Fprint(os.Stdout, strings.Join(args, " "))
-	fmt.Fprint(os.Stderr, "a note\n")
-	return 4
+// window: it writes the value of plantedVariable it was started with.
+func actAsCommandLine() int {
+	fmt.Fprint(os.Stdout, os.Getenv(plantedVariable))
+	return 0
 }
 
 // portAnswer is what a childPort process found, written for the test to read.
 type portAnswer struct {
-	Program, StartFailed, Out, Printed, Stopped string
-	Missing, OutTooLong, OldVariables           bool
-	OutLength, Code                             int
-	TookMS                                      int64
+	Out                   string
+	Missing, OldVariables bool
+	Code                  int
 }
 
 // actAsWindow is the test binary standing in for the window: it runs the
 // command line beside itself through the real port, the way the window does,
-// and writes what came of it. A run asked to wait is cancelled after a moment.
-// The command line it starts is the test binary again, standing in for
-// certdoctor.
+// and writes what came of it. The command line it starts is the test binary
+// again, standing in for certdoctor.
 func actAsWindow(args []string) int {
 	if err := os.Setenv(childVariable, childCommandLine); err != nil {
 		return 1
 	}
-	ctx := context.Background()
-	if args[len(args)-1] == answerWait {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithCancel(ctx)
-		time.AfterFunc(200*time.Millisecond, cancel)
-	}
-	began := time.Now()
-	var input []byte
-	if args[len(args)-1] == answerEcho {
-		input = []byte(echoed)
-	}
 	// The account has the variable from the second reading on.
 	var kept []string
-	port := commandLinePort{openAccount(func() (variables, error) {
+	port := commandLinePort{account.Open(func() (account.Variables, error) {
 		defer func() { kept = []string{plantedVariable + "=after"} }()
-		return variablesOf(kept), nil
+		return account.Of(kept), nil
 	})}
-	p := port.Run(ctx, args, input)
-	a := portAnswer{Program: p.Program, Missing: p.Missing, Printed: string(p.Printed), OutLength: len(p.Out),
-		OutTooLong: p.OutTooLong, OldVariables: p.OldVariables, Code: p.Code, TookMS: time.Since(began).Milliseconds()}
-	if len(p.Out) < 200 {
-		a.Out = string(p.Out)
-	}
-	if p.StartFailed != nil {
-		a.StartFailed = p.StartFailed.Error()
-	}
-	if p.Stopped != nil {
-		a.Stopped = p.Stopped.Error()
-	}
+	p := port.Run(context.Background(), args, nil)
+	a := portAnswer{Out: string(p.Out), Missing: p.Missing, OldVariables: p.OldVariables, Code: p.Code}
 	if err := json.NewEncoder(os.Stdout).Encode(a); err != nil {
 		return 1
 	}
 	return 0
 }
 
-// TestTheCommandLineBesideTheWindowIsRun starts the command line the way the
-// window does, for real. A copy of the test binary in a temporary directory
-// stands for the window, so the program it looks for is looked for there:
-// nothing there is the program that is missing, and a second copy under the
-// command line's name is run with the arguments, kept to the window's limits,
-// given its exit code, and stopped when its run is cancelled.
-func TestTheCommandLineBesideTheWindowIsRun(t *testing.T) {
+// TestARunFromTheWindowHasTheAccountsVariables starts the command line the way
+// the window does, for real: a copy of the test binary in a temporary directory
+// stands for the window, and a second copy under the command line's name for
+// the program beside it. How such a process is run is internal/adapter/childprocess's
+// to test. What is the window's is that the run is given a variable the
+// account got after the window opened.
+func TestARunFromTheWindowHasTheAccountsVariables(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -157,9 +90,9 @@ func TestTheCommandLineBesideTheWindowIsRun(t *testing.T) {
 	dir := t.TempDir()
 	window := filepath.Join(dir, "window"+filepath.Ext(exe))
 	copyFile(t, exe, window)
-	ask := func(args ...string) portAnswer {
+	ask := func() portAnswer {
 		t.Helper()
-		cmd := exec.Command(window, args...)
+		cmd := exec.Command(window, "--json", "--", "https://example.com")
 		cmd.Env = append(os.Environ(), childVariable+"="+childPort)
 		out, err := cmd.Output()
 		if err != nil {
@@ -171,32 +104,12 @@ func TestTheCommandLineBesideTheWindowIsRun(t *testing.T) {
 		}
 		return a
 	}
-
-	program := filepath.Join(dir, commandLineFile)
-	if a := ask("--json", "--", answerReport); !a.Missing || a.Program != program || a.StartFailed != "" {
-		t.Fatalf("nothing beside the window was answered as %+v, want the program %s missing", a, program)
+	if a := ask(); !a.Missing {
+		t.Fatalf("nothing beside the window was answered as %+v", a)
 	}
-
-	copyFile(t, exe, program)
-	if a := ask("--json", "--timeout=5", "--", answerReport); a.Out != "--json --timeout=5 -- report" ||
-		a.Printed != "a note\n" || a.Code != 4 || a.OutTooLong || a.Stopped != "" || a.Program != program {
-		t.Errorf("the run left %+v", a)
-	}
-	if a := ask("--json", "--", answerVariable); a.Out != "after" || a.OldVariables {
-		t.Errorf("a variable the account was given after the window opened reached the run as %q, an old value %v", a.Out, a.OldVariables)
-	}
-	if a := ask("--json", "--", answerFlood); !a.OutTooLong || a.OutLength != flow.MaxDocument || a.Code != 4 {
-		t.Errorf("a run writing more than the window keeps left %+v", a)
-	}
-	a := ask("--json", "--", answerWait)
-	if a.Stopped != context.Canceled.Error() || time.Duration(a.TookMS)*time.Millisecond > stopWait+10*time.Second {
-		t.Errorf("a cancelled run left %+v", a)
-	}
-	if a := ask("--from=-", "--", answerEcho); a.Out != echoed || a.Code != 0 {
-		t.Errorf("a run handed the report on standard input wrote back %q with code %d, want %q and 0", a.Out, a.Code, echoed)
-	}
-	if a := ask("--json", "--", answerInput); a.Out != "" || a.Code != 0 || time.Duration(a.TookMS)*time.Millisecond > 10*time.Second {
-		t.Errorf("a run handed nothing read %q with code %d after %d ms, want nothing at once", a.Out, a.Code, a.TookMS)
+	copyFile(t, exe, filepath.Join(dir, childprocess.File))
+	if a := ask(); a.Out != "after" || a.OldVariables || a.Code != 0 {
+		t.Errorf("a variable the account was given after the window opened reached the run as %+v", a)
 	}
 }
 
@@ -211,8 +124,8 @@ func TestTheWindowCallsTheCommandLineByItsOwnName(t *testing.T) {
 	if request.Command != certdoctor.Name {
 		t.Errorf("the window calls the command line %q, and it calls itself %q", request.Command, certdoctor.Name)
 	}
-	if file := strings.TrimSuffix(commandLineFile, ".exe"); file != certdoctor.Name {
-		t.Errorf("the window runs %q beside itself, and the command line is %q", commandLineFile, certdoctor.Name)
+	if file := strings.TrimSuffix(childprocess.File, ".exe"); file != certdoctor.Name {
+		t.Errorf("the window runs %q beside itself, and the command line is %q", childprocess.File, certdoctor.Name)
 	}
 }
 

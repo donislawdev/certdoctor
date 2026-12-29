@@ -42,8 +42,11 @@ var layerMap = []layerRule{
 		// over, what self-signed and issued-by mean. They are one package so
 		// the report and the tool cannot answer the same certificate twice
 		// differently - the owner chose that over a copy held by a test.
+		//
+		// And what a run of the command line in a process of its own leaves
+		// behind, which childprocess answers with.
 		location:       "internal/adapter/",
-		mayImportBelow: []string{"internal/core/", "internal/tool/spec/", "internal/tool/certfacts/"},
+		mayImportBelow: []string{"internal/core/", "internal/tool/spec/", "internal/tool/certfacts/", "internal/child/"},
 	},
 	{
 		// The guards check the repository, so they depend on nothing in it.
@@ -60,6 +63,9 @@ var layerMap = []layerRule{
 		location:       "internal/tool/",
 		mayImportBelow: []string{"internal/core/status/"},
 	},
+	// One run of the command line as the surfaces that start it see it. Of the
+	// core it knows the switches alone, for the largest report --from reads.
+	{location: "internal/child/", mayImportBelow: []string{"internal/core/switches/"}},
 	// A report as the surfaces that run the command line read it back: the
 	// window, and the server for AI assistants. It knows the document and, of
 	// the core, the status vocabulary alone.
@@ -95,7 +101,7 @@ var layerMap = []layerRule{
 	// second copy of the frozen table (ADR3).
 	{
 		location: "internal/gui/flow/",
-		mayImportBelow: []string{"internal/core/exitcode/", "internal/document/", "internal/gui/request/",
+		mayImportBelow: []string{"internal/core/exitcode/", "internal/child/", "internal/document/", "internal/gui/request/",
 			"internal/gui/words/", "internal/tool/spec/"},
 	},
 	{location: "internal/gui/look/", mayImportBelow: []string{"internal/gui/fonts/"}},
@@ -162,13 +168,16 @@ var layerMap = []layerRule{
 		// The window's entry point (D21). It knows the command line only
 		// through the document it writes (ADR121), so it sees the window's own
 		// packages, the icon and the module root for the version - never the
-		// core or the run - and one adapter, the one that writes: its
+		// core or the run - and three adapters: the one that writes, so its
 		// settings are written by the program's one writer rather than by a
-		// second beside it (ADR187). The command line's entry point is not
-		// given the window, because its own rule does not name it.
-		location:       "cmd/certdoctor-gui/",
-		mayImportBelow: []string{"internal/gui/", "internal/document/", "assets/icon/", "internal/adapter/output/"},
-		mayImportRoot:  true,
+		// second beside it (ADR187), the one that runs the command line, and
+		// the one that reads the account's variables it is run with. The
+		// command line's entry point is not given the window, because its own
+		// rule does not name it.
+		location: "cmd/certdoctor-gui/",
+		mayImportBelow: []string{"internal/gui/", "internal/child/", "internal/document/", "assets/icon/",
+			"internal/adapter/output/", "internal/adapter/childprocess/", "internal/adapter/account/"},
+		mayImportRoot: true,
 	},
 	{
 		// The application's picture as bytes, beside the file it embeds

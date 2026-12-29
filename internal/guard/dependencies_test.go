@@ -58,8 +58,10 @@ var externalImportAllowlist = map[string]bool{
 	// The variables Windows keeps for the account, read from the registry before
 	// each run, so a setx command shows without opening the window again. The
 	// standard library cannot list the values of a key. The owner's decision
-	// (2026-12-24, ADR188), and registry_test.go holds the file to reading.
-	"cmd/certdoctor-gui/environment_windows.go": true,
+	// (2026-12-24, ADR188), and registry_test.go holds the file to reading. It was
+	// a file of the window until the server for assistants needed the same
+	// answer in the command line - the owner's decision (2026-12-29, ADR195).
+	"internal/adapter/account/account_windows.go": true,
 	// The system's own folder window, asked by the window when a person
 	// chooses where to save (ADR178, the owner's decision of 2026-12-22): on
 	// Windows through the same module's COM set-up and its lazy libraries from

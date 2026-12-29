@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -15,16 +16,16 @@ func TestTheTextForATicketIsWhatTheCommandLineWrote(t *testing.T) {
 	const page = "**FAIL** - `https://example.com`\n"
 	for _, c := range []struct {
 		name      string
-		p         Process
+		p         child.Process
 		text, why string
 	}{
-		{"written", Process{Out: []byte(page)}, page, ""},
-		{"nothing written", Process{Out: []byte(" \n")}, "", words.T(words.SaveEnded)},
-		{"more than the window keeps", Process{Out: []byte(page), OutTooLong: true}, "", words.T(words.SaveEnded)},
-		{"refused", Process{Code: 3, Printed: []byte("certdoctor: the report is another program's\n")}, "",
+		{"written", child.Process{Out: []byte(page)}, page, ""},
+		{"nothing written", child.Process{Out: []byte(" \n")}, "", words.T(words.SaveEnded)},
+		{"more than the window keeps", child.Process{Out: []byte(page), OutTooLong: true}, "", words.T(words.SaveEnded)},
+		{"refused", child.Process{Code: 3, Printed: []byte("certdoctor: the report is another program's\n")}, "",
 			"The report is another program's."},
-		{"stopped at its deadline", Process{Code: 1, Out: []byte(page), Stopped: context.DeadlineExceeded}, "", "stopped it"},
-		{"not there", Process{Program: "certdoctor", Missing: true}, "", "is not there"},
+		{"stopped at its deadline", child.Process{Code: 1, Out: []byte(page), Stopped: context.DeadlineExceeded}, "", "stopped it"},
+		{"not there", child.Process{Program: "certdoctor", Missing: true}, "", "is not there"},
 	} {
 		text, why := Ticket(c.p)
 		if text != c.text || !strings.Contains(why, c.why) || (why == "") != (c.why == "") {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
@@ -35,7 +36,7 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 	ask := request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}}
 	end := func(run Run, out []byte) *document.Changes {
 		t.Helper()
-		if !f.Finish(run.ID, Process{Out: out, Code: 4}) || f.Phase() != Reported {
+		if !f.Finish(run.ID, child.Process{Out: out, Code: 4}) || f.Phase() != Reported {
 			t.Fatalf("the run did not end as a report: phase %d", f.Phase())
 		}
 		return f.Changes()
@@ -48,7 +49,7 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 	f.Again(start.Add(time.Minute))
 	f.Cancel()
 	broken := f.Again(start.Add(2 * time.Minute))
-	if !f.Finish(broken.ID, Process{Code: 1}) || f.Phase() != Troubled || f.Changes() != nil {
+	if !f.Finish(broken.ID, child.Process{Code: 1}) || f.Phase() != Troubled || f.Changes() != nil {
 		t.Fatalf("a run that broke is on %d and is compared", f.Phase())
 	}
 
@@ -99,7 +100,7 @@ func TestTheHintAboutSetxIsForARunThatMayNotHaveSeenIt(t *testing.T) {
 			t.Errorf("%s, a run with an old value %v: the hint is %d, want %d", c.command, c.old, got, c.want)
 		}
 	}
-	if o := judge(Process{Out: report(t), Code: 4, OldVariables: true}, version, 0); !o.OldVariables {
+	if o := judge(child.Process{Out: report(t), Code: 4, OldVariables: true}, version, 0); !o.OldVariables {
 		t.Error("what a run says of its variables does not reach its report")
 	}
 }
@@ -118,7 +119,7 @@ func TestTheRunThatSavesTheCertificateKeepsTheComparison(t *testing.T) {
 		if !ok {
 			t.Fatalf("the certificate was not asked for: step %d", a.Step())
 		}
-		a.Finish(run.ID, Process{Out: report(t), Code: 4})
+		a.Finish(run.ID, child.Process{Out: report(t), Code: 4})
 		if !f.Adopt(a) {
 			t.Fatalf("the run that saved the certificate is not on the screen: step %d", a.Step())
 		}
@@ -128,7 +129,7 @@ func TestTheRunThatSavesTheCertificateKeepsTheComparison(t *testing.T) {
 		t.Errorf("the first report, after the certificate was saved, is compared with the run at %v", c.Then)
 	}
 	again := f.Again(saved.Add(time.Minute))
-	if !f.Finish(again.ID, Process{Out: repaired(t), Code: 4}) {
+	if !f.Finish(again.ID, child.Process{Out: repaired(t), Code: 4}) {
 		t.Fatal("the run after it was not taken")
 	}
 	if c := f.Changes(); c == nil || !c.Then.Equal(saved) || c.Gained() != 1 {

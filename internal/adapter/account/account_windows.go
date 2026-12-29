@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package account
 
 import (
 	"errors"
@@ -21,8 +21,8 @@ const (
 	accountKey = `Environment`
 )
 
-// accountVariables is what Windows would give a program started now for the
-// account the window runs as.
+// Read is what Windows would give a program started now for the
+// account this program runs as.
 //
 // READ FROM THE REGISTRY AND NOT ASKED OF CreateEnvironmentBlock, which answers
 // nearly the same in one call. That one also works out the variables of the
@@ -35,7 +35,7 @@ const (
 // no call that lists the values of a key - the owner's decision (ADR188). What
 // this file may use of that package is held to reading by a guard
 // (internal/guard/registry_test.go).
-func accountVariables() (variables, error) {
+func Read() (Variables, error) {
 	machine, err := keptUnder(registry.LOCAL_MACHINE, machineKey)
 	if err != nil {
 		return nil, err
@@ -44,11 +44,11 @@ func accountVariables() (variables, error) {
 	if err != nil {
 		return nil, err
 	}
-	return together(machine, user, variablesOf(os.Environ())), nil
+	return together(machine, user, Of(os.Environ())), nil
 }
 
 // kept is a variable as the registry holds it. expands says that its value may
-// name other variables, as %NAME%.
+// name other Variables, as %NAME%.
 type kept struct {
 	name, value string
 	expands     bool
@@ -68,8 +68,8 @@ type kept struct {
 //   - a value that is empty is no variable, and the account's empty one takes
 //     the machine's away
 //   - a value that names another is written out after the ones that do not
-func together(machine, user []kept, known variables) variables {
-	all := variables{}
+func together(machine, user []kept, known Variables) Variables {
+	all := Variables{}
 	for _, list := range [][]kept{machine, user} {
 		for _, k := range plainFirst(list) {
 			all.take(k, known)
@@ -85,7 +85,7 @@ func plainFirst(list []kept) []kept {
 }
 
 // take puts one variable of the registry over what is there.
-func (v variables) take(k kept, known variables) {
+func (v Variables) take(k kept, known Variables) {
 	if k.expands {
 		k.value = expanded(k.value, v, known)
 	}
@@ -103,7 +103,7 @@ func (v variables) take(k kept, known variables) {
 
 // expanded is value with every %NAME% written out that one of the sets has, the
 // first of them that does, and with any other left as it is written.
-func expanded(value string, sets ...variables) string {
+func expanded(value string, sets ...Variables) string {
 	var out strings.Builder
 	for {
 		before, rest, found := strings.Cut(value, "%")

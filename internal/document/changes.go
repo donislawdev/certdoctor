@@ -64,7 +64,7 @@ type LeafChange struct{ Was, Is Certificate }
 // window is given its own when it starts, so one set after that may change no
 // report of this window - and "nothing changed" would then be read as "the
 // command did not work". What a setx command set the window hands to the next
-// run itself (cmd/certdoctor-gui/environment.go), so flow keeps ForAccount only
+// run itself (internal/adapter/account), so flow keeps ForAccount only
 // for a run that may have been given an old value.
 type VariableCommand int
 

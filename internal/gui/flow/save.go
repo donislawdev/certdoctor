@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -133,7 +134,7 @@ func (s *Save) Press(folder, name string, present func(path string) bool) []stri
 
 // Finish takes what came of writing the copy. An answer that comes at any
 // other step is not this copy's, and is dropped.
-func (s *Save) Finish(p Process) {
+func (s *Save) Finish(p child.Process) {
 	if s.step != SaveWriting {
 		return
 	}
@@ -152,7 +153,7 @@ func (s *Save) Finish(p Process) {
 //
 // The order is the order of what can be known, as in judge: whether it ran,
 // whether it said it wrote the file, then why it did not.
-func notWritten(p Process) string {
+func notWritten(p child.Process) string {
 	switch {
 	case p.Missing:
 		return fmt.Sprintf(words.T(words.MissingWhat), p.Program)
@@ -161,7 +162,7 @@ func notWritten(p Process) string {
 	case p.Code == 0:
 		return ""
 	case p.Stopped != nil:
-		return fmt.Sprintf(words.T(words.SaveStopped), seconds(Grace.Seconds()))
+		return fmt.Sprintf(words.T(words.SaveStopped), seconds(child.Grace.Seconds()))
 	}
 	if said := firstSentence(p.Printed); said != "" {
 		return said

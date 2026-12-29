@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
@@ -49,7 +50,7 @@ func (a *Authority) Press(folder, name string, present func(path string) bool, n
 	a.runs++
 	run := Run{ID: a.runs, Args: a.request.AuthorityArgs(a.path)}
 	if limit := a.request.Limit(); limit > 0 {
-		run.Deadline = now.Add(time.Duration(limit*float64(time.Second)) + Grace)
+		run.Deadline = now.Add(time.Duration(limit*float64(time.Second)) + child.Grace)
 	}
 	return run, true
 }
@@ -79,7 +80,7 @@ func (a *Authority) Cancel() {
 // after it has written its report (cmd/certdoctor/cli.go) - so that code with
 // a document is read for the trust layer's note rather than judged as a run
 // whose code its report does not match.
-func (a *Authority) Finish(id int, p Process) {
+func (a *Authority) Finish(id int, p child.Process) {
 	if id != a.runs || a.step != SaveWriting {
 		return
 	}
@@ -105,7 +106,7 @@ func (a *Authority) Finish(id int, p Process) {
 // show, in a sentence: the command line's own refusal when it refused - a file
 // that is not one certificate, a path its commands cannot carry - and what
 // the trouble screen would say of anything else.
-func troubled(t Trouble, p Process) string {
+func troubled(t Trouble, p child.Process) string {
 	if t.Kind == Refused {
 		if said := firstSentence(p.Printed); said != "" {
 			return said

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
@@ -23,17 +24,17 @@ type ticketText struct {
 // wrote before, handed back with --from - as it does a saved copy, so no
 // diagnosis runs and the window composes nothing itself (ADR189).
 //
-// It ends within flow.Grace, for the reason a saved copy does. A press while
+// It ends within child.Grace, for the reason a saved copy does. A press while
 // one is made is the same request, and starts nothing.
 func (win *window) copyTicket(button *parts.Copier) {
 	if win.ticket != nil {
 		return
 	}
-	ctx, stop := win.contextFor(flow.Run{Deadline: win.now().Add(flow.Grace)})
+	ctx, stop := win.contextFor(flow.Run{Deadline: win.now().Add(child.Grace)})
 	made := &ticketText{button: button, stop: stop}
 	win.ticket = made
 	button.Making()
-	win.wait(ctx, win.port, request.TicketArgs(), win.flow.Outcome().Document, func(p flow.Process) {
+	win.wait(ctx, win.port, request.TicketArgs(), win.flow.Outcome().Document, func(p child.Process) {
 		if win.ticket != made {
 			return
 		}

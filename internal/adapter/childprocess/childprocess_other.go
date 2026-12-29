@@ -1,14 +1,14 @@
 //go:build !windows
 
-package main
+package childprocess
 
 import (
 	"os"
 	"syscall"
 )
 
-// commandLineFile is the command line's file beside the window.
-const commandLineFile = "certdoctor"
+// File is the command line's file in a release.
+const File = "certdoctor"
 
 // withoutConsole has nothing to set outside Windows, where a child shows no
 // window of its own.

@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
@@ -61,7 +62,7 @@ type saving interface {
 	// or nothing to run.
 	start(folder, name string, present func(string) bool, now time.Time) (flow.Run, []byte, bool)
 	// finish takes what came of run id.
-	finish(id int, p flow.Process)
+	finish(id int, p child.Process)
 	// progress is how far the run is at now, for a run that shows it - a
 	// diagnosis does, the copy of a report the window holds does not.
 	progress(now time.Time) (flow.Progress, bool)
@@ -120,7 +121,7 @@ func (win *window) openSave(s saving, content fyne.CanvasObject, view *screens.S
 
 // reportCopy is a copy of the report on the screen: the command line writes
 // it from the report the window drew, handed to it on standard input, within
-// flow.Grace - a run that writes a file it read a moment ago and is still
+// child.Grace - a run that writes a file it read a moment ago and is still
 // going half a minute later is not going to end.
 type reportCopy struct {
 	*flow.Save
@@ -132,10 +133,10 @@ func (c reportCopy) start(folder, name string, present func(string) bool, now ti
 	if args == nil {
 		return flow.Run{}, nil, false
 	}
-	return flow.Run{Args: args, Deadline: now.Add(flow.Grace)}, c.document, true
+	return flow.Run{Args: args, Deadline: now.Add(child.Grace)}, c.document, true
 }
 
-func (c reportCopy) finish(_ int, p flow.Process)           { c.Finish(p) }
+func (c reportCopy) finish(_ int, p child.Process)          { c.Finish(p) }
 func (reportCopy) progress(time.Time) (flow.Progress, bool) { return flow.Progress{}, false }
 
 // cancel is never asked of a copy: Cancel cannot be pressed while one is
@@ -179,14 +180,14 @@ func (d *saveDialog) press() {
 			d.clock = &fyne.Animation{Duration: time.Second, RepeatCount: fyne.AnimationRepeatForever, Tick: func(float32) { d.show() }}
 			d.clock.Start()
 		}
-		d.win.wait(ctx, d.win.port, run.Args, input, func(p flow.Process) { d.finish(run.ID, p) })
+		d.win.wait(ctx, d.win.port, run.Args, input, func(p child.Process) { d.finish(run.ID, p) })
 	}
 	d.show()
 }
 
 // finish shows what came of run id, and keeps the file's folder for the next
 // one once the file is there.
-func (d *saveDialog) finish(id int, p flow.Process) {
+func (d *saveDialog) finish(id int, p child.Process) {
 	if id != d.current || d.saving.Step() != flow.SaveWriting {
 		return
 	}

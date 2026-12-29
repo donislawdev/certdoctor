@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/donislawdev/certdoctor/internal/gui/flow"
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -25,7 +25,7 @@ func TestRunAgainShowsWhatChanged(t *testing.T) {
 
 	win.report.Again.OnTapped()
 	repaired := bytes.Replace(exampleReport(t), []byte(`"trusts_presented_chain": false`), []byte(`"trusts_presented_chain": true`), 1)
-	h.runs[len(h.runs)-1].done(flow.Process{Out: repaired, Code: 4})
+	h.runs[len(h.runs)-1].done(child.Process{Out: repaired, Code: 4})
 	if !showsText(win.w.Content(), words.T(words.ChangesTitle)) || win.report.Chosen() != opened {
 		t.Fatalf("after Run again the window shows what changed: %v, and stands on layer %d, want %d",
 			showsText(win.w.Content(), words.T(words.ChangesTitle)), win.report.Chosen(), opened)

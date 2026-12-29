@@ -1,14 +1,14 @@
 //go:build windows
 
-package main
+package childprocess
 
 import (
 	"os"
 	"syscall"
 )
 
-// commandLineFile is the command line's file beside the window.
-const commandLineFile = "certdoctor.exe"
+// File is the command line's file in a release.
+const File = "certdoctor.exe"
 
 // createNoWindow runs a console program without a console window - "The
 // process is a console application that is being run without a console

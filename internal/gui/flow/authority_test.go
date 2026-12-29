@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -30,7 +31,7 @@ func reported(t *testing.T, now time.Time) *Flow {
 	t.Helper()
 	f := New(version)
 	run := f.Begin(request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}}, now)
-	if !f.Finish(run.ID, Process{Out: report(t), Code: 4}) || f.Phase() != Reported {
+	if !f.Finish(run.ID, child.Process{Out: report(t), Code: 4}) || f.Phase() != Reported {
 		t.Fatal("the example report did not end the run as a report")
 	}
 	return f
@@ -59,7 +60,7 @@ func TestTheCertificateIsSavedByTheSameRunAgain(t *testing.T) {
 	}
 	first, ok := a.Press(folder, "ca", present, now)
 	want := request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}}.AuthorityArgs(path)
-	if !ok || a.Step() != SaveWriting || !slices.Equal(first.Args, want) || !first.Deadline.Equal(now.Add(60*time.Second+Grace)) {
+	if !ok || a.Step() != SaveWriting || !slices.Equal(first.Args, want) || !first.Deadline.Equal(now.Add(60*time.Second+child.Grace)) {
 		t.Fatalf("Replace ran %q until %v at %d, want %q", first.Args, first.Deadline, a.Step(), want)
 	}
 	if p := a.Progress(now.Add(12 * time.Second)); p.Text != "12 s of the 60 s limit" || !p.Bounded {
@@ -78,11 +79,11 @@ func TestTheCertificateIsSavedByTheSameRunAgain(t *testing.T) {
 	if !ok || second.ID == first.ID {
 		t.Fatalf("the run after Cancel has the cancelled one's number %d", second.ID)
 	}
-	a.Finish(first.ID, Process{Out: report(t), Code: 4})
+	a.Finish(first.ID, child.Process{Out: report(t), Code: 4})
 	if a.Step() != SaveWriting || f.Adopt(a) {
 		t.Fatal("the answer of the cancelled run was taken for the answer of the one after it")
 	}
-	a.Finish(second.ID, Process{Out: report(t), Code: 4})
+	a.Finish(second.ID, child.Process{Out: report(t), Code: 4})
 	if a.Step() != SaveDone || !f.Adopt(a) || f.Outcome().Saved != path || !f.Began().Equal(later) {
 		t.Fatalf("the run that saved the file is at %d, the report says it saved %q", a.Step(), f.Outcome().Saved)
 	}
@@ -99,21 +100,21 @@ func TestTheCertificateIsSavedByTheSameRunAgain(t *testing.T) {
 func TestACertificateNotSavedSaysWhy(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		p    func(t *testing.T) Process
+		p    func(t *testing.T) child.Process
 		want string
 	}{
-		{"no store had it", func(t *testing.T) Process {
-			return Process{Out: unsavedNote(t, "no store here holds an anchor for this chain"), Code: 4}
+		{"no store had it", func(t *testing.T) child.Process {
+			return child.Process{Out: unsavedNote(t, "no store here holds an anchor for this chain"), Code: 4}
 		}, "No store here holds an anchor for this chain."},
-		{"the write failed after the report", func(t *testing.T) Process {
-			return Process{Out: unsavedNote(t, "moving the certificate to C:\\\\ca.pem: Access is denied."), Code: int(exitcode.IO),
+		{"the write failed after the report", func(t *testing.T) child.Process {
+			return child.Process{Out: unsavedNote(t, "moving the certificate to C:\\\\ca.pem: Access is denied."), Code: int(exitcode.IO),
 				Printed: []byte("certdoctor: --save-ca wrote no file: moving the certificate to C:\\ca.pem: Access is denied.\n")}
 		}, "Moving the certificate to C:\\ca.pem: Access is denied."},
-		{"refused before the run", func(*testing.T) Process {
-			return Process{Code: int(exitcode.Config), Printed: []byte("certdoctor: --save-ca: C:\\ca.pem is already there and is not one PEM certificate\n")}
+		{"refused before the run", func(*testing.T) child.Process {
+			return child.Process{Code: int(exitcode.Config), Printed: []byte("certdoctor: --save-ca: C:\\ca.pem is already there and is not one PEM certificate\n")}
 		}, "--save-ca: C:\\ca.pem is already there and is not one PEM certificate."},
-		{"refused in silence", func(*testing.T) Process { return Process{Code: int(exitcode.Config)} }, words.T(words.RefusedTitle) + "."},
-		{"not started", func(*testing.T) Process { return Process{Missing: true, Program: "/opt/certdoctor"} },
+		{"refused in silence", func(*testing.T) child.Process { return child.Process{Code: int(exitcode.Config)} }, words.T(words.RefusedTitle) + "."},
+		{"not started", func(*testing.T) child.Process { return child.Process{Missing: true, Program: "/opt/certdoctor"} },
 			Trouble{Kind: Missing, Program: "/opt/certdoctor"}.Sentences().What},
 	} {
 		now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)

@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"errors"
@@ -29,8 +29,8 @@ func TestARunIsGivenWhatTheAccountsVariablesBecame(t *testing.T) {
 		{"a folder more in the search path", []string{"Path=T;S;U"}, []string{"PATH=S;U"}, []string{"PATH=S;N;U"}, []string{"PATH=T;S;N;U"}, false},
 		{"the search path gone", []string{"Path=T;S"}, []string{"Path=S"}, nil, []string{"Path=T"}, false},
 	} {
-		a := account{read: func() (variables, error) { return variablesOf(c.now), nil }, then: variablesOf(c.then)}
-		got, old := a.environment(c.own)
+		a := Account{read: func() (Variables, error) { return Of(c.now), nil }, then: Of(c.then)}
+		got, old := a.Environment(c.own)
 		if !slices.Equal(got, c.want) || old != c.old {
 			t.Errorf("%s: %q, an old value %v, want %q and %v", c.label, got, old, c.want, c.old)
 		}
@@ -44,18 +44,18 @@ func TestVariablesThatCannotBeReadLeaveTheWindowsOwn(t *testing.T) {
 	unread := errors.New("access is denied")
 	for _, failing := range []int{0, 1} {
 		times := 0
-		a := openAccount(func() (variables, error) {
+		a := Open(func() (Variables, error) {
 			times++
 			if times-1 == failing {
 				return nil, unread
 			}
-			return variablesOf([]string{"A=2"}), nil
+			return Of([]string{"A=2"}), nil
 		})
-		if got, old := a.environment(own); !slices.Equal(got, own) || !old {
+		if got, old := a.Environment(own); !slices.Equal(got, own) || !old {
 			t.Errorf("reading number %d failed: %q, an old value %v", failing, got, old)
 		}
 	}
-	if _, err := accountVariables(); err != nil {
+	if _, err := Read(); err != nil {
 		t.Errorf("this machine's own: %v", err)
 	}
 }

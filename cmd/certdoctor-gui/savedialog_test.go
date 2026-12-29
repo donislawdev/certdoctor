@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
@@ -28,7 +29,7 @@ func reported(t *testing.T) (*window, *held) {
 	win, h, _ := testWindow(t)
 	win.form.Address.SetText("https://example.com")
 	win.diagnose()
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	if win.flow.Phase() != flow.Reported {
 		t.Fatalf("the example report left the window on %d", win.flow.Phase())
 	}
@@ -88,14 +89,14 @@ func TestSaveReportWritesTheReportTheWindowDrew(t *testing.T) {
 	if !slices.Equal(run.input, exampleReport(t)) {
 		t.Errorf("the command line was handed %d bytes, want the %d the window drew", len(run.input), len(exampleReport(t)))
 	}
-	if !endsIn(run.ctx, flow.Grace) {
-		t.Errorf("writing the copy does not end %v after Save", flow.Grace)
+	if !endsIn(run.ctx, child.Grace) {
+		t.Errorf("writing the copy does not end %v after Save", child.Grace)
 	}
 	if !d.view.Name.Disabled() || !d.view.Cancel.Disabled() {
 		t.Error("the dialog can be used while the copy is written")
 	}
 
-	run.done(flow.Process{Code: 0, Printed: []byte("certdoctor: report written\n")})
+	run.done(child.Process{Code: 0, Printed: []byte("certdoctor: report written\n")})
 	if d.saving.Step() != flow.SaveDone || run.ctx.Err() == nil || win.keep.LastFolder != folder {
 		t.Fatalf("a copy written left the dialog at %d, its run's context %v, the folder kept %q",
 			d.saving.Step(), run.ctx.Err(), win.keep.LastFolder)
@@ -138,7 +139,7 @@ func TestAFileInTheWayIsReplacedOnlyWhenAskedTo(t *testing.T) {
 		t.Fatalf("Replace ran %d time(s)", len(h.runs)-1)
 	}
 
-	h.runs[1].done(flow.Process{Code: 6, Printed: []byte("certdoctor: moving the finished report to " + path + ": Access is denied.\n")})
+	h.runs[1].done(child.Process{Code: 6, Printed: []byte("certdoctor: moving the finished report to " + path + ": Access is denied.\n")})
 	if d.saving.Step() != flow.SaveFailed || d.view.Save.Disabled() || d.view.Name.Disabled() {
 		t.Fatalf("a refusal left the dialog at %d, Save disabled %v", d.saving.Step(), d.view.Save.Disabled())
 	}
@@ -180,7 +181,7 @@ func TestClosingTheWindowEndsTheCopy(t *testing.T) {
 	win.present = func(string) bool { return false }
 	win.form.Address.SetText("https://example.com")
 	win.diagnose()
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	win.keep.SavedTo(t.TempDir())
 	win.saveAs(request.SaveFormats[0])
 	win.saving.view.Save.Tapped(nil)

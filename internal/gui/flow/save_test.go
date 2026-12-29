@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -127,23 +128,23 @@ func TestASaveGoesFromTheFormToTheFile(t *testing.T) {
 	if s.Press(folder, "other", present) != nil || s.Step() != SaveWriting {
 		t.Fatal("a press or a change while the copy was being written did something")
 	}
-	s.Finish(Process{Code: 0})
+	s.Finish(child.Process{Code: 0})
 	if s.Step() != SaveDone || s.Path() != filepath.Join(folder, "other.html") {
 		t.Fatalf("the copy written is at %d for %q", s.Step(), s.Path())
 	}
-	s.Finish(Process{Code: 6})
+	s.Finish(child.Process{Code: 6})
 	s.Changed()
 	if s.Press(folder, "new", present) != nil || s.Step() != SaveDone {
 		t.Fatal("a copy that is written went on to something else")
 	}
 
 	s = NewSave(md)
-	s.Finish(Process{Code: 0})
+	s.Finish(child.Process{Code: 0})
 	if s.Step() != SaveAsking {
 		t.Fatal("an answer before any press was taken")
 	}
 	s.Press(folder, "report", present)
-	s.Finish(Process{Code: int(exitcode.IO), Printed: []byte("certdoctor: the disk is full\n")})
+	s.Finish(child.Process{Code: int(exitcode.IO), Printed: []byte("certdoctor: the disk is full\n")})
 	if s.Step() != SaveFailed || s.Said() != "The disk is full." {
 		t.Fatalf("a failed copy is at %d saying %q", s.Step(), s.Said())
 	}
@@ -163,24 +164,24 @@ var windowsSays = "permission denied."
 func TestAFailedCopySaysWhy(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		p    Process
+		p    child.Process
 		want string
 	}{
-		{"written", Process{Code: 0}, ""},
-		{"written as the deadline passed", Process{Code: 0, Stopped: context.DeadlineExceeded}, ""},
-		{"missing", Process{Missing: true, Program: "/opt/certdoctor"}, fmt.Sprintf(words.T(words.MissingWhat), "/opt/certdoctor")},
-		{"not started", Process{Program: "/opt/certdoctor", StartFailed: errors.New(windowsSays)},
+		{"written", child.Process{Code: 0}, ""},
+		{"written as the deadline passed", child.Process{Code: 0, Stopped: context.DeadlineExceeded}, ""},
+		{"missing", child.Process{Missing: true, Program: "/opt/certdoctor"}, fmt.Sprintf(words.T(words.MissingWhat), "/opt/certdoctor")},
+		{"not started", child.Process{Program: "/opt/certdoctor", StartFailed: errors.New(windowsSays)},
 			fmt.Sprintf(words.T(words.NotStartedWhat), "/opt/certdoctor", "permission denied")},
-		{"stopped", Process{Code: -1, Stopped: context.DeadlineExceeded}, fmt.Sprintf(words.T(words.SaveStopped), "30")},
-		{"refused", Process{Code: 6, Printed: []byte("certdoctor: moving the finished report to C:\\r.html: Access is denied.\r\n")},
+		{"stopped", child.Process{Code: -1, Stopped: context.DeadlineExceeded}, fmt.Sprintf(words.T(words.SaveStopped), "30")},
+		{"refused", child.Process{Code: 6, Printed: []byte("certdoctor: moving the finished report to C:\\r.html: Access is denied.\r\n")},
 			"Moving the finished report to C:\\r.html: Access is denied."},
-		{"refused after blank lines", Process{Code: 3, Printed: []byte("\n  \ncertdoctor:   x is a directory\nmore\n")}, "x is a directory."},
-		{"a path first", Process{Code: 6, Printed: []byte("certdoctor: c:\\r is a directory")}, "c:\\r is a directory."},
-		{"a capital first", Process{Code: 6, Printed: []byte("certdoctor: Access is denied")}, "Access is denied."},
-		{"panicked", Process{Code: 2, Printed: []byte("panic: runtime error\n\ngoroutine 1")}, "Panic: runtime error."},
-		{"broken words", Process{Code: 1, Printed: []byte("certdoctor: bad \xff byte")}, "Bad " + string(utf8.RuneError) + " byte."},
-		{"silent", Process{Code: 1}, fmt.Sprintf(words.T(words.SaveEndedCode), 1, exitcode.Code(1).Name())},
-		{"ended by the system", Process{Code: -1}, words.T(words.SaveEnded)},
+		{"refused after blank lines", child.Process{Code: 3, Printed: []byte("\n  \ncertdoctor:   x is a directory\nmore\n")}, "x is a directory."},
+		{"a path first", child.Process{Code: 6, Printed: []byte("certdoctor: c:\\r is a directory")}, "c:\\r is a directory."},
+		{"a capital first", child.Process{Code: 6, Printed: []byte("certdoctor: Access is denied")}, "Access is denied."},
+		{"panicked", child.Process{Code: 2, Printed: []byte("panic: runtime error\n\ngoroutine 1")}, "Panic: runtime error."},
+		{"broken words", child.Process{Code: 1, Printed: []byte("certdoctor: bad \xff byte")}, "Bad " + string(utf8.RuneError) + " byte."},
+		{"silent", child.Process{Code: 1}, fmt.Sprintf(words.T(words.SaveEndedCode), 1, exitcode.Code(1).Name())},
+		{"ended by the system", child.Process{Code: -1}, words.T(words.SaveEnded)},
 	} {
 		if got := notWritten(c.p); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)

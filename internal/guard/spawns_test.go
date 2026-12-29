@@ -41,14 +41,15 @@ type approvedSpawn struct {
 
 // spawnsAllowed names, for each window file on execAllowlist, the spawns it is
 // allowed - one entry per spawn, so a second copy of an approved one is not
-// forgiven for being identical. The command line the window runs (ADR121) is
-// the second entry of the same file, never a second file.
+// forgiven for being identical.
 var spawnsAllowed = map[string][]approvedSpawn{
 	"cmd/certdoctor-gui/processes.go": {
 		{call: "os/exec.Command", from: "os.Executable",
 			why: "the window started again by the path os.Executable answers, for the software renderer (ADR125 point 2) - see ourselves there"},
-		{call: "os/exec.CommandContext", from: "commandLine", asks: "os.Executable",
-			why: "certdoctor in the window's own folder, by the path os.Executable answers and never the search path (ADR121 point 1) - see commandLine there"},
+	},
+	"internal/adapter/childprocess/childprocess.go": {
+		{call: "os/exec.CommandContext", from: "Program", asks: "os.Executable",
+			why: "certdoctor in this program's own folder, by the path os.Executable answers and never the search path (ADR121 point 1) - see Program there"},
 	},
 	"cmd/certdoctor/pacsandbox.go": {
 		{call: "os/exec.CommandContext", from: "os.Executable",
@@ -122,7 +123,7 @@ func TestEveryProgramTheWindowStartsIsNamed(t *testing.T) {
 // registered file and make the call its entry names - not merely carry the
 // name the entry spells.
 func TestAFunctionAnEntryNamesAsksWhatTheEntrySays(t *testing.T) {
-	const window = "cmd/certdoctor-gui/processes.go"
+	const window = "internal/adapter/childprocess/childprocess.go"
 	entry := []approvedSpawn{{call: "os/exec.CommandContext", from: "commandLine", asks: "os.Executable"}}
 	header := "package main\n\nimport (\n\t\"context\"\n\t\"os\"\n\t\"os/exec\"\n)\n\n"
 	spawn := "func run(ctx context.Context) {\n\tprogram, _ := commandLine()\n\t_ = exec.CommandContext(ctx, program)\n}\n"
@@ -218,7 +219,7 @@ func TestEveryWindowFileOnTheExecListNamesItsSpawns(t *testing.T) {
 // same, the same call handed something else, another call handed the same
 // thing - and a spawn outside os/exec is a finding in any file.
 func TestARegisteredFileIsForgivenOneSpawnAndNoMore(t *testing.T) {
-	const window = "cmd/certdoctor-gui/processes.go"
+	const window, beside = "cmd/certdoctor-gui/processes.go", "internal/adapter/childprocess/childprocess.go"
 	header := "package main\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"syscall\"\n)\n\n"
 	approved := "func f() {\n\texe, _ := os.Executable()\n\t_ = exec.Command(exe)\n}\n"
 	for _, c := range []struct {
@@ -241,8 +242,8 @@ func TestARegisteredFileIsForgivenOneSpawnAndNoMore(t *testing.T) {
 		// The program of CommandContext is its second argument: the approved
 		// spawn passes when that one is the approved program, and the context
 		// coming from the approved call does not stand in for it.
-		{"the approved program handed to CommandContext", header + "func f(ctx any) {\n\tprogram, _ := commandLine()\n\t_ = exec.CommandContext(ctx, program)\n}\n", window, 0},
-		{"a context from the approved call and another program", header + "func f() {\n\tctx, _ := commandLine()\n\t_ = exec.CommandContext(ctx, \"curl\")\n}\n", window, 1},
+		{"the approved program handed to CommandContext", header + "func f(ctx any) {\n\tprogram, _ := Program()\n\t_ = exec.CommandContext(ctx, program)\n}\n", beside, 0},
+		{"a context from the approved call and another program", header + "func f() {\n\tctx, _ := Program()\n\t_ = exec.CommandContext(ctx, \"curl\")\n}\n", beside, 1},
 		// Outside the lists. A file importing os/exec is checkExec's finding,
 		// and the calls that need no os/exec are this guard's in every file.
 		{"the approved spawn in a file not registered for it", header + approved, "internal/adapter/dns/planted.go", 1},
