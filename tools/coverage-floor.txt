@@ -360,3 +360,8 @@ github.com/donislawdev/certdoctor/internal/gui/chooser 88
 github.com/donislawdev/certdoctor/internal/child 100
 github.com/donislawdev/certdoctor/internal/adapter/childprocess 92
 github.com/donislawdev/certdoctor/internal/adapter/account 92
+
+# The Model Context Protocol the server for AI assistants speaks (ADR195).
+# Measured 2026-12-29 on Windows: 99.6. The one statement left is a read that
+# fails with part of a line already in hand.
+github.com/donislawdev/certdoctor/internal/mcp/protocol 98

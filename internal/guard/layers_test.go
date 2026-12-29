@@ -70,6 +70,8 @@ var layerMap = []layerRule{
 	// window, and the server for AI assistants. It knows the document and, of
 	// the core, the status vocabulary alone.
 	{location: "internal/document/", mayImportBelow: []string{"internal/core/status/"}},
+	// The Model Context Protocol, which knows nothing of certificates (ADR195).
+	{location: "internal/mcp/protocol/"},
 	// THE WINDOW, ONE FLOOR PER PACKAGE (D21, ADR121, ADR122). It is the one
 	// part of the tree that knows the toolkit, and it knows the report only as
 	// the document the command line writes - so the only things of the core it
