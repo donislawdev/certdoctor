@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"runtime"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -71,9 +72,16 @@ func run(args []string, errOut io.Writer) int {
 	s := setUp(a, l.softwareGL && loaded == nil, errOut)
 	picture := fyne.NewStaticResource("certdoctor.png", icon.PNG)
 	// The picture the desktop shows for this program, which the toolkit also
-	// gives every window it opens - without it the toolkit's own logo stands
-	// in the task bar under our name.
-	a.SetIcon(picture)
+	// gives every window it opens.
+	//
+	// Not on Windows, where it would be the worse one. The toolkit hands over
+	// a single picture 1024 pixels wide and Windows scales it down to the 16
+	// to 48 of a title bar and a task bar. Left alone, the window keeps the
+	// icon GLFW reads from the program file, the resource GLFW_ICON of
+	// winres.json, where every size is drawn for itself.
+	if runtime.GOOS != "windows" {
+		a.SetIcon(picture)
+	}
 	a.Settings().SetTheme(look.Theme())
 	w := a.NewWindow(words.T(words.AppName))
 	// Under --catalogue the catalogue of the window's parts instead (GUI
