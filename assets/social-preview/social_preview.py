@@ -101,8 +101,9 @@ LABELS = {
     "system-store": "system store",
     "wsl": "WSL",
     "git": "git",
-    "java": "JDKs and JREs",
+    "java": "Java",
     "curl": "curl",
+    "openssl": "openssl",
     "node": "Node.js",
     "npm": "npm",
     "yarn": "yarn",
@@ -246,17 +247,34 @@ def draw_brand(picture: Image.Image, pen: ImageDraw.ImageDraw) -> None:
     pill(pen, title_end + 18, MARGIN + 28, SURFACES, inter(True, 17), FOCUS, (0x22, 0x2B, 0x3B), (0x3D, 0x55, 0x7E))
 
 
-def draw_chips(pen: ImageDraw.ImageDraw, asked: list[str], top: int) -> int:
-    """One chip per store the program asks, wrapped. Answers the last row's bottom."""
-    pen.text((MARGIN, top), STORES_LABEL, font=inter(False, 16), fill=INK_MUTED, anchor="ls")
-    chip = inter(False, 18)
-    x, middle = MARGIN, top + 32
+def chip_rows(pen: ImageDraw.ImageDraw, asked: list[str], face: ImageFont.FreeTypeFont) -> list[list[str]]:
+    """The names of the stores, wrapped to the width of the left side."""
+    rows, x = [[]], MARGIN
     for store in asked:
         label = LABELS[store]
-        if x > MARGIN and x + pen.textlength(label, font=chip) + 28 > MARGIN + LEFT_WIDTH:
-            x, middle = MARGIN, middle + 42
-        x = pill(pen, x, middle, label, chip, INK, SURFACE, EDGE) + 8
-    return middle + (chip.size + 16) // 2
+        width = int(pen.textlength(label, font=face)) + 28
+        if rows[-1] and x + width > MARGIN + LEFT_WIDTH:
+            rows, x = rows + [[]], MARGIN
+        rows[-1].append(label)
+        x += width + 8
+    return rows
+
+
+def draw_chips(pen: ImageDraw.ImageDraw, asked: list[str], top: int, bottom: int) -> None:
+    """One chip per store the program asks, at the largest size at which all of them end above bottom."""
+    pen.text((MARGIN, top), STORES_LABEL, font=inter(False, 16), fill=INK_MUTED, anchor="ls")
+    for size in range(18, 14, -1):
+        face = inter(False, size)
+        rows = chip_rows(pen, asked, face)
+        first, step = top + 32, size + 24
+        if first + step * (len(rows) - 1) + (size + 16) // 2 <= bottom:
+            break
+    else:
+        raise SystemExit("the stores no longer fit above the foot - shorten a label in LABELS or the lead")
+    for k, row in enumerate(rows):
+        x = MARGIN
+        for label in row:
+            x = pill(pen, x, first + step * k, label, face, INK, SURFACE, EDGE) + 8
 
 
 def draw_left(picture: Image.Image, pen: ImageDraw.ImageDraw, asked: list[str]) -> None:
@@ -274,11 +292,9 @@ def draw_left(picture: Image.Image, pen: ImageDraw.ImageDraw, asked: list[str]) 
         pen.text((MARGIN, y), line, font=lead, fill=INK_MUTED)
         y += 31
 
-    chips_bottom = draw_chips(pen, asked, y + 36)
-
     foot_top = HEIGHT - MARGIN - 50
-    if chips_bottom > foot_top - 14:
-        raise SystemExit("the stores no longer fit above the foot - shorten a label in LABELS or the lead")
+    draw_chips(pen, asked, y + 36, foot_top - 14)
+
     pen.text((MARGIN, HEIGHT - MARGIN - 30), FOOT, font=inter(False, 18), fill=INK_MUTED, anchor="ls")
     pen.text((MARGIN, HEIGHT - MARGIN), PLATFORMS, font=inter(True, 18), fill=INK, anchor="ls")
 

@@ -470,7 +470,10 @@ func boundedTo(words string, limit int) string {
 // widen turns the first offer into the older one: TLS 1.0 as the floor and
 // every cipher suite crypto/tls still implements.
 func widen(config *tls.Config) {
-	config.MinVersion = tls.VersionTLS10 //nolint:gosec // G402: ADR159, the reason is above and older_test.go holds it to this file
+	// On a line of its own, as in the first offer: code scanning knows the
+	// alert it has dismissed here by the text of the line below.
+	//nolint:gosec // G402: ADR159, the reason is above and older_test.go holds it to this file
+	config.MinVersion = tls.VersionTLS10
 	config.CipherSuites = everySuite()
 }
 
