@@ -10,6 +10,7 @@ This file records only what a person would notice by running the program. Intern
 
 ### Added
 
+- A new icon: the seal of a certificate with a bean on it, under a bandage.
 - The window has a **Settings** tab: the language, the size of the text, whether the window opens at
   the size you left it, what every diagnosis starts with (the PAC script, the time limits and
   masking) and the folder suggested for reports. A change applies at once. The settings belong to the
@@ -57,6 +58,10 @@ This file records only what a person would notice by running the program. Intern
 
 ### Fixed
 
+- On a Mac with a screen that is not Retina, the small icon of Cert Doctor in a Finder list was
+  coloured noise. It is now the icon.
+- On Windows the icon in the window's title bar and on the task bar was a large picture scaled down
+  and had ragged edges. It is now drawn for the size it is shown at.
 - One damaged entry in a certificate bundle could hide every certificate below it - an entry with
   nothing between its BEGIN and END lines and a note after END, for example. The trust matrix then
   said that a store did not trust a server it does trust, and the certificate and CSR decoders left

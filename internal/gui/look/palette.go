@@ -91,7 +91,7 @@ var common = map[Role]color.NRGBA{
 	StatusFail:    hex(0xff, 0x8d, 0x8d),
 	StatusUnknown: hex(0x7c, 0xb7, 0xff),
 
-	// The main action is the blue of the shield in the program's icon -
+	// The main action is the blue of the seal in the program's icon -
 	// decision of the owner against the recommendation of a light, neutral
 	// face, because blue is also UNKNOWN (ADR122). Hovered and pressed go
 	// darker, not lighter, so the white words stay above 4.5.

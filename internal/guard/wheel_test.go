@@ -1,9 +1,7 @@
 package guard
 
 import (
-	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"testing"
@@ -40,17 +38,8 @@ func TestTheWheelStepIsTheToolkitsStep(t *testing.T) {
 	if err != nil {
 		t.Fatalf("finding the module root: %v", err)
 	}
-	cmd := exec.Command("go", "list", "-m", "-json", "fyne.io/fyne/v2")
-	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("go list -m fyne.io/fyne/v2: %v", err)
-	}
-	var m struct{ Dir string }
-	if err := json.Unmarshal(out, &m); err != nil || m.Dir == "" {
-		t.Fatalf("go list -m fyne.io/fyne/v2 answered no directory (%v) - is the module downloaded?", err)
-	}
-	toolkit := stepIn(t, filepath.Join(m.Dir, "internal", "driver", "common", "scroll_speed_default.go"), toolkitStep)
+	fyne := moduleDir(t, root, "fyne.io/fyne/v2")
+	toolkit := stepIn(t, filepath.Join(fyne, "internal", "driver", "common", "scroll_speed_default.go"), toolkitStep)
 	window := stepIn(t, filepath.Join(root, "internal", "gui", "parts", "wheel_other.go"), windowStep)
 	if toolkit != window {
 		t.Errorf("the toolkit moves %s for a notch and the window divides by %s - set ToolkitNotch to the toolkit's step",

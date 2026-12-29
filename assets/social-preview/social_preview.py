@@ -78,7 +78,7 @@ EDGE = (0x2C, 0x31, 0x38)
 INK = (0xE6, 0xE8, 0xEA)
 INK_MUTED = (0xA0, 0xA6, 0xAD)
 FOCUS = (0x8A, 0xB4, 0xF8)
-SHIELD = (0x35, 0x70, 0xD6)
+SEAL = (0x35, 0x70, 0xD6)
 PASS = (0x56, 0xD3, 0x64)
 FAIL = (0xFF, 0x8D, 0x8D)
 
@@ -179,11 +179,11 @@ def drawn_by() -> str:
 
 
 def glow(picture: Image.Image) -> Image.Image:
-    """A faint light from the top right, in the blue of the shield."""
+    """A faint light from the top right, in the blue of the icon's seal."""
     mask = Image.new("L", picture.size, 0)
     ImageDraw.Draw(mask).ellipse((760, -320, 1560, 300), fill=40)
     mask = mask.filter(ImageFilter.GaussianBlur(140))
-    return Image.composite(Image.new("RGB", picture.size, SHIELD), picture, mask)
+    return Image.composite(Image.new("RGB", picture.size, SEAL), picture, mask)
 
 
 def shadow(picture: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
