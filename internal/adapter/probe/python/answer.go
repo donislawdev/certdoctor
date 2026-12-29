@@ -3,12 +3,9 @@ package python
 import (
 	"context"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
-	"strings"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
-	"github.com/donislawdev/certdoctor/internal/tool/certfacts"
 )
 
 // script is what an interpreter is asked to run, and it is a CONSTANT - nothing
@@ -362,31 +359,5 @@ func (a answer) openSSL3() bool { return len(a.OpenSSL) > 0 && a.OpenSSL[0] == 3
 
 // bundle is the list and the certificates of each PEM given - the directory's,
 // and for pip the files it reads beside it - as one PEM bundle, each certificate
-// once: the directory of a distribution holds the very certificates its file
-// does, and the verifier counts every block it reads.
-func (a answer) bundle(more ...[]byte) []byte {
-	var b strings.Builder
-	seen := map[string]bool{}
-	add := func(der []byte) {
-		if seen[string(der)] {
-			return
-		}
-		seen[string(der)] = true
-		_ = pem.Encode(&b, &pem.Block{Type: "CERTIFICATE", Bytes: der})
-	}
-	for _, der := range a.DER {
-		add(der)
-	}
-	for _, certificates := range more {
-		for rest := certificates; ; {
-			var block *pem.Block
-			if block, rest = certfacts.NextPEM(rest); block == nil {
-				break
-			}
-			if block.Type == "CERTIFICATE" {
-				add(block.Bytes)
-			}
-		}
-	}
-	return []byte(b.String())
-}
+// once - probe.EachOnce.
+func (a answer) bundle(more ...[]byte) []byte { return probe.EachOnce(a.DER, more...) }

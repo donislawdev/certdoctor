@@ -38,6 +38,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/git"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/java"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/node"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe/openssl"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/python"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe/systemstore"
 	"github.com/donislawdev/certdoctor/internal/adapter/proxyauth"
@@ -545,8 +546,8 @@ const caBundleLimit = 8 << 20
 func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	source, resolvePath := file.Live()
 	guarded := file.Guarded(source, resolvePath, caBundleLimit, nil)
-	carrierDisk := liveCarrierDisk(guarded, resolvePath)
-	files := carrierDisk.Files
+	disk := liveDisk(guarded, resolvePath)
+	files := disk.Files
 	paths := pathDirectories()
 	gitEnv := git.EnvironmentFrom(os.LookupEnv, runtime.GOOS)
 	curlEnv := curl.EnvironmentFrom(os.Getenv, runtime.GOOS, accountHome())
@@ -562,6 +563,10 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 		// withholds are named in its own package, beside their sources - ADR111
 		// and OBS189.
 		"curl": curl.Probe(guarded, resolvePath, files, probe.Without, paths, curlEnv, time.Now),
+		// openssl is asked which list it was built to read and whether it reads it,
+		// both without a connection - ADR192.
+		report.RuntimeOpenSSL: openssl.Probe(disk, probe.Without, paths,
+			openssl.EnvironmentFrom(os.LookupEnv, runtime.GOOS), time.Now),
 		// The node probe writes the rows of npm, yarn and pnpm too, because one told
 		// nothing of its own trusts the list of the node it runs with - ADR173 and
 		// ADR177. pnpm can be given a list for one registry, so it needs the URL.
@@ -594,7 +599,7 @@ func liveTrustProbes(target probe.Target) map[string]trust.Probe {
 	}
 	// One probe writes the rows of the Azure CLI, gcloud, Conda and the AWS CLI,
 	// each with a Python and a list of its own, and starts none of them - ADR183.
-	probes[report.RuntimeAzureCLI] = carrier.Probe(carrierDisk, paths,
+	probes[report.RuntimeAzureCLI] = carrier.Probe(disk, paths,
 		carrier.Environment{Platform: runtime.GOOS, Variables: os.Environ()}, time.Now)
 	return probes
 }

@@ -11,6 +11,8 @@ messages:
     text: "fatal: unable to access 'https://...': SSL certificate problem: unable to get local issuer certificate"
   - from: Python, pip
     text: "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate"
+  - from: openssl
+    text: "verify error:num=20:unable to get local issuer certificate"
   - from: Node.js
     text: "Error: unable to get local issuer certificate (UNABLE_TO_GET_ISSUER_CERT_LOCALLY)"
 ---
@@ -33,7 +35,7 @@ The message comes from OpenSSL and the libraries built like it, which is why cur
 certdoctor https://the-url-that-fails/
 ```
 
-`L0` shows which of those variables are set. `L4` shows whether the server sent its whole chain. The trust matrix shows every git, curl, Python, pip and node on the machine, which list each one reads, which of them refuse, and the command that adds the root to each.
+`L0` shows which of those variables are set. `L4` shows whether the server sent its whole chain. The trust matrix shows every git, curl, openssl, Python, pip and node on the machine, which list each one reads, which of them refuse, and the command that adds the root to each.
 
 If the verdict says the server did not send the issuer of its certificate, the fix belongs on the server, and Cert Doctor says so: *"this is a fact about the server rather than about this machine."*
 
@@ -43,6 +45,7 @@ Add the root to the list the failing program reads, with the command its row pri
 
 - git - [Git and SSL certificates](/guides/git-ssl-certificate/)
 - curl - [curl and its CA bundle](/guides/curl-ca-bundle/)
+- openssl - [OpenSSL and its CA certificates](/guides/openssl-ca-certificates/)
 - Python and pip - [Python and pip certificates](/guides/python-pip-certificates/)
 - the Azure CLI, gcloud, Conda and the AWS CLI - [their own lists of authorities](/guides/azure-cli-gcloud-conda-aws-certificates/)
 - Node.js, npm, yarn and pnpm - [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/)

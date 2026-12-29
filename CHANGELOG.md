@@ -35,6 +35,11 @@ This file records only what a person would notice by running the program. Intern
   server, and which setting or variable decides that. A program that goes past a proxy this machine
   names gets the command that sends it through, or a sentence that says why there is none. No program
   is started to find this out. In the window the rows are in a card called "Programs and the proxy".
+- The trust matrix has a row for every `openssl` on PATH. It says which list that `openssl` really
+  reads, which can be another one than your `curl` or Python reads, and whether the list trusts the
+  server. When it does not, the row prints the command that adds the certificate to that file. An
+  OpenSSL installed on its own on Windows usually has no list and refuses every server. Its row says
+  so and how to make it use the Windows stores, and it does not change the exit code.
 - When a program goes past the proxy, the proxy layer now ends in `WARN` where it ended in `PASS`,
   and names the program. The exit code has not changed. The JSON report has the rows as
   `program_route`, and its schema is 2.9.

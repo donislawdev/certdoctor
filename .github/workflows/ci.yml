@@ -219,32 +219,17 @@ jobs:
       # all: -checks=SA,U names no check, since a family is SA* and a bare SA
       # matches nothing. The file says what was measured when that was found.
       #
-      # Pinned to a version rather than @latest. A tool that changes under us turns
-      # an unrelated commit red, which teaches people that red means nothing.
+      # THE VERSION IS IN .github/go-tools/go.mod, beside govulncheck's and the
+      # licence of both. Dependabot proposes the next one there, and this job runs
+      # it before anybody merges it.
       #
-      # MOVED 2025.1.1 -> 2026.2.1 ON 2026-09-01, BECAUSE THE TOOLCHAIN MOVED AND
-      # THIS TOOL READS ITS OUTPUT. Measured that day against Go 1.27.0: 2025.1.1
-      # answered "export data version 4 is greater than maximum supported version 2"
-      # for four standard library packages and exited 1, which is a red job that says
-      # nothing about this code. 2026.2.1 - released 2026-08-21, and the release note
-      # says it covers Go 1.27 - runs clean here. Licence read at
-      # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.1/LICENSE on
-      # 2026-09-01: MIT, Copyright (c) 2016 Dominik Honnef. It is a CI tool and
-      # never reaches a user, so it is the lightest of the three sieves in docs/22
-      # section 7a - and it is still read rather than assumed.
-      #
-      # MOVED 2026.2.1 -> 2026.2.2 ON 2026-10-14, FOR THE SAME REASON ONE STEP
-      # LATER. The toolchain went to 1.27.2, and 2026.2.1 answered "export data
-      # version 5 is greater than maximum supported version 4" for five standard
-      # library packages - measured on Windows that day. The 2026.2.2 release note
-      # says it supports the updated export data format used by Go 1.27.2. Released
-      # 2026-10-12 per proxy.golang.org. Licence read at
-      # https://raw.githubusercontent.com/dominikh/go-tools/2026.2.2/LICENSE on
-      # 2026-10-14: MIT, Copyright (c) 2016 Dominik Honnef, unchanged.
+      # Both read what this toolchain compiled, so one older than the Go of go.mod
+      # is red for itself: "export data version 5 is greater than maximum supported
+      # version 4", about packages of the standard library, measured 2026-10-14.
       - name: staticcheck
         if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
-        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+        run: go tool -modfile=.github/go-tools/go.mod staticcheck ./...
 
       # The release scripts run on a tag, on the maintainer's machine and on a
       # Mac, so a syntax error in one is otherwise found with a tag spent and a
@@ -274,13 +259,9 @@ jobs:
       # the registry, the certificate stores and the processes live. GOOS on the
       # run and not on the install, so the linter itself is built for the runner.
       #
-      # Pinned for the reason staticcheck is: a tool that changes under us turns
-      # an unrelated commit red. v2.15.0, released 2026-10-16 per the project's
-      # release page and the newest that day. Licence read at
-      # https://github.com/golangci/golangci-lint/blob/v2.15.0/LICENSE on
-      # 2026-11-24: GPL-3.0. A CI tool that never reaches a user, so the lightest of
-      # the three sieves in docs/22 section 7a - and still read rather than
-      # assumed.
+      # THE VERSION IS THE TAG IN .github/golangci-lint/Dockerfile, which says why
+      # it is kept there and names the licence.
+      #
       # Compiled away from this job's cache, which then keeps the one file rather
       # than the few hundred packages it is built from. The copy the cache
       # brings back is used when it says it is this very version, built with the
@@ -294,7 +275,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pinned=github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          image="$(bash .github/scripts/pinned_image.sh .github/golangci-lint/Dockerfile golangci/golangci-lint)"
+          version="${image#*:}"
+          pinned="github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${version%%@*}"
           export GOBIN="$HOME/.cache/certdoctor-ci"
           built_with=": $(go env GOVERSION)"$'\n'
           wanted="mod ${pinned%/cmd/*} ${pinned##*@} "
@@ -326,45 +309,17 @@ jobs:
       # go.mod - so the thing most likely to carry a known vulnerability here is
       # the toolchain, not somebody else's package.
       #
-      # Neither this nor staticcheck enters go.mod. They are separate processes run
-      # over our code, which is the category where a licence has no bearing on what
-      # we ship - the release binary links neither of them.
+      # Neither this nor staticcheck enters the go.mod of this program. They have
+      # one of their own, .github/go-tools/go.mod, and are separate processes run
+      # over our code, so the release binary links neither of them.
       #
-      # THE PIN IS A MEASUREMENT AND NOT THE NEWEST NUMBER, and the version it
-      # replaced is named here because the failure was invisible from the
-      # owner's machine.
-      #
-      # v1.1.4 stood here until 2026-09-03 and PANICKED on this toolchain -
-      # "panic: unexpected expr: *ast.KeyValueExpr" raised inside the SSA
-      # builder of x/tools v0.29.0, which that release pins. Measured 3 runs out
-      # of 3 in golang:1.27-alpine and not once on Windows, so this job was red
-      # for a defect in the tool rather than for anything in this tree. That is
-      # the OBS87 family: a pinned analyser left behind by a new toolchain.
-      #
-      # v1.7.0 pins x/tools v0.49.0 and answers "No vulnerabilities found." in
-      # the same container AND on Windows - both measured 2026-09-03, before
-      # this line changed.
-      #
-      # BSD-3-Clause, read at source 2026-09-03 at
-      # https://raw.githubusercontent.com/golang/vuln/v1.7.0/LICENSE - published
-      # 2026-08-13 per proxy.golang.org/golang.org/x/vuln/@latest. This is
-      # inviolable rules 5 and 23 applied to a workflow pin, which is the one
-      # place a dependency reaches this project without passing the licence
-      # sieve in tools/expected-modules.txt.
-      #
-      # MOVED v1.7.0 -> v1.9.0 ON 2026-10-14, by the owner's decision to take
-      # every pin to its newest release together with the toolchain - so this
-      # time the pin IS the newest number, and it still went in on a
-      # measurement. v1.9.0, published 2026-10-11 per
-      # proxy.golang.org/golang.org/x/vuln/@latest, answered "No vulnerabilities
-      # found." on Windows and in golang:1.27-alpine carrying go1.27.2, over the
-      # tree with every linked module moved too.
-      # BSD-3-Clause, read at source that day at
-      # https://raw.githubusercontent.com/golang/vuln/v1.9.0/LICENSE, unchanged.
+      # A RED RUN CAN BE ABOUT THE TOOL. v1.1.4 panicked inside x/tools on the Go
+      # of 2026-09-03, on Linux every time and on Windows never, so read its first
+      # lines before looking for a vulnerability.
       - name: govulncheck
         if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         shell: bash
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+        run: go tool -modfile=.github/go-tools/go.mod govulncheck ./...
 
       # EVERY TARGET THAT WILL BE RELEASED, not just the one the runner happens to
       # be. This job used to build for Linux alone, so the claim that certdoctor

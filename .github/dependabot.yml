@@ -36,16 +36,29 @@ version: 2
 #      release can read more than the one before it, so a finding that is new
 #      with it is about code already here.
 #
-#   5. docker in /.github/hugo moves the Hugo that builds the website, tag and
+#   5. docker in /.github/golang moves a tag nothing runs. It is how a new Go is
+#      noticed, because the gomod ecosystem leaves the go line of a go.mod
+#      alone. A guard holds the tag to every go.mod here, so the pull request is
+#      red until they name that Go too. staticcheck and golangci-lint may need
+#      their own newer version first.
+#
+#   6. docker-compose in /testbed moves the servers of the test bench, which CI
+#      does not run. Run the bench on the new versions before merging.
+#
+#   7. docker in /.github/hugo moves the Hugo that builds the website, tag and
 #      digest together. The site build refuses on any warning, deprecations
 #      included, so a Hugo release that changes what the site relies on goes
 #      red in "build and check the website". Read the release notes before
 #      changing the site to suit it.
 #
-# Grouped for actions and for the Python tools, ungrouped for Go. An action
-# bump is one decision about the build, and the Python tools move together. A
-# Go module bump is a licence question per module, and a group would hide
-# several of those behind one review.
+# Grouped wherever an update is about a tool, so a week of them is one pull
+# request and one run of CI. Ungrouped for the modules this program links: each is
+# a licence question of its own, and a group would hide several behind one review.
+#
+# WHAT NOTHING HERE PROPOSES, because it is in no form Dependabot reads, and is
+# looked up by hand before a release: go-winres in .github/scripts/winres.sh, WiX
+# in .github/scripts/build_msi.py, Mesa in .github/mesa-dist-win and the compilers
+# in .github/window-toolchain.
 updates:
   # "/" is .github/workflows. The actions of our own name actions too, and are
   # read only when their directory is given.
@@ -76,6 +89,18 @@ updates:
       # built, and moving the copy is done by hand.
       - dependency-name: github.com/go-gl/gl
 
+  # The two Go programs the checks job runs, in a module of their own.
+  - package-ecosystem: gomod
+    directory: "/.github/go-tools"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      go-tools:
+        patterns:
+          - "*"
+
   # The Python tool CI installs: the SPDX validator in release.yml, in a
   # requirements file pinned to versions and hashes.
   - package-ecosystem: pip
@@ -89,14 +114,41 @@ updates:
         patterns:
           - "*"
 
-  # The images CI runs a program from, each on the FROM line of a Dockerfile
-  # nothing builds: the Hugo that builds the website and the semgrep that reads
-  # the tree. .github/scripts/pinned_image.sh reads them.
+  # Versions kept on the FROM line of a Dockerfile nothing builds: the Hugo that
+  # builds the website and the semgrep that reads the tree, which CI runs from
+  # those images, the golangci-lint CI compiles, and the Go of go.mod.
+  # .github/scripts/pinned_image.sh reads them. Go is left out of the group: its
+  # pull request is red until somebody edits it, and would hold the others.
   - package-ecosystem: docker
     directories:
       - "/.github/hugo"
       - "/.github/semgrep"
+      - "/.github/golangci-lint"
+      - "/.github/golang"
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      tool-images:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "golang"
+
+  # The servers of the test bench. An odd second number is nginx's mainline
+  # (https://nginx.org/en/download.html, read 2026-12-29) and the bench runs the
+  # stable one.
+  - package-ecosystem: docker-compose
+    directory: "/testbed"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      testbed:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: nginx
+        versions: ["1.31.x", "1.33.x", "1.35.x", "1.37.x", "1.39.x"]

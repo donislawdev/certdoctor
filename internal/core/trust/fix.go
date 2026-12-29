@@ -86,6 +86,10 @@ func fixBeforeTheFileGate(store report.TrustStore, m Machine) (fix *report.Fix, 
 		// On Windows its list is the platform's stores, which have no path, and on
 		// Linux the probe names the file only when Python reads one - ADR112 part 4.
 		fix, why = pythonFix(store, m)
+	case store.Runtime == report.RuntimeOpenSSL:
+		// It may read no file at all, only a directory, and then the row says why no
+		// command is offered - ADR192.
+		fix, why = opensslFix(store, m)
 	case report.RunsOnNode(store.Runtime) && store.StoreForm != report.StoreFile:
 		// A PACKAGE MANAGER ON ITS NODE'S LIST - ADR173 and ADR177. One that
 		// points at a row takes that row's command, written there once. One that

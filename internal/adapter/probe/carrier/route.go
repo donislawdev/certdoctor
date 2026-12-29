@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/proxy"
 	"github.com/donislawdev/certdoctor/internal/core/report"
@@ -25,7 +26,7 @@ import (
 
 // Programs is the four of them as a typed command starts them, with what their
 // own settings say about a proxy for the target.
-func Programs(disk Disk, pathDirs []string, env Environment, target probe.Target) []proxy.Program {
+func Programs(disk file.Disk, pathDirs []string, env Environment, target probe.Target) []proxy.Program {
 	lookup := probe.VariablesLookup(env.Variables, env.Platform)
 	m := machine{source: disk.Source, resolve: disk.Resolve, files: disk.Files, dirs: disk.Directories,
 		platform: env.Platform, lookup: lookup, home: probe.AccountHome(lookup, env.Platform)}

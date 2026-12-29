@@ -27,11 +27,11 @@ func TestStaticcheckRunsTheChecksItsFileNames(t *testing.T) {
 
 func TestTheStaticcheckGuardCanFail(t *testing.T) {
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 -checks=SA,U ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go tool -modfile=.github/go-tools/go.mod staticcheck -checks=SA,U ./...\n",
 		staticcheckConfig: "checks = [\"inherit\", \"-ST1005\"]\n",
 	}), "passes -checks")
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go tool -modfile=.github/go-tools/go.mod staticcheck ./...\n",
 		staticcheckConfig: "checks = [\"inherit\", \"-ST1005\"]\n",
 	}), "takes \"-ST1005\" out")
 	requireViolation(t, checkStaticcheck(map[string]string{
@@ -39,13 +39,13 @@ func TestTheStaticcheckGuardCanFail(t *testing.T) {
 		staticcheckConfig: "checks = [\"SA\"]\n",
 	}), "never runs staticcheck")
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go tool -modfile=.github/go-tools/go.mod staticcheck ./...\n",
 		staticcheckConfig: "checks = [\"SA\"]\n",
 	}), "does not keep the default set")
 }
 
 var (
-	staticcheckRun    = regexp.MustCompile(`honnef\.co/go/tools/cmd/staticcheck@\S+(.*)`)
+	staticcheckRun    = regexp.MustCompile(`go tool -modfile=\S+ staticcheck(.*)`)
 	staticcheckChecks = regexp.MustCompile(`(?m)^checks\s*=\s*\[(.*)\]`)
 	quotedEntry       = regexp.MustCompile(`"([^"]*)"`)
 )

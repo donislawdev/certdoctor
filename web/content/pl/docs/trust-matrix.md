@@ -24,6 +24,7 @@ Jeden wiersz na magazyn, a nie na środowisko:
 | `java` | `cacerts` każdego JDK i JRE, jakie znajdzie, każdy jako osobny wiersz |
 | `git` | każdy `git`, jaki znajdzie, i pakiet, który czyta każdy z nich |
 | `curl` | każdy `curl`, jaki znajdzie, i magazyn, który czyta każdy z nich |
+| `openssl` | każdy `openssl` w PATH, według listy, z którą go zbudowano, albo tej, którą wskazują `SSL_CERT_FILE` i `SSL_CERT_DIR` |
 | `node` | każdy `node` w PATH, według listy, której ufa ta binarka |
 | `npm`, `yarn` | każdy `npm` i `yarn` w PATH, według listy node'a, na którym działa, albo listy, którą daje mu jego konfiguracja |
 | `pnpm` | każdy `pnpm` w PATH, tak samo do pnpm 11. pnpm 12 nie potrzebuje node'a i jest oceniany według magazynu tej maszyny |
@@ -43,7 +44,7 @@ Magazyn, który odmawia, bo nie zna urzędu certyfikacji, dostaje polecenie, kt�
 | Windows, `LocalMachine` | `certutil -addstore Root "<certificate.pem>"`, wymaga uprawnień administratora |
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, po którym Windows prosi o potwierdzenie |
 | JDK albo JRE | `keytool -importcert` tej samej instalacji do jej własnego `cacerts`, z prawdziwymi ścieżkami |
-| git, curl, pakiet Linuksa, lista Azure CLI, gcloud, Condy albo AWS CLI, plik CA czytany przez Pythona, pipa, npm, yarna albo pnpm | dopisanie certyfikatu na koniec dokładnie tego pliku: `cat` na Linuksie i macOS, `cmd /c copy /b` na Windowsie |
+| git, curl, openssl, pakiet Linuksa, lista Azure CLI, gcloud, Condy albo AWS CLI, plik CA czytany przez Pythona, pipa, npm, yarna albo pnpm | dopisanie certyfikatu na koniec dokładnie tego pliku: `cat` na Linuksie i macOS, `cmd /c copy /b` na Windowsie |
 | dystrybucja WSL | jedna linia uruchamiana w Windowsie, która dodaje certyfikat do pakietu dystrybucji i zostawia kopię w folderze, z którego ten pakiet jest odbudowywany |
 | node | `NODE_USE_SYSTEM_CA=1`, gdy własna lista systemu domknęłaby łańcuch, w przeciwnym razie dopisanie do pliku wskazanego przez `NODE_EXTRA_CA_CERTS` albo ustawienie tej zmiennej |
 | Python na Windowsie | magazyn Windows tego konta, bo stamtąd pochodzi jego lista |
@@ -65,6 +66,10 @@ Polecenia niosą wtedy pełną ścieżkę tego pliku zamiast `<certificate.pem>`
 ## Gdy wiersz wskazuje inny
 
 Program, który ocenia według innego magazynu, mówi to, zamiast go powtarzać. curl zbudowany na Schannel, bibliotece TLS Windows, ufa temu, czemu ufa magazyn Windows tego konta, więc jego wiersz wskazuje wiersz tego magazynu i jego polecenie. Tak samo robią .NET, PowerShell 7 i Windows PowerShell na Windowsie. W odróżnieniu od curla nie sprawdzają, czy certyfikat unieważniono, dlatego `Invoke-WebRequest` potrafi się połączyć tam, gdzie curl zatrzymuje się na sprawdzaniu unieważnienia. Na Linuksie `curl` albo `git` z pakietów dystrybucji, który czyta pakiet certyfikatów dystrybucji, wskazuje wiersz tego pakietu. `npm`, `yarn` albo `pnpm` bez własnej listy ufa temu, czemu ufa node, na którym działa, więc jego wiersz wskazuje wiersz tego node'a i jego polecenie. pnpm 12 ufa zamiast tego magazynowi tej maszyny i tam wskazuje jego wiersz.
+
+## Openssl bez listy
+
+OpenSSL zainstalowany osobno w Windows nie przynosi żadnych urzędów. Tak samo jest z openssl w kontenerze bez pakietu `ca-certificates`. Taki openssl odmawia każdemu serwerowi, więc jego odmowa nic nie mówi o tym, o który pytasz. Jego wiersz mówi, że nie ma listy i jak mu ją dać, a kod wyjścia się przez to nie zmienia. Strona [OpenSSL i jego certyfikaty CA](/guides/openssl-ca-certificates/) mówi, którą listę czyta każdy openssl.
 
 ## Jak czytana jest dystrybucja WSL
 

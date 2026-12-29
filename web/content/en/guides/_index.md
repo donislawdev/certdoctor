@@ -8,6 +8,7 @@ cards:
   - /guides/java-cacerts-keytool
   - /guides/git-ssl-certificate
   - /guides/curl-ca-bundle
+  - /guides/openssl-ca-certificates
   - /guides/node-extra-ca-certs
   - /guides/python-pip-certificates
   - /guides/azure-cli-gcloud-conda-aws-certificates

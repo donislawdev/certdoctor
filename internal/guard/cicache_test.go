@@ -175,7 +175,8 @@ func TestTheImagesProgramsRunFromArePinnedAndWatched(t *testing.T) {
 	root := moduleRoot(t)
 	bash := interpreter(t, "bash")
 	watched := uncommented(readRel(t, root, dependabotConfig))
-	images := map[string]string{"hugo": "ghcr.io/gohugoio/hugo", "semgrep": "semgrep/semgrep"}
+	images := map[string]string{"hugo": "ghcr.io/gohugoio/hugo", "semgrep": "semgrep/semgrep",
+		"golangci-lint": "golangci/golangci-lint", "golang": "golang"}
 	found, err := filepath.Glob(filepath.Join(root, ".github", "*", "Dockerfile"))
 	if err != nil {
 		t.Fatalf("the Dockerfiles could not be listed: %v", err)

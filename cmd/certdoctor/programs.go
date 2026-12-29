@@ -36,7 +36,7 @@ func livePrograms(target probe.Target) proxy.Installed {
 	programs = append(programs, node.Programs(probe.Ports{Source: guarded, Resolve: resolvePath}, paths, nodeEnv)...)
 	programs = append(programs, python.Programs(guarded, resolvePath, alias, paths,
 		python.Machine{Platform: runtime.GOOS, Lookup: os.LookupEnv})...)
-	programs = append(programs, carrier.Programs(liveCarrierDisk(guarded, resolvePath), paths,
+	programs = append(programs, carrier.Programs(liveDisk(guarded, resolvePath), paths,
 		carrier.Environment{Platform: runtime.GOOS, Variables: variables}, target)...)
 	programs = append(programs, java.Programs(guarded, resolvePath, paths, runtime.GOOS, os.LookupEnv, target)...)
 	programs = append(programs, dotnet.Programs(guarded, resolvePath, alias, paths, runtime.GOOS)...)
@@ -51,10 +51,10 @@ func liveNodeEnvironment(target probe.Target) node.Environment {
 	return env
 }
 
-// liveCarrierDisk is how the readers of the Azure CLI, gcloud, Conda and the AWS
+// liveDisk is how the readers of openssl, the Azure CLI, gcloud, Conda and the AWS
 // CLI read this machine, for both of the layers that ask them.
-func liveCarrierDisk(guarded file.Source, resolvePath file.Resolve) carrier.Disk {
-	return carrier.Disk{Source: guarded, Resolve: resolvePath,
+func liveDisk(guarded file.Source, resolvePath file.Resolve) file.Disk {
+	return file.Disk{Source: guarded, Resolve: resolvePath,
 		Files:       file.GuardedList(file.LiveFiles(), resolvePath, nil),
 		Directories: file.GuardedList(file.LiveList(), resolvePath, nil)}
 }

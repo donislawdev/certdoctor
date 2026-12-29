@@ -397,6 +397,10 @@ var intraLayerEdges = map[string][]string{
 	// rule for telling two files apart - ADR170. It starts nothing and reads
 	// nothing: its rows take the answer of this account's store.
 	"internal/adapter/probe/dotnet": {"internal/adapter/file", "internal/adapter/probe"},
+	// openssl consumes the same walk over PATH, the same reader of hashed
+	// directories and the same anchor rule as python - ADR192. It asks each
+	// program about its own list and never about a server.
+	"internal/adapter/probe/openssl": {"internal/adapter/file", "internal/adapter/probe"},
 	// carrier consumes the same walk over PATH, the same readers of settings and
 	// both anchor rules of the shared verifier - ADR183. It starts nothing: which
 	// list a program reads is decided by files and variables alone.
