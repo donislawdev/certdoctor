@@ -86,6 +86,61 @@ var maskedBodies = map[report.FindingKind]func(*redact.Redaction, *report.Findin
 	report.FindingStackDivergence:     maskStackDivergence,
 	report.FindingPACScript:           maskPACScript,
 	report.FindingProxyChallenge:      maskProxyChallenge,
+	report.FindingProgramRoute:        maskProgramRoute,
+}
+
+// maskProgramRoute masks what came off the machine: the two proxies, the two
+// paths, the setting that is named after a server, and the command that carries
+// one of the proxies.
+//
+// THE SENTENCE IS WRITTEN AGAIN FROM THE MASKED ROW, by the one function that
+// writes it. The pages for people write it once more when they join rows, so a
+// setting masked one way here and another way there would name one server twice.
+//
+// THE CAVEATS ARE OUR OWN PROSE and name nothing off the machine, like the ones
+// maskProxyChallenge leaves alone.
+func maskProgramRoute(r *redact.Redaction, finding *report.Finding) {
+	route := *finding.ProgramRoute
+	route.Path = r.Text(route.Path)
+	route.Setting = maskCommandWord(r, route.Setting)
+	route.SettingFile = r.Text(route.SettingFile)
+	route.Detail = r.Text(route.Detail)
+	if route.Proxy != nil {
+		server := maskServer(r, *route.Proxy)
+		route.Proxy = &server
+	}
+	if route.GoesPast != nil {
+		past := *route.GoesPast
+		past.Server = maskServer(r, past.Server)
+		route.GoesPast = &past
+	}
+	if route.Fix != nil {
+		fix := *route.Fix
+		words := strings.Split(fix.Command, " ")
+		for i := range words {
+			words[i] = maskCommandWord(r, words[i])
+		}
+		fix.Command, fix.Caveat = strings.Join(words, " "), r.Text(fix.Caveat)
+		route.Fix = &fix
+	}
+	finding.Summary = report.ProgramRouteSaid([]string{route.Program}, route)
+	finding.ProgramRoute = &route
+}
+
+// maskCommandWord masks one word of a command that names a proxy.
+//
+// TWO SHAPES HIDE A HOST FROM Text, which looks for one behind "://" and up to
+// where the address ends. Java is given the host on its own after proxyHost=.
+// And git's setting is named after the address it is for, so ".proxy" stands
+// where the rest of the host would, and the whole would come out as one name.
+func maskCommandWord(r *redact.Redaction, word string) string {
+	if option, host, java := strings.Cut(word, "proxyHost="); java {
+		return option + "proxyHost=" + r.Authority(host)
+	}
+	if address, git := strings.CutPrefix(word, "http.https://"); git {
+		return "http." + r.Text("https://"+strings.TrimSuffix(address, ".proxy")) + ".proxy"
+	}
+	return r.Text(word)
 }
 
 // maskProxyChallenge is the THIRD entry that withholds a field outright, and the

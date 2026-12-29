@@ -58,6 +58,16 @@ type configValue struct {
 	key   string
 	value any
 	from  origin
+	// spelled is what the file calls the key, where that is another name for it.
+	spelled string
+}
+
+// inFile is the name the file gives the key.
+func (v configValue) inFile() string {
+	if v.spelled != "" {
+		return v.spelled
+	}
+	return v.key
 }
 
 // said names a value in a sentence: the variable that carries it, or its key and
@@ -66,7 +76,7 @@ func (v configValue) said() string {
 	if v.from.variable != "" {
 		return v.from.variable
 	}
-	return v.key + " in " + v.from.where()
+	return v.inFile() + " in " + v.from.where()
 }
 
 // configLayer is one place, its keys in the order npm counts them.
@@ -117,6 +127,15 @@ type configReading struct {
 	// wholeNames says everything between ${ and } is a variable's name, so a
 	// fallback written there makes a name no variable has - yarn 1 alone.
 	wholeNames bool
+	// proxies says the keys about proxies are read as well, for the rows that say
+	// where a program connects - ADR191. A row about trust leaves them alone, so
+	// a proxy written in a form this program does not follow says nothing there.
+	proxies bool
+}
+
+// reads says a key is one this reading is about.
+func (r configReading) reads(key string) bool {
+	return decides(key) || r.proxies && slices.Contains(proxyKeyNames, key)
 }
 
 // newConfigReading reads what npm's reading needs of the environment once. The
@@ -322,7 +341,7 @@ func (r configReading) keep(layer *configLayer, key string, value any, from orig
 	if !ok {
 		return "the key " + key + " " + unsureExpansion
 	}
-	if decides(expanded) {
+	if r.reads(expanded) {
 		layer.set(expanded, value, from)
 	}
 	return ""

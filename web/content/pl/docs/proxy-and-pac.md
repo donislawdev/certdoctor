@@ -2,7 +2,7 @@
 title: Proxy i skrypt PAC
 slug: proxy-i-pac
 seoTitle: Którego proxy używa ten adres? Diagnoza proxy i PAC
-description: "Jak Cert Doctor ustala, przez które proxy naprawdę idzie adres: zmienne środowiskowe, ustawienia internetowe i WinHTTP w Windows, skrypt PAC i odpowiedź 407."
+description: "Przez które proxy naprawdę idzie adres i które programy je omijają: zmienne środowiskowe, ustawienia Windows, skrypt PAC, git, npm, pip, Java i odpowiedź 407."
 lead: "Na jednej maszynie o proxy decyduje kilka miejsc naraz, a różne programy słuchają różnych."
 ---
 
@@ -15,6 +15,22 @@ Warstwa proxy, `L2`, czyta każde miejsce, które może wskazać proxy, i pokazu
 - **ustawienia WinHTTP** - którymi kierują się usługi Windows, osobne od powyższych i często od nich różne.
 
 Gdy się nie zgadzają, raport mówi, który program kieruje się którym, więc przeglądarka, która się łączy, i usługa, która nie, przestają być zagadką.
+
+## Które programy używają proxy
+
+Proxy w ustawieniach Windows nie znaczy, że używa go każdy program. Przeglądarka używa, `git` i `npm` w ogóle nie czytają tych ustawień, a programy w Pythonie przestają je czytać, gdy ustawiona jest dowolna zmienna z końcówką `_PROXY`. Dlatego strona się otwiera, a `git clone` kończy się błędem.
+
+O każdym z tych programów, który jest w PATH, raport mówi, czy do tego adresu idzie przez proxy, czy prosto do serwera, i co o tym decyduje: git, curl, Node.js, npm, Yarn, pnpm, Python, pip, Azure CLI, gcloud, Conda, AWS CLI i Java, a w Windows także PowerShell 7 i Windows PowerShell. Odpowiedź pochodzi z własnych ustawień programu, ze zmiennych i z ustawień twojego konta. Żaden program nie jest w tym celu uruchamiany.
+
+Program, który omija proxy wskazane na tej maszynie, dostaje komendę, która go przez nie skieruje:
+
+```
+git config --global http.https://api.example.com.proxy http://proxy.example.com:8080
+```
+
+Gdy komenda by nie zadziałała albo pokazałaby sekret, zdanie mówi, dlaczego jej nie ma: proxy żąda hasła, nie odpowiedziało albo jego adres zawiera nazwę użytkownika i hasło. Program, któremu ktoś kazał pomijać proxy dla tego adresu, przez `NO_PROXY` albo jego własne ustawienie, nie omija go przez pomyłkę i nie dostaje komendy.
+
+Gdy jakiś program omija proxy, `L2` mówi `WARN` i podaje jego nazwę. Samo ostrzeżenie nie zmienia [kodu wyjścia](/docs/exit-codes/).
 
 ## Skrypt PAC
 

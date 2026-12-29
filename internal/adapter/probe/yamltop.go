@@ -93,7 +93,7 @@ func TopOfYAML(path, text string, asked ...string) (YAMLTop, string) {
 		if !slices.Contains(asked, current) {
 			continue
 		}
-		word, ok := yamlScalar(parts[4])
+		word, ok := WordOfYAML(parts[4])
 		if !ok {
 			return top, fmt.Sprintf("%s in %s is written in a form this program does not read", current, path)
 		}
@@ -117,9 +117,9 @@ func UnreadLine(path string, number int) string {
 // what follows it.
 var singleQuoted = regexp.MustCompile(`^'((?:[^']|'')*)'(.*)$`)
 
-// yamlScalar is one word of YAML: plain up to a comment, or in either kind of
+// WordOfYAML is one word of YAML: plain up to a comment, or in either kind of
 // quotes. A plain word starting with one of YAML's own signs is something else.
-func yamlScalar(raw string) (YAMLWord, bool) {
+func WordOfYAML(raw string) (YAMLWord, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || raw[0] == '#' {
 		return YAMLWord{Note: raw}, true

@@ -1,0 +1,78 @@
+# The tests on macOS, in a workflow of their own since 2026-12-24.
+#
+# GitHub lends an account five macOS machines at a time and has not always got
+# one: on 2026-12-24 three runs in a row waited fifteen minutes and were told
+# there was none. As a job of ci.yml that made ci red on main over nothing in
+# the code, and the website, which goes up after a green ci, stayed where it
+# was. It also made the whole of ci the price of asking macOS by hand.
+#
+# NOT ON A PULL REQUEST, where nothing waits for its answer and it waits
+# longest. A pull request compiles the command line for macOS among the release
+# builds in ci.yml, and this runs after the merge. For a change to what only
+# macOS compiles, start it by hand on the branch:
+#
+#   gh workflow run macos.yml --ref <branch>
+#
+# A release needs this green on its own commit (tested_commit.sh).
+name: macos
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run for a branch, and a newer commit takes the place of the one before it:
+# a machine here is waited for longer than it is used.
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: set up go
+        uses: ./.github/actions/go
+        with:
+          cache: macos
+
+      - name: go vet
+        run: go vet ./...
+      # Without the race detector, which runs on Linux, and without the coverage
+      # floors, which were measured on Windows and Linux (tools/coverage-floor.txt).
+      - name: test
+        run: go test -count=1 ./...
+      - name: the shipped binary behaves as promised
+        run: bash tools/acceptance.sh
+
+      # THE ONE PROBE THAT HAS TO BE PUBLIC, and it is worth saying why since
+      # every other one lives outside this repository.
+      #
+      # It answers whether the macOS trust anchors can be listed with cgo
+      # disabled. That is the second reason this project is written in Go -
+      # cross-compiling without a C toolchain. CI has a Mac and sees only what is
+      # committed, so this probe cannot live with the others.
+      #
+      # CGO_ENABLED IS SET EXPLICITLY AND THAT IS THE WHOLE POINT. The default on
+      # a developer machine is 1, so a probe built without saying so would answer
+      # a question nobody asked.
+      #
+      # IT BLOCKS, and the failure it blocks on is narrow: no route enumerated
+      # anything. That result would weaken a decision already taken, which is the
+      # kind of thing that should stop a pipeline rather than sit in a log. Asked
+      # even when a step above failed, because it answers a question of its own.
+      - name: the macOS trust anchors can be listed without cgo
+        if: ${{ !cancelled() }}
+        working-directory: tools/probe-macos-truststore
+        env:
+          CGO_ENABLED: "0"
+        run: go run .

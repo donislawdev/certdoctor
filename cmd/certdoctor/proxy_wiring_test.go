@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"net/url"
+	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/dns"
+	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/core/proxy"
 
 	"github.com/donislawdev/certdoctor/internal/core/allowed"
@@ -101,5 +104,51 @@ func TestTheProxyTargetGoesInAsItGoesOnTheWire(t *testing.T) {
 	want := proxy.Target{Scheme: "https", Host: "xn--bcher-kva.de", Port: "8443"}
 	if in.Target != want {
 		t.Errorf("the target reached L2 as %+v, want %+v", in.Target, want)
+	}
+}
+
+// TestTheProgramsReachTheProxyLayerOnlyFromAPortThatIsThere: the port is asked
+// about this run's address, and a build without one leaves L2 without rows
+// about programs instead of with a machine that has none - ADR191.
+func TestTheProgramsReachTheProxyLayerOnlyFromAPortThatIsThere(t *testing.T) {
+	target := proxyTarget(t, "https://api.example.com/v1")
+	nothing := func(string) (string, bool) { return "", false }
+	if in := proxyInput(&options{}, environment{lookupEnv: nothing}, target, allowed.New(), dns.Nameservers{}); in.Programs != nil {
+		t.Error("a build with no such port still asks for the programs")
+	}
+	var asked probe.Target
+	in := proxyInput(&options{}, environment{lookupEnv: nothing, programs: func(target probe.Target) proxy.Installed {
+		asked = target
+		return proxy.Installed{Programs: []proxy.Program{{Name: "git"}}}
+	}}, target, allowed.New(), dns.Nameservers{})
+	if in.Programs == nil {
+		t.Fatal("the port was not handed on")
+	}
+	if found := in.Programs(); len(found.Programs) != 1 || asked.URL != "https://api.example.com/v1" {
+		t.Errorf("asked about %+v, found %+v", asked, found.Programs)
+	}
+}
+
+// TestTheProgramsOfThisMachineAreReadAndNoneIsNamedTwice reads the machine the
+// test runs on: every row names a file, one row a program, in the order the
+// report has them.
+func TestTheProgramsOfThisMachineAreReadAndNoneIsNamedTwice(t *testing.T) {
+	found := livePrograms(probe.Target{URL: "https://example.com/"})
+	order := []string{"git", "curl", "node", "npm", "yarn", "pnpm", "python", "pip", "azure-cli", "gcloud", "conda", "aws-cli",
+		"java", "pwsh", "powershell"}
+	last := -1
+	for _, p := range found.Programs {
+		at := slices.Index(order, p.Name)
+		if at <= last || p.Path == "" {
+			t.Errorf("%s at %q comes after %s", p.Name, p.Path, order[max(last, 0)])
+		}
+		last = at
+	}
+	if found.OS != runtime.GOOS || found.Lookup == nil || len(found.Names) == 0 {
+		t.Errorf("the machine is %q with %d variables", found.OS, len(found.Names))
+	}
+	// Windows keeps the directory of each drive under a name that begins with "=".
+	if got := namesOf([]string{"=C:=C:\\Users", "Path=x", "EMPTY="}); !slices.Equal(got, []string{"Path", "EMPTY"}) {
+		t.Errorf("the names are %q", got)
 	}
 }

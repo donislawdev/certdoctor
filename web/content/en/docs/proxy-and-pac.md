@@ -1,7 +1,7 @@
 ---
 title: Proxy and PAC script
 seoTitle: Which proxy does this URL use? Proxy and PAC diagnosis
-description: "How Cert Doctor finds which proxy a URL really goes through: environment variables, Windows Internet and WinHTTP settings, the PAC script, and 407 checks."
+description: "Which proxy a URL really goes through, and which programs go past it: environment variables, Windows settings, the PAC script, git, npm, pip, Java and 407."
 lead: "On one machine the proxy is decided in several places at once, and different programs listen to different ones."
 ---
 
@@ -14,6 +14,22 @@ The proxy layer, `L2`, reads every place that can name a proxy and shows them si
 - **the WinHTTP settings** - what Windows services follow, which are set apart from the ones above and often differ from them.
 
 When these disagree, the report says which program follows which, so a browser that connects and a service that does not stop being a mystery.
+
+## Which programs use the proxy
+
+A proxy in the Windows settings does not mean that every program uses it. The browser does, `git` and `npm` do not read those settings at all, and Python programs stop reading them once any variable whose name ends in `_PROXY` is set. So the page opens and `git clone` fails.
+
+For each of these programs on your PATH the report says whether it goes through the proxy to this URL or straight to the server, and what decides that: git, curl, Node.js, npm, Yarn, pnpm, Python, pip, the Azure CLI, gcloud, Conda, the AWS CLI and Java, and on Windows also PowerShell 7 and Windows PowerShell. The answer comes from the program's own settings, the variables and the settings of your account. No program is started to find it out.
+
+A program that goes past a proxy this machine names gets the command that sends it through:
+
+```
+git config --global http.https://api.example.com.proxy http://proxy.example.com:8080
+```
+
+Where a command would not work or would show a secret, a sentence says why there is none: the proxy asks for a password, it did not answer, or its address holds a user name and a password. A program that somebody told to leave this address out of the proxy, with `NO_PROXY` or with its own setting, is not going past it and gets no command.
+
+When a program goes past the proxy, `L2` says `WARN` and names it. A warning alone does not change the [exit code](/docs/exit-codes/).
 
 ## The PAC script
 

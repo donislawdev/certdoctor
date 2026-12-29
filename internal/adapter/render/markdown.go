@@ -104,8 +104,8 @@ func (m Markdown) writeFindings(b *strings.Builder, r report.Report) {
 			continue
 		}
 		fmt.Fprintf(b, "\n### %s %s\n\n", mdText(row.ID.String()), mdText(row.ID.Name()))
-		rows, notSet := splitNotSet(row.Findings)
-		for _, e := range groupStores(rows) {
+		entries, notSet := rowsForPeople(row.Findings)
+		for _, e := range entries {
 			if e.group != nil {
 				m.writeStoreGroup(b, *e.group)
 				continue
@@ -188,10 +188,10 @@ func writeCertificate(b *strings.Builder, indent string, certificate report.Cert
 // was quoted for a named platform before it got here - a shell that re-splits it
 // would be running something else.
 func (m Markdown) writeFix(b *strings.Builder, finding report.Finding) {
-	if finding.TrustStore == nil || finding.TrustStore.Fix == nil {
+	fix := fixUnder(finding)
+	if fix == nil {
 		return
 	}
-	fix := finding.TrustStore.Fix
 	m.writeRepair(b, *fix, func() { fmt.Fprintf(b, "  - run:\n\n%s\n", fencedBlock(fix.Command)) })
 }
 

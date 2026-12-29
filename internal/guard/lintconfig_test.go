@@ -141,11 +141,11 @@ func lintFixture() string {
 		"    - gofmt\n"
 }
 
-// lintJob is a linters job this guard accepts, in the shape of the real one:
-// installed once and pinned, the configuration verified, run as Linux and as
+// lintJob is a checks job this guard accepts, in the shape of the real one's
+// part about the linter: installed once and pinned, the configuration verified, run as Linux and as
 // Windows build the tree.
 func lintJob() string {
-	return "on: push\njobs:\n  linters:\n    steps:\n" +
+	return "on: push\njobs:\n  checks:\n    steps:\n" +
 		"      - name: install\n" +
 		"        run: GOBIN=\"$RUNNER_TEMP/bin\" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0\n" +
 		"      - name: verify\n" +
@@ -166,7 +166,7 @@ var (
 	lintOverride = regexp.MustCompile(`(^|\s)(--enable|-E|--disable|-D|--enable-only|--config|-c|--no-config|--new|--new-from-rev|--new-from-patch|--new-from-merge-base|--max-issues-per-linter|--max-same-issues|--fix)(\s|=|$)`)
 )
 
-// checkLintConfig reads .golangci.yml and the linters job of ci.yml.
+// checkLintConfig reads .golangci.yml and the checks job of ci.yml.
 func checkLintConfig(files map[string]string) []Violation {
 	var violations []Violation
 	at := func(rel, detail string) { violations = append(violations, Violation{rel, 0, detail}) }
@@ -209,7 +209,7 @@ func checkLintConfig(files map[string]string) []Violation {
 		}
 	}
 
-	job := uncommented(jobBlocks(files[ciWorkflow])["linters"])
+	job := uncommented(jobBlocks(files[ciWorkflow])["checks"])
 	versions := map[string]bool{}
 	verifies, runs := false, 0
 	for _, line := range strings.Split(job, "\n") {
@@ -232,18 +232,18 @@ func checkLintConfig(files map[string]string) []Violation {
 			runs++
 		}
 		if o := lintOverride.FindStringSubmatch(rest); o != nil {
-			at(ciWorkflow, "the linters job passes "+o[2]+", which replaces "+lintConfig+" in silence")
+			at(ciWorkflow, "the checks job passes "+o[2]+", which replaces "+lintConfig+" in silence")
 		}
 	}
 	if runs == 0 {
-		at(ciWorkflow, "the linters job never runs `golangci-lint run ./...`, so the configuration is read and nothing is checked with it")
+		at(ciWorkflow, "the checks job never runs `golangci-lint run ./...`, so the configuration is read and nothing is checked with it")
 	}
 	if runs < 2 || !windowsRun.MatchString(job) {
-		at(ciWorkflow, "the linters job does not also run golangci-lint as Windows builds the tree, where the probes of "+
+		at(ciWorkflow, "the checks job does not also run golangci-lint as Windows builds the tree, where the probes of "+
 			"the registry, the certificate stores and the processes live")
 	}
 	if !verifies {
-		at(ciWorkflow, "the linters job never runs `golangci-lint config verify` - a plain run ignores a key the schema refuses")
+		at(ciWorkflow, "the checks job never runs `golangci-lint config verify` - a plain run ignores a key the schema refuses")
 	}
 	if len(versions) > 1 {
 		var seen []string
@@ -251,12 +251,12 @@ func checkLintConfig(files map[string]string) []Violation {
 			seen = append(seen, v)
 		}
 		sort.Strings(seen)
-		at(ciWorkflow, "the linters job pins different versions of golangci-lint ("+strings.Join(seen, ", ")+"), so one schema is verified and another is run")
+		at(ciWorkflow, "the checks job pins different versions of golangci-lint ("+strings.Join(seen, ", ")+"), so one schema is verified and another is run")
 	}
 	return append(violations, checkKeptLinter(job)...)
 }
 
-// checkKeptLinter holds the linters job to asking which Go built the linter it
+// checkKeptLinter holds the checks job to asking which Go built the linter it
 // takes from the cache, when it takes one. A pull request that moves Go gets
 // back what main kept under the previous one, and a linter built with an older
 // Go refuses the tree - so the job would be red over the cache and not over
@@ -265,7 +265,7 @@ func checkKeptLinter(job string) []Violation {
 	if !strings.Contains(job, "go version -m") || strings.Contains(job, "go env GOVERSION") {
 		return nil
 	}
-	return []Violation{{ciWorkflow, 0, "the linters job uses the linter a cache brings back without asking which Go built it - " +
+	return []Violation{{ciWorkflow, 0, "the checks job uses the linter a cache brings back without asking which Go built it - " +
 		"compare what `go version -m` says with `go env GOVERSION`"}}
 }
 

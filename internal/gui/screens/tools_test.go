@@ -236,7 +236,9 @@ func TestAnInputThatMayBeEmptyLeavesThePageReady(t *testing.T) {
 			t.Errorf("list %q, address %q: ready %v, want %v", c.list, c.address, p.Ready(), c.ready)
 		}
 	}
-	p.Inputs["list"].SetText(strings.Repeat("a", look.ToolInputBytes+1))
+	// Put in without drawing it: the question is the page's answer, and the
+	// toolkit measures one line of this length for seconds.
+	p.Inputs["list"].Text = strings.Repeat("a", look.ToolInputBytes+1)
 	if p.Ready() {
 		t.Error("a list over what the window takes leaves the page ready")
 	}

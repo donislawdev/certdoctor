@@ -27,19 +27,19 @@ func TestStaticcheckRunsTheChecksItsFileNames(t *testing.T) {
 
 func TestTheStaticcheckGuardCanFail(t *testing.T) {
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  static-analysis:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 -checks=SA,U ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 -checks=SA,U ./...\n",
 		staticcheckConfig: "checks = [\"inherit\", \"-ST1005\"]\n",
 	}), "passes -checks")
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  static-analysis:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
 		staticcheckConfig: "checks = [\"inherit\", \"-ST1005\"]\n",
 	}), "takes \"-ST1005\" out")
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  static-analysis:\n    steps:\n      - run: echo nothing\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: echo nothing\n",
 		staticcheckConfig: "checks = [\"SA\"]\n",
 	}), "never runs staticcheck")
 	requireViolation(t, checkStaticcheck(map[string]string{
-		ciWorkflow:        "on: push\njobs:\n  static-analysis:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
+		ciWorkflow:        "on: push\njobs:\n  checks:\n    steps:\n      - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...\n",
 		staticcheckConfig: "checks = [\"SA\"]\n",
 	}), "does not keep the default set")
 }
@@ -56,17 +56,17 @@ func checkStaticcheck(files map[string]string) []Violation {
 	at := func(rel, detail string) { violations = append(violations, Violation{rel, 0, detail}) }
 
 	var runs [][]string
-	for _, line := range strings.Split(jobBlocks(files[ciWorkflow])["static-analysis"], "\n") {
+	for _, line := range strings.Split(jobBlocks(files[ciWorkflow])["checks"], "\n") {
 		if run := staticcheckRun.FindStringSubmatch(line); run != nil && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			runs = append(runs, run)
 		}
 	}
 	if len(runs) == 0 {
-		at(ciWorkflow, "the static-analysis job never runs staticcheck")
+		at(ciWorkflow, "the checks job never runs staticcheck")
 	}
 	for _, run := range runs {
 		if strings.Contains(run[1], "-checks") || strings.Contains(run[1], "-conf") {
-			at(ciWorkflow, "the static-analysis job passes -checks or another configuration, which replaces "+staticcheckConfig+" in silence")
+			at(ciWorkflow, "the checks job passes -checks or another configuration, which replaces "+staticcheckConfig+" in silence")
 		}
 	}
 

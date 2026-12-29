@@ -162,8 +162,8 @@ func (h HTML) writeFindings(b *strings.Builder, r report.Report) {
 		}
 		fmt.Fprintf(b, "<section class=\"findings\" id=\"%s\">\n", anchorFor(row))
 		fmt.Fprintf(b, "<h2>%s - %s</h2>\n", htmlText(row.ID.String()), htmlText(row.ID.Name()))
-		rows, notSet := splitNotSet(row.Findings)
-		for _, e := range groupStores(rows) {
+		entries, notSet := rowsForPeople(row.Findings)
+		for _, e := range entries {
 			if e.group != nil {
 				h.writeStoreGroup(b, *e.group)
 				continue
@@ -265,10 +265,10 @@ func (h HTML) writeChain(b *strings.Builder, finding report.Finding) {
 // nothing on this page may re-split or re-wrap it: it goes into a pre element,
 // where the browser preserves it exactly.
 func (h HTML) writeFix(b *strings.Builder, finding report.Finding) {
-	if finding.TrustStore == nil || finding.TrustStore.Fix == nil {
+	fix := fixUnder(finding)
+	if fix == nil {
 		return
 	}
-	fix := finding.TrustStore.Fix
 	h.writeRepair(b, *fix, func() { b.WriteString(runItem(fix.Command)) })
 }
 

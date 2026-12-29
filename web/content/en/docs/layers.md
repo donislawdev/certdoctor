@@ -24,7 +24,7 @@ The name is looked up twice: every configured resolver is asked directly, and th
 
 ## L2 Proxy
 
-Which proxy this URL really goes through, and who decided that: the environment variables, the Windows Internet Settings that Edge, Chrome and .NET follow, the WinHTTP settings that Windows services follow, and the PAC script your machine names. The PAC script is run in a sandbox to see where it sends this URL, and the proxy is asked whether it wants credentials. [Proxy and PAC](/docs/proxy-and-pac/) has the details.
+Which proxy this URL really goes through, and who decided that: the environment variables, the Windows Internet Settings that Edge, Chrome and .NET follow, the WinHTTP settings that Windows services follow, and the PAC script your machine names. The PAC script is run in a sandbox to see where it sends this URL, and the proxy is asked whether it wants credentials. Then each program on your PATH - git, curl, npm, pip, Java and others - gets a row that says whether it goes through that proxy or past it. [Proxy and PAC](/docs/proxy-and-pac/) has the details.
 
 ## L3 TCP
 

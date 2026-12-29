@@ -273,7 +273,7 @@ func layerDetail(l model.Layer, open int, above fyne.CanvasObject) fyne.CanvasOb
 		head = append(head, parts.Text(parts.Strong, words.Reason(l.Reason)))
 	}
 	head = append(head, parts.Para(parts.BodyMuted, l.Detail))
-	cards := []fyne.CanvasObject{parts.Stack(look.GapTight, head...)}
+	cards := append([]fyne.CanvasObject{parts.Stack(look.GapTight, head...)}, programCards(l.Programs)...)
 	// One card a kind of finding, in the order the report lists them: the
 	// kind is the card's name and how many there are, and the report's own
 	// sentences are the rows, each with its evidence under it. The chain a

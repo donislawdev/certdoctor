@@ -118,40 +118,60 @@ func mentionsInsecure(data []byte) int {
 	return last
 }
 
-// classify reads one line the way parseconfig does, and says whether it is
-// about insecure at all.
-func classify(raw string) (lineKind, bool) {
+// configLine is one line of the file taken apart the way parseconfig does.
+type configLine struct {
+	// blank is an empty line or a comment.
+	blank bool
+	// token is the option as written, dashes and all, and rest what follows it
+	// with the separators between the two passed over.
+	token, rest string
+}
+
+func (l configLine) dashed() bool { return strings.HasPrefix(l.token, "-") }
+
+// valued says the option was given a value.
+func (l configLine) valued() bool { return strings.TrimFunc(l.rest, isSpace) != "" }
+
+// lineOf takes one line apart.
+func lineOf(raw string) configLine {
 	text := strings.TrimLeft(raw, " \t")
 	if text == "" || text[0] == '#' {
-		return lineSkip, false
+		return configLine{blank: true}
 	}
 	text = strings.TrimLeft(text, " \t\n\v\f\r")
 	if text == "" {
 		// A lone CR from a CRLF line ending is skipped as an empty line.
-		return lineSkip, false
+		return configLine{blank: true}
 	}
 	dashed := text[0] == '-'
 	end := strings.IndexFunc(text, func(r rune) bool {
 		return isSpace(r) || !dashed && (r == '=' || r == ':')
 	})
-	token, rest := text, ""
-	if end >= 0 {
-		token, rest = text[:end], text[end+1:]
+	if end < 0 {
+		return configLine{token: text}
 	}
 	// THE SEPARATORS ARE PASSED OVER ONLY AFTER A NAME WITHOUT A DASH - ISSEP.
 	separators := " \t"
 	if !dashed {
 		separators = " \t=:"
 	}
-	valued := strings.TrimFunc(strings.TrimLeft(rest, separators), isSpace) != ""
-	if !dashed {
-		return longName(token, valued)
+	return configLine{token: text[:end], rest: strings.TrimLeft(text[end+1:], separators)}
+}
+
+// classify says what one line does to the certificate check, and whether it is
+// about insecure at all.
+func classify(raw string) (lineKind, bool) {
+	line := lineOf(raw)
+	switch {
+	case line.blank:
+		return lineSkip, false
+	case !line.dashed():
+		return longName(line.token, line.valued())
+	case strings.HasPrefix(line.token, "--"):
+		name, _, hasValue := strings.Cut(line.token[2:], "=")
+		return longName(name, line.valued() || hasValue)
 	}
-	if strings.HasPrefix(token, "--") {
-		name, _, hasValue := strings.Cut(token[2:], "=")
-		return longName(name, valued || hasValue)
-	}
-	return shortCluster(token[1:], valued)
+	return shortCluster(line.token[1:], line.valued())
 }
 
 // longName is what a long option name does. A value given to either switch is

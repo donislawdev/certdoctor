@@ -169,15 +169,7 @@ func refuseTheAuthority(store report.TrustStore) report.TrustStore {
 // .npmrc, each taken from the higher file that has it, and both counting. The
 // same two in config.yaml or in a variable are not read.
 func (r configReading) pnpm12(target probe.Target) (trustSettings, string) {
-	dir, _ := r.lookup("PNPM_CONFIG_HOME")
-	why := r.onePlace("PNPM_CONFIG_HOME", dir)
-	if dir == "" {
-		dir, why = r.pnpmDirectory()
-	}
-	if why != "" {
-		return trustSettings{}, why
-	}
-	p, why := r.pnpmPlaces(dir, false, r.nativeLayer)
+	p, why := r.nativePlaces()
 	if why == "" {
 		why = r.perRegistry(target, p.variables, p.auth, p.user)
 	}
@@ -208,6 +200,19 @@ func (r configReading) pnpm12(target probe.Target) (trustSettings, string) {
 		list.beside = []string{inline.selector()}
 	}
 	return trustSettings{list: list}, ""
+}
+
+// nativePlaces is where pnpm 12 keeps its settings.
+func (r configReading) nativePlaces() (pnpmPlaces, string) {
+	dir, _ := r.lookup("PNPM_CONFIG_HOME")
+	why := r.onePlace("PNPM_CONFIG_HOME", dir)
+	if dir == "" {
+		dir, why = r.pnpmDirectory()
+	}
+	if why != "" {
+		return pnpmPlaces{}, why
+	}
+	return r.pnpmPlaces(dir, false, r.nativeLayer)
 }
 
 // holdsCertificate says there is a certificate to take from a list. pnpm 12
@@ -281,7 +286,7 @@ func (r configReading) nativeLayer(path string) (configLayer, string) {
 			continue
 		}
 		if key, value, why = r.nativeFilled(key, value); why != "" {
-			if aboutTrust(key) {
+			if r.concerns(key) {
 				return nil, fmt.Sprintf("%s in %s: %s", key, path, why)
 			}
 			continue

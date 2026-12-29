@@ -44,19 +44,11 @@ runs:
         go-version-file: go.mod
         cache: false
 
-    # THE GRAPHICS HEADERS THE WINDOW NEEDS ON LINUX (ADR124 (f)). The window's
-    # program imports the toolkit's desktop driver, which compiles the GLFW
-    # library in C for both X11 and Wayland, and a runner with a C compiler
-    # builds it with cgo - go vet, the tests, the coverage gate and every
-    # analyser that loads the same packages. Measured in ubuntu:26.04 one
-    # package at a time: with the first two alone the build stops at
-    # wayland-client-core.h, with three at xkbcommon/xkbcommon.h.
+    # Which headers, and why the download has a time limit, is in the script.
     - name: the graphics headers the window needs
       if: runner.os == 'Linux' && inputs.window == 'true'
       shell: bash
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+      run: bash .github/scripts/window_headers.sh
 
     # The dependencies and the Go version are in the name through go.mod and
     # go.sum. The week is there because the runner's C compiler moves with its

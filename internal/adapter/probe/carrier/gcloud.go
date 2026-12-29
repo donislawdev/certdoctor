@@ -130,7 +130,7 @@ func (p property) said() string { return p.name + inFile(p.file) }
 type gcloudPlaces struct {
 	lookup func(string) (string, bool)
 	paths  []string
-	files  []iniFile
+	files  []probe.INIFile
 }
 
 // get is what one property is set to. AN EMPTY VARIABLE IS A VALUE, and hides
@@ -142,7 +142,7 @@ func (p gcloudPlaces) get(name string) (property, bool) {
 	}
 	section, key, _ := strings.Cut(name, "/")
 	for i, file := range p.files {
-		if value, set := file.value(section, key); set {
+		if value, set := file.Value(section, key); set {
 			return property{name: name, value: value, file: p.paths[i]}, true
 		}
 	}
@@ -191,9 +191,9 @@ func (m machine) gcloudProperties(root string) (gcloudPlaces, string) {
 		if err != nil {
 			return places, fmt.Sprintf("gcloud reads its settings from %s, which could not be read by this program (%v)", path, err)
 		}
-		file, why := readINI(path, text)
+		file, why := probe.ReadINI(path, text)
 		if why == "" {
-			why = file.references(path)
+			why = references(file, path)
 		}
 		if why != "" {
 			return places, why
@@ -206,8 +206,8 @@ func (m machine) gcloudProperties(root string) (gcloudPlaces, string) {
 // references is why a file with a % sign in a value is not read. gcloud's parser
 // takes one as the start of a reference to another value and stops on any other,
 // in every value of the file - BasicInterpolation of configparser.
-func (f iniFile) references(path string) string {
-	for _, section := range f {
+func references(file probe.INIFile, path string) string {
+	for _, section := range file {
 		for _, value := range section {
 			if strings.Contains(value, "%") {
 				return path + " holds a value with a % sign, which gcloud reads as a reference to another value, and this " +

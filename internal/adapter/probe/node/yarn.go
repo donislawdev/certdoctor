@@ -110,14 +110,11 @@ const (
 // does not know - YARN_CAFILE among them, which yarn 1 reads.
 func (r configReading) yarnModern() (trustSettings, string) {
 	variables, file, why := r.modernPlaces()
+	if why == "" {
+		why = r.redirectedModern(variables, file)
+	}
 	if why != "" {
 		return trustSettings{}, why
-	}
-	if v, named := firstOf(yarnPath, variables, file.scalars); named {
-		ignored, _, why := r.modernSwitch(yarnIgnore, variables, file.scalars)
-		if why != "" || !ignored {
-			return trustSettings{}, elsewhere(v)
-		}
 	}
 	if strings.Contains(file.Bodies[yarnNetworks], yarnCAFile) {
 		return trustSettings{}, fmt.Sprintf("%s in %s gives some hosts a list of their own, which this program does not match",
@@ -136,6 +133,18 @@ func (r configReading) yarnModern() (trustSettings, string) {
 	}
 	list, why := r.modernList(v)
 	return trustSettings{list: list}, why
+}
+
+// redirectedModern is why yarn 4 starts another yarn in place of itself.
+func (r configReading) redirectedModern(variables configLayer, file yamlTop) string {
+	v, named := firstOf(yarnPath, variables, file.scalars)
+	if !named {
+		return ""
+	}
+	if ignored, _, why := r.modernSwitch(yarnIgnore, variables, file.scalars); why == "" && ignored {
+		return ""
+	}
+	return elsewhere(v)
 }
 
 func (r configReading) modernFile() string { return filepath.Join(r.home, ".yarnrc.yml") }
@@ -158,7 +167,11 @@ func (r configReading) modernPlaces() (configLayer, yamlTop, string) {
 	if why != "" {
 		return nil, yamlTop{}, why
 	}
-	top, why := topOf(r.modernFile(), text, yarnCAFile, yarnStrict, yarnPath, yarnIgnore, yarnOlderCAFile)
+	asked := []string{yarnCAFile, yarnStrict, yarnPath, yarnIgnore, yarnOlderCAFile}
+	if r.proxies {
+		asked = append(asked, yarnHTTPSProxy, yarnHTTPProxy)
+	}
+	top, why := topOf(r.modernFile(), text, asked...)
 	return variables, top, why
 }
 

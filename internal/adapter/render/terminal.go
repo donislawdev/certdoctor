@@ -179,8 +179,7 @@ func (t Terminal) writeFindings(b *strings.Builder, row report.LayerResult) {
 	// THE COLUMNS ARE MEASURED ON THE ROWS THAT STAY. A variable that went into
 	// the paragraph below would otherwise go on setting the width of the summary
 	// column for rows it is no longer among.
-	rows, notSet := splitNotSet(row.Findings)
-	entries := groupStores(rows)
+	entries, notSet := rowsForPeople(row.Findings)
 	columns := measureFindings(headings(entries))
 	for _, e := range entries {
 		if e.group != nil {
@@ -340,6 +339,19 @@ func caveatsOf(finding report.Finding) []string {
 		return finding.ProxyStack.Caveats
 	case finding.ProxyChallenge != nil:
 		return finding.ProxyChallenge.Caveats
+	case finding.ProgramRoute != nil:
+		return finding.ProgramRoute.Caveats
+	}
+	return nil
+}
+
+// fixUnder is the command under a row, for the two kinds that carry one.
+func fixUnder(finding report.Finding) *report.Fix {
+	switch {
+	case finding.TrustStore != nil:
+		return finding.TrustStore.Fix
+	case finding.ProgramRoute != nil:
+		return finding.ProgramRoute.Fix
 	}
 	return nil
 }
@@ -453,10 +465,10 @@ func visibleAll(list []string) []string {
 // A store path is read off this machine, and a directory named with an escape
 // sequence in it would otherwise rewrite the line a person is about to run.
 func writeFix(b *strings.Builder, finding report.Finding) {
-	if finding.TrustStore == nil || finding.TrustStore.Fix == nil {
+	fix := fixUnder(finding)
+	if fix == nil {
 		return
 	}
-	fix := finding.TrustStore.Fix
 	writeRepair(b, *fix, func() {
 		// THE COMMAND IS ONE PIECE, so it is the one line on this page allowed to
 		// run past the page's width - and it is the line that has to. A command

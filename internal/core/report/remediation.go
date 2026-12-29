@@ -8,6 +8,16 @@ import (
 	"strings"
 )
 
+// SetForAccount and SetForShell open the two commands that set a variable: setx
+// keeps it for the account, export for one shell. The trust matrix and the rows
+// about proxies both write them, and the window knows such a command by these
+// openings and says when it cannot see what one did, so it holds copies of the
+// two (internal/guard/window_test.go).
+const (
+	SetForAccount = "setx "
+	SetForShell   = "export "
+)
+
 // Fix is a command this program produces and a PERSON RUNS.
 //
 // IT IS THE ONLY THING HERE THAT LEAVES THE REPORT AND ACTS. Everything else

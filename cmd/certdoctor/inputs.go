@@ -143,7 +143,12 @@ func proxyInput(o *options, env environment, parsed *url.URL, targets *allowed.T
 		// layer had left for the ones after it.
 		challenge = env.challengeProxy(targets, budget(o.probeTimeout))
 	}
+	var programs proxy.Programs
+	if env.programs != nil {
+		programs = func() proxy.Installed { return env.programs(probe.TargetOf(parsed, addressed(parsed))) }
+	}
 	return proxy.Input{
+		Programs:  programs,
 		Evaluate:  evaluate,
 		Challenge: challenge,
 		Discover:  env.discover,

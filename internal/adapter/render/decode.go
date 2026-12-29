@@ -336,6 +336,7 @@ func findingFrom(where string, f jsonFinding) (report.Finding, []error) {
 		StackDivergence:     stackDivergenceFrom(f.StackDivergence),
 		PACScript:           pacScriptFrom(f.PACScript),
 		ProxyChallenge:      proxyChallengeFrom(f.ProxyChallenge),
+		ProgramRoute:        programRouteFrom(f.ProgramRoute),
 	}, problems
 }
 

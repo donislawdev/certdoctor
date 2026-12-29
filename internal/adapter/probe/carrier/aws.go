@@ -88,11 +88,11 @@ func (m machine) awsProfile() (decision, string) {
 			break
 		}
 	}
-	file := iniFile{}
+	file := probe.INIFile{}
 	text, err := probe.ReadText(m.source, path)
 	switch {
 	case err == nil:
-		if file, why = readINI(path, text); why != "" {
+		if file, why = probe.ReadINI(path, text); why != "" {
 			return decision{}, why
 		}
 	case !errors.Is(err, fs.ErrNotExist):
@@ -107,7 +107,7 @@ func (m machine) awsProfile() (decision, string) {
 	case section == "":
 		return decision{}, ""
 	}
-	value, set := file.value(section, awsKey)
+	value, set := file.Value(section, awsKey)
 	switch {
 	case !set:
 		return decision{}, ""
@@ -125,7 +125,7 @@ var awsProfiles = regexp.MustCompile(`^profile\S*\s+(?:"([^"\\]*)"|'([^']*)'|([^
 // [profile name] for any. Two sections for one profile, or a name in a form this
 // program does not read, is a sentence - build_profile_map in configloader.py
 // splits it as a shell would.
-func awsSection(file iniFile, path, wanted string) (string, string) {
+func awsSection(file probe.INIFile, path, wanted string) (string, string) {
 	found, unread := "", false
 	for section := range file {
 		name := section

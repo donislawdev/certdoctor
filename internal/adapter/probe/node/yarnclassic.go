@@ -29,30 +29,7 @@ const rootsHome = "/usr/local/share"
 
 // yarnClassic is what yarn 1 running on this node trusts.
 func (r configReading) yarnClassic(node string, root bool) (trustSettings, string) {
-	home := r.home
-	if home == "" {
-		return trustSettings{}, r.homeless()
-	}
-	if why := r.redirectedClassic(home); why != "" {
-		return trustSettings{}, why
-	}
-	if root {
-		r.home = rootsHome
-	}
-	// ${HOME} IN AN .npmrc IS THE HOME DIRECTORY WHATEVER HOME HOLDS -
-	// getConfigEnv in npm-registry.js.
-	variables := r.lookup
-	r.wholeNames, r.lookup = true, func(name string) (string, bool) {
-		if name == "HOME" {
-			return home, true
-		}
-		return variables(name)
-	}
-	own, why := r.classicPlaces("yarn_", "yarnrc", node, home, r.yarnrcLayer)
-	if why != "" {
-		return trustSettings{}, why
-	}
-	npms, why := r.classicPlaces("npm_config_", "npmrc", node, home, r.classicNpmrc)
+	r, own, npms, why := r.classicBoth(node, root)
 	if why != "" {
 		return trustSettings{}, why
 	}
@@ -67,6 +44,36 @@ func (r configReading) yarnClassic(node string, root bool) (trustSettings, strin
 		}
 	}
 	return r.classicList(append(own, npms...))
+}
+
+// classicBoth is the two configurations, highest place first in each, and the
+// reading they were made by, which has the home directory and the variables the
+// way yarn 1 sees them.
+func (r configReading) classicBoth(node string, root bool) (as configReading, own, npms []configLayer, why string) {
+	home := r.home
+	if home == "" {
+		return r, nil, nil, r.homeless()
+	}
+	if why := r.redirectedClassic(home); why != "" {
+		return r, nil, nil, why
+	}
+	if root {
+		r.home = rootsHome
+	}
+	// ${HOME} IN AN .npmrc IS THE HOME DIRECTORY WHATEVER HOME HOLDS -
+	// getConfigEnv in npm-registry.js.
+	variables := r.lookup
+	r.wholeNames, r.lookup = true, func(name string) (string, bool) {
+		if name == "HOME" {
+			return home, true
+		}
+		return variables(name)
+	}
+	if own, why = r.classicPlaces("yarn_", "yarnrc", node, home, r.yarnrcLayer); why != "" {
+		return r, nil, nil, why
+	}
+	npms, why = r.classicPlaces("npm_config_", "npmrc", node, home, r.classicNpmrc)
+	return r, own, npms, why
 }
 
 // classicList is the list yarn 1 was given: the certificates of the file cafile

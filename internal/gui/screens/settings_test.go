@@ -54,14 +54,9 @@ func TestEveryScreenFitsInEveryLanguage(t *testing.T) {
 		if err := words.Speak(language); err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range everyScreen(t) {
-			for _, size := range sizes[:2] {
-				if need := widthNeeded(s.build(), size); need > size.Width {
-					t.Errorf("%s in %s at %v asks for %.1f of width", s.name, language.Name(), size, need)
-				}
-				if need := heightNeeded(s.build(), size); need > size.Height {
-					t.Errorf("%s in %s at %v asks for %.1f of height", s.name, language.Name(), size, need)
-				}
+		for _, s := range askedFor(t, sizes[:2]) {
+			if s.need.Width > s.size.Width || s.need.Height > s.size.Height {
+				t.Errorf("%s in %s at %v asks for %v", s.name, language.Name(), s.size, s.need)
 			}
 		}
 	}

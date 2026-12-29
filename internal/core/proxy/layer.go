@@ -104,6 +104,13 @@ type Input struct {
 	// with discovery on then says this run did not perform it, which is what was
 	// said before anything here could.
 	Discover func(context.Context) Discovery
+	// Programs finds the programs on PATH and reads their own proxy settings -
+	// ADR191.
+	//
+	// IT IS A PORT FOR THE REASON Lenses IS ONE: reading files happens inside
+	// this layer's budget. A nil one is legal, and the report has no program
+	// rows then.
+	Programs Programs
 }
 
 // Result is what L2 established.
@@ -233,7 +240,9 @@ func Ask(ctx context.Context, in Input, reading Reading) Result {
 	for _, one := range scripts {
 		findings = append(findings, scriptFinding(one, in.Target))
 	}
-	result := gradeOf(lenses, scripts, reading.discovery, findings, in.Target)
+	programs := programFindings(in, reading, scripts)
+	findings = append(findings, programs...)
+	result := warnOfPassing(gradeOf(lenses, scripts, reading.discovery, findings, in.Target), programs)
 	result.Endpoints = endpointsOf(lenses, scripts, in.Target)
 	return result
 }

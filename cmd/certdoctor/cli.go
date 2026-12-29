@@ -120,6 +120,10 @@ type environment struct {
 	// is - D29. It is nil on every other platform and in every test world that
 	// does not set it, and nil means L2 says discovery was not performed.
 	discover func(ctx context.Context) proxy.Discovery
+	// programs finds the programs on PATH and what their own settings say about
+	// a proxy for this target - ADR191. A nil one is legal, and L2 has no rows
+	// about programs then.
+	programs func(target probe.Target) proxy.Installed
 	// evaluateScript builds L2's way of resolving one automatic configuration
 	// script: fetching it, and running it inside the sandbox.
 	//

@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.8",
+  "schema_version": "2.9",
   "tool": {
     "name": "certdoctor",
     "version": "0.1.0"
@@ -49,7 +49,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -69,7 +70,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -89,7 +91,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -109,7 +112,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -129,7 +133,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -149,7 +154,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -169,7 +175,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -189,7 +196,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -209,7 +217,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -229,7 +238,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -249,7 +259,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -269,7 +280,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -289,7 +301,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -309,7 +322,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -329,7 +343,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -349,7 +364,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -369,7 +385,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -389,7 +406,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -409,7 +427,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -429,7 +448,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -449,7 +469,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -469,7 +490,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -489,7 +511,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -509,7 +532,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "environment_variable",
@@ -529,7 +553,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     },
@@ -565,7 +590,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "name_resolution",
@@ -590,7 +616,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "name_resolution",
@@ -617,7 +644,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     },
@@ -653,7 +681,8 @@
           },
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "proxy_stack",
@@ -682,7 +711,8 @@
           },
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "proxy_stack",
@@ -709,7 +739,8 @@
           },
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "stack_divergence",
@@ -731,7 +762,8 @@
             ]
           },
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     },
@@ -760,7 +792,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     },
@@ -831,7 +864,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     },
@@ -877,7 +911,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -908,7 +943,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -939,7 +975,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -972,7 +1009,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1005,7 +1043,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1036,7 +1075,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1067,7 +1107,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1098,7 +1139,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1129,7 +1171,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1160,7 +1203,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1191,7 +1235,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1224,7 +1269,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1258,7 +1304,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1294,7 +1341,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1330,7 +1378,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1364,7 +1413,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1400,7 +1450,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         },
         {
           "kind": "trust_store",
@@ -1436,7 +1487,8 @@
           "proxy_stack": null,
           "stack_divergence": null,
           "pac_script": null,
-          "proxy_challenge": null
+          "proxy_challenge": null,
+          "program_route": null
         }
       ]
     }

@@ -12,13 +12,14 @@ import (
 // on 2026-11-09 (schema 2.4), against example.com and two hosts of badssl.com,
 // and kept with the parts that named the machine they ran on replaced: the
 // account in profile paths and the address of the local resolver. Their
-// schema_version reads 2.8: 2.5 added one value to pac_script.outcome (ADR150),
+// schema_version reads 2.9: 2.5 added one value to pac_script.outcome (ADR150),
 // 2.6 let a row that did not complete carry what a server sent before it
 // refused a client without a certificate (ADR161), 2.7 added two namers of a
-// script found by automatic discovery (D29), and 2.8 added verification_off to a
-// trust store row (ADR169). None of them has a PAC script, such a refusal or a
-// program with its check off, so nothing else in them changed - their L2 still
-// says discovery was not performed, which a run without the asking says today.
+// script found by automatic discovery (D29), 2.8 added verification_off to a
+// trust store row (ADR169), and 2.9 added the program_route finding (ADR191).
+// None of them has a PAC script, such a refusal, a program with its check off or
+// a program's row, so nothing else in them changed - their L2 still says
+// discovery was not performed, which a run without the asking says today.
 
 // TestTheWindowReadsTheReportsItIsDrawnFrom reads each of them and checks the
 // facts the screens are built from.

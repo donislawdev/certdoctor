@@ -658,6 +658,30 @@ var bodyFixtures = map[report.FindingKind]report.Finding{
 			},
 		},
 	},
+	// A program that goes past the proxy with a command and a note, which is the
+	// row with the most in it. The other routes are in routegroup_test.go.
+	report.FindingProgramRoute: {
+		Kind: report.FindingProgramRoute,
+		Summary: "git goes straight to the server: it does not read this account's proxy settings, which name a proxy " +
+			"for this address",
+		Source: report.SourceDerived,
+		ProgramRoute: &report.ProgramRoute{
+			Program:   "git",
+			Path:      "/usr/bin/git",
+			Route:     report.RouteDirect,
+			DecidedBy: report.DecidedByNothing,
+			GoesPast: &report.PassedProxy{
+				NamedBy: report.DecidedBySystemSettings,
+				Server:  report.ProxyServer{Scheme: "http", Address: "proxy.example:8080"},
+			},
+			Caveats: []string{"a note about this program"},
+			Fix: &report.Fix{
+				Command:      "git config --global http.https://api.example.com.proxy http://proxy.example:8080",
+				Placeholders: []string{},
+				Caveat:       "git uses it only for addresses that begin with https://api.example.com",
+			},
+		},
+	},
 }
 
 // The two fingerprints the handshake fixture is built from. They are full length

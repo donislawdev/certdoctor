@@ -19,6 +19,7 @@ func trustStoreFrom(j *jsonTrustStore) *report.TrustStore {
 		NotAssessed:          orEmpty(j.NotAssessed),
 		SelectedBy:           copied(j.SelectedBy),
 		TrustFailure:         report.TrustFailure(orEmpty(j.TrustFailure)),
+		Fix:                  fixFrom(j.Fix),
 	}
 	if j.DefersTo != nil {
 		store.DefersTo = &report.StoreRef{Runtime: j.DefersTo.Runtime, Instance: j.DefersTo.Instance}
@@ -26,16 +27,21 @@ func trustStoreFrom(j *jsonTrustStore) *report.TrustStore {
 	if j.VerificationOff != nil {
 		store.VerificationOff = &report.VerificationOff{Setting: j.VerificationOff.Setting, File: j.VerificationOff.File}
 	}
-	if j.Fix != nil {
-		store.Fix = &report.Fix{
-			Command:           j.Fix.Command,
-			Placeholders:      copied(j.Fix.Placeholders),
-			RequiresElevation: j.Fix.RequiresElevation,
-			Elevation:         orEmpty(j.Fix.Elevation),
-			Caveat:            orEmpty(j.Fix.Caveat),
-		}
-	}
 	return store
+}
+
+// fixFrom reads a command back, and nil where the row carries none.
+func fixFrom(j *jsonFix) *report.Fix {
+	if j == nil {
+		return nil
+	}
+	return &report.Fix{
+		Command:           j.Command,
+		Placeholders:      copied(j.Placeholders),
+		RequiresElevation: j.RequiresElevation,
+		Elevation:         orEmpty(j.Elevation),
+		Caveat:            orEmpty(j.Caveat),
+	}
 }
 
 func signingAuthorityFrom(j *jsonSigningAuthority) *report.SigningAuthority {
