@@ -89,7 +89,7 @@ jobs:
       # never part of anything this project ships.
       - name: scan the branch this merges into
         id: old
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         continue-on-error: true
         with:
           scan-args: |-
@@ -107,7 +107,7 @@ jobs:
 
       - name: scan the merge of this pull request
         id: new
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         continue-on-error: true
         with:
           scan-args: |-
@@ -138,7 +138,7 @@ jobs:
       # because once anything else goes to a terminal stream the reporter stops
       # printing the table on its own.
       - name: what this pull request adds
-        uses: google/osv-scanner-action/osv-reporter-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-reporter-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
           scan-args: |-
             --old=osv-old.json
