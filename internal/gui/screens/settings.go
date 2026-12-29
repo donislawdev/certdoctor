@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/assistants"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
@@ -26,6 +27,8 @@ type SettingsNow struct {
 	TheirScale bool
 	// At is the file the settings are kept in.
 	At string
+	// Allowed is what AI assistants may do, which is no setting of the window.
+	Allowed assistants.Permission
 	// Wrong and Why are what is wrong with that file, as a title and a
 	// sentence - empty when nothing is.
 	Wrong, Why string
@@ -53,6 +56,9 @@ type SettingsView struct {
 	// FolderNote and Forgot are the notes under the folder and under Forget.
 	FolderNote, Forgot *parts.FieldNote
 
+	// Assistants is the card about AI assistants.
+	Assistants *AssistantsView
+
 	// wrong is where the screen says what is wrong with the file.
 	wrong *fyne.Container
 	// Page is the scroll the sections stand in, so a screen drawn again can
@@ -78,8 +84,10 @@ func Settings(icon fyne.Resource, version string, now SettingsNow) (fyne.CanvasO
 		parts.Para(parts.BodyMuted, words.T(words.SettingsLead)),
 	)
 	v.ShowWrong(now.Wrong, now.Why)
+	allowed, view := assistantsCard(now.Allowed)
+	v.Assistants = view
 	c := columnOf(icon, version, PlaceSettings,
-		intro, v.wrong, v.windowCard(now), v.runCard(now), v.savingCard(now), v.keptCard(now))
+		intro, v.wrong, v.windowCard(now), v.runCard(now), v.savingCard(now), allowed, v.keptCard(now))
 	v.Links, v.Tabs, v.Page = c.links, c.tabs, c.scroll
 	v.ShowRemembered(now.Remembers())
 	return c.page, v
@@ -139,8 +147,7 @@ func (v *SettingsView) runCard(now SettingsNow) fyne.CanvasObject {
 func (v *SettingsView) savingCard(now SettingsNow) fyne.CanvasObject {
 	v.Folder = widget.NewEntry()
 	v.Folder.SetText(now.Folder)
-	v.Choose = parts.NewButton(parts.Secondary, words.T(words.SaveChoose), theme.FolderOpenIcon(), nil).
-		Fit(words.T(words.SaveChoose), words.T(words.Cancel))
+	v.Choose = newChoose()
 	v.FolderNote = parts.NewFieldNote(words.T(words.SettingsFolderHint))
 	return parts.Card(words.T(words.SettingsSaveCard), nil, parts.Form(
 		parts.FieldWith(words.T(words.SettingsFolder), parts.RowGrow(look.GapInline, 0, v.Folder, v.Choose), v.FolderNote)))
@@ -188,17 +195,29 @@ func (v *SettingsView) ShowWrong(title, sentence string) {
 // that asked saying Cancel, which stops waiting. Not asking, it is the field
 // and its hint again.
 func (v *SettingsView) ShowChoosing(asking bool) {
+	showChoosing(v.Folder, v.Choose, v.FolderNote, asking)
+}
+
+// newChoose is the button that asks the system for a folder, as wide as either
+// word it says.
+func newChoose() *parts.Button {
+	return parts.NewButton(parts.Secondary, words.T(words.SaveChoose), theme.FolderOpenIcon(), nil).
+		Fit(words.T(words.SaveChoose), words.T(words.Cancel))
+}
+
+// showChoosing is ShowChoosing for a folder on any card of the screen.
+func showChoosing(folder *widget.Entry, choose *parts.Button, note *parts.FieldNote, asking bool) {
 	label, icon := words.SaveChoose, theme.FolderOpenIcon()
 	if asking {
 		label, icon = words.Cancel, theme.CancelIcon()
-		v.Folder.Disable()
-		v.FolderNote.Tell(words.T(words.SaveChoosingWhat))
+		folder.Disable()
+		note.Tell(words.T(words.SaveChoosingWhat))
 	} else {
-		v.Folder.Enable()
-		v.FolderNote.Clear()
+		folder.Enable()
+		note.Clear()
 	}
-	v.Choose.Label, v.Choose.Icon = words.T(label), icon
-	v.Choose.Refresh()
+	choose.Label, choose.Icon = words.T(label), icon
+	choose.Refresh()
 }
 
 // ShowRemembered lets Forget be pressed while there is something to forget.

@@ -126,10 +126,7 @@ func allowAssistants(args []string, env environment) (string, *fault) {
 	case "save":
 		return w.allowSaving(o)
 	}
-	return w.change(func(p assistants.Permission) assistants.Permission {
-		p.Read = true
-		return p
-	})
+	return w.change(func(p assistants.Permission) assistants.Permission { return p.Reading(true) })
 }
 
 // allowDiagnoses turns diagnoses on. What the command does not name stays as it
@@ -143,16 +140,13 @@ func (w assistantWorld) allowDiagnoses(o allowOptions, given map[string]bool) (s
 	}
 	var hosts []string
 	if given["only"] {
-		for typed := range strings.SplitSeq(o.only, ",") {
-			host, err := assistants.ReadPattern(typed)
-			if err != nil {
-				return "", configFault("--only cannot take %q, because %v", typed, err)
-			}
-			hosts = append(hosts, host)
+		var err error
+		if hosts, err = assistants.ReadPatterns(o.only); err != nil {
+			return "", configFault("--only cannot take %v", err)
 		}
 	}
 	return w.change(func(p assistants.Permission) assistants.Permission {
-		p.Read, p.Diagnose = true, true
+		p = p.Diagnosing(true)
 		if o.anyHost {
 			p.Hosts = nil
 		}
@@ -172,20 +166,15 @@ func (w assistantWorld) allowSaving(o allowOptions) (string, *fault) {
 	if err != nil {
 		return "", configFault("%v", err)
 	}
-	return w.change(func(p assistants.Permission) assistants.Permission {
-		p.Read, p.Folder = true, folder
-		return p
-	})
+	return w.change(func(p assistants.Permission) assistants.Permission { return p.Saving(folder) })
 }
 
-// denyAssistants takes back everything, or one thing. The list of hosts and the
-// masking stay: they only ever narrow what is allowed, and a person who allows
-// diagnoses again later would not notice that they are gone.
+// denyAssistants takes back everything, or one thing.
 func denyAssistants(args []string, env environment) (string, *fault) {
-	edits := map[string]func(p *assistants.Permission){
-		"":         func(p *assistants.Permission) { p.Read, p.Diagnose, p.Folder = false, false, "" },
-		"diagnose": func(p *assistants.Permission) { p.Diagnose = false },
-		"save":     func(p *assistants.Permission) { p.Folder = "" },
+	edits := map[string]func(p assistants.Permission) assistants.Permission{
+		"":         func(p assistants.Permission) assistants.Permission { return p.Reading(false) },
+		"diagnose": func(p assistants.Permission) assistants.Permission { return p.Diagnosing(false) },
+		"save":     func(p assistants.Permission) assistants.Permission { return p.Saving("") },
 	}
 	edit, known := edits[strings.Join(args, " ")]
 	if !known {
@@ -195,10 +184,7 @@ func denyAssistants(args []string, env environment) (string, *fault) {
 	if f != nil {
 		return "", f
 	}
-	return w.change(func(p assistants.Permission) assistants.Permission {
-		edit(&p)
-		return p
-	})
+	return w.change(edit)
 }
 
 func assistantStatus(args []string, env environment) (string, *fault) {

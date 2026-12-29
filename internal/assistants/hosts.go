@@ -62,6 +62,20 @@ func ReadPattern(typed string) (string, error) {
 	return name, nil
 }
 
+// ReadPatterns reads a list of them with commas in between, and an error names
+// the one it cannot read.
+func ReadPatterns(typed string) ([]string, error) {
+	var hosts []string
+	for one := range strings.SplitSeq(typed, ",") {
+		host, err := ReadPattern(one)
+		if err != nil {
+			return nil, fmt.Errorf("%q, because %w", one, err)
+		}
+		hosts = append(hosts, host)
+	}
+	return hosts, nil
+}
+
 // asAddress is an address in the one spelling it is compared in.
 func asAddress(host string) (string, bool) {
 	address, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))

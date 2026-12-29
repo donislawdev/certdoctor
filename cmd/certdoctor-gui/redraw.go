@@ -67,6 +67,9 @@ func (win *window) redrawSettings() {
 	at := old.Page.Offset
 	holder := win.w.Canvas().Focused()
 	win.settings.folder.stop()
+	card := win.settings.assistants
+	card.question.stop()
+	card.unwind()
 	win.buildSettings()
 	v := win.settings.view
 	for name, box := range old.Typed {
@@ -78,6 +81,7 @@ func (win *window) redrawSettings() {
 		v.Folder.SetText(old.Folder.Text)
 	}
 	win.showSettings()
+	win.settings.assistants.follow(card)
 	v.Page.ScrollToOffset(at)
 	switch {
 	case holder == nil:

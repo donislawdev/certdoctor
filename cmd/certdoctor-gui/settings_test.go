@@ -10,6 +10,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/consent"
 	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
@@ -60,7 +61,13 @@ func (m *inMemory) held(t *testing.T) settings.Settings {
 func testSetup() setup { return setupOver(&inMemory{}) }
 
 func setupOver(disk settings.Disk) setup {
-	return setup{keep: settings.Open(disk, ""), system: words.English}
+	return setup{keep: settings.Open(disk, ""), system: words.English, consent: consentNowhere()}
+}
+
+// consentNowhere is a file with what assistants may do that is not there and
+// cannot be written: a test about something else never reaches the real one.
+func consentNowhere() consent.Store {
+	return consent.At("", func(string, []byte) error { return errors.New("this test keeps no permission") }, func(string) bool { return false })
 }
 
 // onSettings is a window with its Settings screen shown, over a file in

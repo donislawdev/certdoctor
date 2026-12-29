@@ -102,6 +102,56 @@ func TestTheReadmeSaysWhereTheWindowKeepsItsSetting(t *testing.T) {
 	requireNoViolations(t, checkSettingsFolders(readRel(t, root, readmeFile), m[1]), "where the window keeps its setting")
 }
 
+// TestTheReadmeNamesEveryAssistantApp and the file that holds what assistants
+// may do. The list of apps is one table in the program, and a person looks for
+// theirs in the README before they install anything.
+func TestTheReadmeNamesEveryAssistantApp(t *testing.T) {
+	root := moduleRoot(t)
+	requireNoViolations(t, checkAssistants(readRel(t, root, readmeFile), readRel(t, root, assistantApps)), "what the README says about AI assistants")
+
+	apps := "{ID: \"claude-desktop\", Name: \"Claude Desktop\", shape: s},\n{ID: code, Name: \"Codex\", File: \"f\"},\n" +
+		"{ID: \"gemini-cli\", Name: \"Gemini CLI\"},\n{ID: Other, Name: \"another app\"},\n"
+	violations := checkAssistants("Codex\n"+assistantSection+"\nClaude Desktop\n## Next\nGemini CLI\n", apps)
+	requireViolation(t, violations, "never names Codex")
+	requireViolation(t, violations, "never names Gemini CLI")
+	requireViolation(t, violations, "never names .certdoctor/assistants.json")
+	if len(violations) != 3 {
+		t.Errorf("want three violations, got %v", violations)
+	}
+	requireViolation(t, checkAssistants(assistantSection, "nothing"), "no app was read from")
+}
+
+// assistantApps is where the program keeps the apps it knows, and assistantApp
+// one line of that table. The entry for any other app has no name to look for.
+const assistantApps = "internal/assistants/apps.go"
+
+var assistantApp = regexp.MustCompile(`\{ID: ([^,]+), Name: "([^"]+)"`)
+
+// assistantSection is the heading of the README's part about assistants.
+const assistantSection = "\n## With an AI assistant\n"
+
+// checkAssistants reports a README whose part about assistants leaves out an
+// app the program knows, and one that never says where the permission is.
+func checkAssistants(readme, apps string) []Violation {
+	_, section, _ := strings.Cut(strings.ReplaceAll(readme, "\r\n", "\n"), assistantSection)
+	section, _, _ = strings.Cut(section, "\n## ")
+	section = strings.Join(strings.Fields(section), " ")
+	var violations []Violation
+	listed := assistantApp.FindAllStringSubmatch(apps, -1)
+	if len(listed) == 0 {
+		return []Violation{{assistantApps, 0, "no app was read from it, so the README was compared with nothing"}}
+	}
+	for _, app := range listed {
+		if app[1] != "Other" && !strings.Contains(section, app[2]) {
+			violations = append(violations, Violation{readmeFile, 0, "never names " + app[2] + ", which certdoctor mcp config knows"})
+		}
+	}
+	if file := ".certdoctor/assistants.json"; !strings.Contains(readme, file) {
+		violations = append(violations, Violation{readmeFile, 0, "never names " + file + ", where what assistants may do is kept"})
+	}
+	return violations
+}
+
 func TestTheReadmeGuardCanFail(t *testing.T) {
 	stale := "**With Go installed** (1.27.2 or newer):\nevery release carries `SHA256SUMS`.\n" +
 		"certdoctor_<version>_windows_amd64.zip and certdoctor_<version>_linux_amd64.tar.gz\n"

@@ -31,6 +31,8 @@ type settingsPlace struct {
 	view *screens.SettingsView
 	// folder is the folder asked for with Choose.
 	folder *folderQuestion
+	// assistants is the card about AI assistants (assistants.go).
+	assistants *assistantsCard
 	// refused is why a field does not keep what is typed in it, by the note
 	// under it - said once the typing stops.
 	refused map[*parts.FieldNote]settings.Refusal
@@ -45,6 +47,7 @@ func (win *window) showSettings() {
 		win.buildSettings()
 	}
 	win.showKept()
+	win.settings.assistants.show(true)
 	v := win.settings.view
 	win.show(win.settings.page, v.Links, v.Tabs, screens.PlaceSettings)
 }
@@ -71,6 +74,7 @@ func (win *window) buildSettings() {
 	win.wireLook(v)
 	win.wireDefaults(v)
 	win.wireFolder(v)
+	win.wireAssistants(v.Assistants)
 	win.wireMemory(v)
 }
 
@@ -130,13 +134,7 @@ func (win *window) wireFolder(v *screens.SettingsView) {
 	}
 	q := &folderQuestion{win: win, field: v.Folder, button: v.Choose, title: words.T(words.SaveChooseTitle)}
 	q.drawn = func() { v.ShowChoosing(q.asking()) }
-	v.Choose.OnTapped = func() {
-		if q.asking() {
-			q.stop()
-			return
-		}
-		q.ask()
-	}
+	v.Choose.OnTapped = q.pressed
 	win.settings.folder = q
 }
 
@@ -172,20 +170,26 @@ func (win *window) took(note *parts.FieldNote, refused settings.Refusal) {
 
 // changed is a person having changed something on the Settings screen: it is
 // written once they have stopped for settingsQuiet.
-//
-// Ticked by the toolkit from its own loop, as the running screen's clock is
-// (window.go, begin), so nothing here runs beside it. The last tick of an
-// animation is 1 (fyne v2.8.5, internal/animation/runner.go, tickAnimation).
 func (win *window) changed() {
 	win.keep.Chose()
 	win.showKept()
 	win.settings.unwind()
-	win.settings.clock = &fyne.Animation{Duration: settingsQuiet, Curve: fyne.AnimationLinear, Tick: func(done float32) {
+	win.settings.clock = afterQuiet(win.settle)
+	win.settings.clock.Start()
+}
+
+// afterQuiet is a clock, not started yet, that calls then once settingsQuiet
+// has passed.
+//
+// Ticked by the toolkit from its own loop, as the running screen's clock is
+// (window.go, begin), so nothing here runs beside it. The last tick of an
+// animation is 1 (fyne v2.8.5, internal/animation/runner.go, tickAnimation).
+func afterQuiet(then func()) *fyne.Animation {
+	return &fyne.Animation{Duration: settingsQuiet, Curve: fyne.AnimationLinear, Tick: func(done float32) {
 		if done == 1 {
-			win.settle()
+			then()
 		}
 	}}
-	win.settings.clock.Start()
 }
 
 // unwind stops the clock of a change not written yet.
@@ -215,6 +219,7 @@ func (win *window) leaveSettings() {
 		return
 	}
 	win.settings.folder.stop()
+	win.settings.assistants.leave()
 	if win.settings.clock != nil {
 		win.settle()
 	}

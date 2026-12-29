@@ -58,6 +58,32 @@ type Permission struct {
 	Folder string
 }
 
+// Reading is p with reading turned on, or with everything taken back. The list
+// of hosts and the masking stay: they only ever narrow what is allowed, and a
+// person who allows diagnoses again later would not notice that they are gone.
+func (p Permission) Reading(on bool) Permission {
+	if p.Read = on; !on {
+		p.Diagnose, p.Folder = false, ""
+	}
+	return p
+}
+
+// Diagnosing is p with diagnoses turned on or off. A report nobody may read is
+// of no use, so turning them on turns reading on.
+func (p Permission) Diagnosing(on bool) Permission {
+	p.Diagnose = on
+	p.Read = p.Read || on
+	return p
+}
+
+// Saving is p with folder as the one folder open to assistants, or with none
+// when it is empty.
+func (p Permission) Saving(folder string) Permission {
+	p.Folder = folder
+	p.Read = p.Read || folder != ""
+	return p
+}
+
 // document is the file as it is written.
 type document struct {
 	Schema   int      `json:"schema"`

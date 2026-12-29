@@ -141,7 +141,10 @@ var layerMap = []layerRule{
 		// from it alone: a tool's code is never in the window.
 		location: "internal/gui/screens/",
 		mayImportBelow: []string{"internal/gui/parts/", "internal/gui/look/", "internal/gui/words/", "internal/document/",
-			"internal/gui/request/", "internal/gui/settings/", "internal/tool/spec/"},
+			"internal/gui/request/", "internal/gui/settings/", "internal/tool/spec/",
+			// What AI assistants may do and the apps they come in (ADR195), which
+			// the Settings screen shows: rules and names, and no way to change them.
+			"internal/assistants/"},
 	},
 	{
 		location: "internal/gui/catalogue/",
@@ -199,7 +202,11 @@ var layerMap = []layerRule{
 		// rule does not name it.
 		location: "cmd/certdoctor-gui/",
 		mayImportBelow: []string{"internal/gui/", "internal/child/", "internal/document/", "assets/icon/",
-			"internal/adapter/output/", "internal/adapter/childprocess/", "internal/adapter/account/"},
+			"internal/adapter/output/", "internal/adapter/childprocess/", "internal/adapter/account/",
+			// The file with what AI assistants may do, which the Settings screen
+			// changes as "certdoctor mcp allow" does, and the question whether a
+			// folder is on another computer (ADR195).
+			"internal/assistants/", "internal/adapter/consent/", "internal/adapter/file/"},
 		mayImportRoot: true,
 	},
 	{

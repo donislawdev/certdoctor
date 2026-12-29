@@ -76,8 +76,8 @@ type window struct {
 	// The save dialog while it stands over the report - Save report's, or the
 	// authority's certificate's.
 	saving *saveDialog
-	// ticket is the text for a ticket being made, or nil (ticket.go).
-	ticket *ticketText
+	// copying is the text being made for the clipboard, or nil (ticket.go).
+	copying *copying
 
 	// place is the place of the window shown (screens.Places), and diagnosis
 	// the screen of a diagnosis as it was last left - kept while another place
@@ -142,7 +142,7 @@ func (win *window) recent() {
 // keeps is written. Asked twice, it does nothing the second time.
 func (win *window) closed() {
 	win.quiet()
-	win.leaveTicket()
+	win.leaveCopying()
 	win.tools.end()
 	if win.saving != nil {
 		win.saving.end()
@@ -168,7 +168,7 @@ func (win *window) ready() {
 // comes through here, so no screen's GitHub or Donate is left pressing
 // nothing.
 func (win *window) show(o fyne.CanvasObject, links []screens.Link, tabs *parts.Tabs, place int) {
-	win.leaveTicket()
+	win.leaveCopying()
 	win.lead(links)
 	win.steer(tabs, place)
 	win.w.SetContent(parts.AtLeast(look.WindowMinWidth, look.WindowMinHeight, o))

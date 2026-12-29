@@ -284,3 +284,60 @@ func FuzzPermissionFile(f *testing.F) {
 		}
 	})
 }
+
+// TestEachSwitchMovesOnlyWhatItSays: what one switch takes along is in one
+// place, and the two that only narrow a diagnosis outlive both.
+func TestEachSwitchMovesOnlyWhatItSays(t *testing.T) {
+	narrow := Permission{Hosts: []string{"a.test"}, Redact: true}
+	all := Permission{Read: true, Diagnose: true, Folder: "/f", Hosts: narrow.Hosts, Redact: true}
+	for name, c := range map[string]struct{ got, want Permission }{
+		"reading on":        {narrow.Reading(true), Permission{Read: true, Hosts: narrow.Hosts, Redact: true}},
+		"reading off":       {all.Reading(false), narrow},
+		"diagnosing on":     {narrow.Diagnosing(true), Permission{Read: true, Diagnose: true, Hosts: narrow.Hosts, Redact: true}},
+		"diagnosing off":    {all.Diagnosing(false), Permission{Read: true, Folder: "/f", Hosts: narrow.Hosts, Redact: true}},
+		"a folder opened":   {narrow.Saving("/f"), Permission{Read: true, Folder: "/f", Hosts: narrow.Hosts, Redact: true}},
+		"the folder closed": {all.Saving(""), Permission{Read: true, Diagnose: true, Hosts: narrow.Hosts, Redact: true}},
+	} {
+		if !reflect.DeepEqual(c.got, c.want) {
+			t.Errorf("%s gives %+v, want %+v", name, c.got, c.want)
+		}
+	}
+}
+
+// TestAListOfHostsIsReadWhole or not at all, naming the one in the way.
+func TestAListOfHostsIsReadWhole(t *testing.T) {
+	if hosts, err := ReadPatterns(" Shop.example.com ,*.example.com,10.0.0.1"); err != nil || !slices.Equal(hosts, []string{"shop.example.com", "*.example.com", "10.0.0.1"}) {
+		t.Errorf("read as %q, %v", hosts, err)
+	}
+	for _, typed := range []string{"", "a.test,", "a.test, https://b.test"} {
+		if hosts, err := ReadPatterns(typed); err == nil || hosts != nil {
+			t.Errorf("%q was read as %q", typed, hosts)
+		}
+	}
+	if _, err := ReadPatterns("a.test,b.test:8443"); err == nil || !strings.Contains(err.Error(), `"b.test:8443"`) {
+		t.Errorf("the one in the way is not named: %v", err)
+	}
+}
+
+// TestEveryWayAnAppTakesAServerIsUsed and said in words of its own.
+func TestEveryWayAnAppTakesAServerIsUsed(t *testing.T) {
+	said := map[Way]string{}
+	for _, app := range Apps() {
+		said[app.Way()] = app.HowTo()
+		if !slices.Equal(app.SetupArgs(), []string{"mcp", "config", app.ID}) {
+			t.Errorf("%s is asked for with %q", app.ID, app.SetupArgs())
+		}
+	}
+	for _, way := range []Way{RunIt, EditInApp, AddToFile, AddToEnd, FillIn} {
+		if said[way] == "" {
+			t.Errorf("no app takes a server the way %q", way)
+		}
+	}
+	sentences := map[string]bool{}
+	for _, sentence := range said {
+		sentences[sentence] = true
+	}
+	if len(said) != 5 || len(sentences) != 5 {
+		t.Errorf("the ways are said as %q", said)
+	}
+}

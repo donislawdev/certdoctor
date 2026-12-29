@@ -27,7 +27,7 @@ func TestTheTextForATicketIsWhatTheCommandLineWrote(t *testing.T) {
 		{"stopped at its deadline", child.Process{Code: 1, Out: []byte(page), Stopped: context.DeadlineExceeded}, "", "stopped it"},
 		{"not there", child.Process{Program: "certdoctor", Missing: true}, "", "is not there"},
 	} {
-		text, why := Ticket(c.p)
+		text, why := Text(c.p)
 		if text != c.text || !strings.Contains(why, c.why) || (why == "") != (c.why == "") {
 			t.Errorf("%s: the text %q and the reason %q, want %q and %q", c.name, text, why, c.text, c.why)
 		}

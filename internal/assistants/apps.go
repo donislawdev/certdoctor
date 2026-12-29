@@ -14,15 +14,22 @@ const ServerName = "cert-doctor"
 // Command is the word after the program that starts the server.
 const Command = "mcp"
 
+// SetupWord is the word after it that prints what to paste into an app.
+const SetupWord = "config"
+
 // Way is what a person does with the text of a setup.
 type Way string
 
-// The three ways an assistant app takes a server.
+// The ways an assistant app takes a server.
 const (
 	// RunIt is a line to run in a terminal.
 	RunIt Way = "run"
-	// AddToFile is text to add to a settings file of the app.
+	// EditInApp is text for a settings file the app itself opens.
+	EditInApp Way = "app"
+	// AddToFile is text to add among the servers of a settings file.
 	AddToFile Way = "file"
+	// AddToEnd is text to add at the end of a settings file.
+	AddToEnd Way = "end"
 	// FillIn is a command and its arguments for the fields of a form.
 	FillIn Way = "form"
 )
@@ -92,14 +99,22 @@ func AppByID(id string) (App, bool) {
 
 // Way is what a person does with this app's text.
 func (a App) Way() Way {
-	switch a.ID {
-	case claudeCode:
+	switch {
+	case a.ID == claudeCode:
 		return RunIt
-	case Other:
+	case a.ID == Other:
 		return FillIn
+	case a.File == "":
+		return EditInApp
+	case strings.HasSuffix(a.File, ".toml"):
+		return AddToEnd
 	}
 	return AddToFile
 }
+
+// SetupArgs is the command line that prints this app's text, for the window: it
+// has the command line write it, so the two never give a person different texts.
+func (a App) SetupArgs() []string { return []string{Command, SetupWord, a.ID} }
 
 // Setup is the text that adds this program to the app, and false when the path
 // of the program holds a character that no line for a terminal can carry
@@ -171,19 +186,21 @@ func claudeCodeLine(program string, windows bool, quote Quote) (string, bool) {
 
 func fields(program string) string { return "command: " + program + "\narguments: " + Command }
 
-// HowTo is what a person does with the text of Setup.
+// HowTo is what a person does with the text of Setup, as the command says it.
+// The window says the same in its own languages (internal/gui/words).
 func (a App) HowTo() string {
-	switch {
-	case a.Way() == RunIt:
+	const servers = "If the file already lists servers, add only the " + ServerName + " part to them. "
+	switch a.Way() {
+	case RunIt:
 		return "Run this command in a terminal. It adds Cert Doctor to " + a.Name + " for all your projects."
-	case a.Way() == FillIn:
+	case FillIn:
 		return "Give the app the command and its argument where it asks for them. The app has to run on this computer."
-	case a.File == "":
+	case EditInApp:
 		return "In " + a.Name + ", open Settings, Developer, Edit Config and add the text to the file it shows. " +
-			"If the file already lists servers, add only the " + ServerName + " part to them. Then quit the app and open it again."
-	case strings.HasSuffix(a.File, ".toml"):
+			servers + "Then quit the app and open it again."
+	case AddToEnd:
 		return "Add the text at the end of the file " + a.File + " in your home folder. Then start a new session of " + a.Name + "."
+	case AddToFile:
 	}
-	return "Add the text to the file " + a.File + " in your home folder. If the file already lists servers, add only the " +
-		ServerName + " part to them. Then start " + a.Name + " again."
+	return "Add the text to the file " + a.File + " in your home folder. " + servers + "Then start " + a.Name + " again."
 }

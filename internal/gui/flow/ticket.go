@@ -7,9 +7,9 @@ import (
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
-// Ticket is the text for a ticket that p wrote, or the sentence that says why
-// there is none. A run that ended well and wrote nothing made no text either.
-func Ticket(p child.Process) (text, why string) {
+// Text is what p printed for the clipboard - the text for a ticket, or the setup
+// of an AI app - or the sentence that says why there is none. A run that ended well and wrote nothing made no text either.
+func Text(p child.Process) (text, why string) {
 	if why := notWritten(p); why != "" {
 		return "", why
 	}
