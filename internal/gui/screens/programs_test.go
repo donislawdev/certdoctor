@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // goingPast is a program that goes past the proxy this account's settings name.
-func goingPast(name string) model.Program {
-	return model.Program{Name: name, Way: model.WayPast, DecidedBy: model.ByNothing, Proxy: "proxy.example:8080",
-		NamedBy: model.BySystemSettings, Command: "setx HTTPS_PROXY http://proxy.example:8080", Caveat: "it reaches every program",
+func goingPast(name string) document.Program {
+	return document.Program{Name: name, Way: document.WayPast, DecidedBy: document.ByNothing, Proxy: "proxy.example:8080",
+		NamedBy: document.BySystemSettings, Command: "setx HTTPS_PROXY http://proxy.example:8080", Caveat: "it reaches every program",
 		Notes: []string{"a note of the report"}}
 }
 
@@ -26,7 +26,7 @@ func TestTheProgramsStandFirstOnThePageOfTheirLayer(t *testing.T) {
 	if slices.Contains(texts(layerDetail(l, -1, nil)), words.T(words.ProgramsCard)) {
 		t.Error("a layer without programs has a card of them")
 	}
-	l.Programs = []model.Program{goingPast("git"), goingPast("curl"), {Name: "npm", Way: model.WayDirect, DecidedBy: model.ByNothing}}
+	l.Programs = []document.Program{goingPast("git"), goingPast("curl"), {Name: "npm", Way: document.WayDirect, DecidedBy: document.ByNothing}}
 	got := texts(layerDetail(l, -1, nil))
 	programs, places := slices.Index(got, words.T(words.ProgramsCard)), slices.Index(got, words.Kind("proxy_stack"))
 	if programs < 0 || places < 0 || programs > places {
@@ -58,24 +58,24 @@ func TestTheRowsOfAProgramSayWhatDecides(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name string
-		p    model.Program
+		p    document.Program
 		want []parts.FieldRow
 	}{
-		{"past the account's proxy", model.Program{Way: model.WayPast, DecidedBy: model.ByNothing, Proxy: proxy, NamedBy: model.BySystemSettings},
+		{"past the account's proxy", document.Program{Way: document.WayPast, DecidedBy: document.ByNothing, Proxy: proxy, NamedBy: document.BySystemSettings},
 			[]parts.FieldRow{row(words.EvProxy, proxy, ""), row(words.ProgramNamedIn, words.T(words.ProgramBySystem), words.ProgramNotRead)}},
-		{"past the script's proxy", model.Program{Way: model.WayPast, DecidedBy: model.ByNothing, Proxy: proxy, NamedBy: model.ByScript},
+		{"past the script's proxy", document.Program{Way: document.WayPast, DecidedBy: document.ByNothing, Proxy: proxy, NamedBy: document.ByScript},
 			[]parts.FieldRow{row(words.EvProxy, proxy, ""), row(words.ProgramNamedIn, words.T(words.ProgramByScript), words.ProgramNotRead)}},
-		{"kept from the settings by a variable", model.Program{Way: model.WayPast, DecidedBy: model.ByEnvironment, Setting: "NO_PROXY",
-			Proxy: proxy, NamedBy: model.BySystemSettings},
+		{"kept from the settings by a variable", document.Program{Way: document.WayPast, DecidedBy: document.ByEnvironment, Setting: "NO_PROXY",
+			Proxy: proxy, NamedBy: document.BySystemSettings},
 			[]parts.FieldRow{row(words.EvProxy, proxy, ""), row(words.ProgramDecidedBy, "NO_PROXY", words.ProgramSwitchedOff),
 				row(words.ProgramNamedIn, words.T(words.ProgramBySystem), words.ProgramNotRead)}},
-		{"through its own", model.Program{Way: model.WayProxy, DecidedBy: model.ByOwnSettings, Setting: "https-proxy", File: "/home/jdoe/.npmrc", Proxy: proxy},
+		{"through its own", document.Program{Way: document.WayProxy, DecidedBy: document.ByOwnSettings, Setting: "https-proxy", File: "/home/jdoe/.npmrc", Proxy: proxy},
 			[]parts.FieldRow{row(words.EvProxy, proxy, ""), row(words.ProgramDecidedBy, "https-proxy in /home/jdoe/.npmrc", "")}},
-		{"told to leave this address out", model.Program{Way: model.WayDirect, DecidedBy: model.ByEnvironment, Setting: "NO_PROXY"},
+		{"told to leave this address out", document.Program{Way: document.WayDirect, DecidedBy: document.ByEnvironment, Setting: "NO_PROXY"},
 			[]parts.FieldRow{row(words.ProgramDecidedBy, "NO_PROXY", words.ProgramLeftOut)}},
-		{"nothing names a proxy", model.Program{Way: model.WayDirect, DecidedBy: model.ByNothing},
+		{"nothing names a proxy", document.Program{Way: document.WayDirect, DecidedBy: document.ByNothing},
 			[]parts.FieldRow{row(words.ProgramDecidedBy, words.T(words.ProgramByNothing), "")}},
-		{"not established", model.Program{Way: model.WayUnknown, Why: "nobody said"},
+		{"not established", document.Program{Way: document.WayUnknown, Why: "nobody said"},
 			[]parts.FieldRow{row(words.ProgramWhy, "nobody said", "")}},
 	} {
 		if got := programRows("git, curl", c.p); !slices.Equal(got, c.want) {
@@ -88,10 +88,10 @@ func TestTheRowsOfAProgramSayWhatDecides(t *testing.T) {
 // the verdict counts the ones that go through the proxy now.
 func TestAProgramThatGoesAnotherWayIsOnThePageOfWhatChanged(t *testing.T) {
 	newApp(t)
-	c := compared(model.Warn, model.Pass)
-	c.Programs = []model.ProgramChange{
-		{Name: "git", Was: goingPast("git"), Is: model.Program{Name: "git", Way: model.WayProxy, Proxy: "proxy.example:8080"}},
-		{Name: "yarn", Was: model.Program{Name: "yarn", Way: model.WayDirect}, Gone: true},
+	c := compared(document.Warn, document.Pass)
+	c.Programs = []document.ProgramChange{
+		{Name: "git", Was: goingPast("git"), Is: document.Program{Name: "git", Way: document.WayProxy, Proxy: "proxy.example:8080"}},
+		{Name: "yarn", Was: document.Program{Name: "yarn", Way: document.WayDirect}, Gone: true},
 	}
 	said := strings.Join(texts(ChangesPage(c)), "\n")
 	for _, want := range []string{words.T(words.ProgramsCard), "git", words.T(words.ProgramPast), words.T(words.ProgramViaProxy),

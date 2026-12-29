@@ -7,10 +7,10 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/catalogue"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -32,7 +32,7 @@ func fill(w fyne.Window, picture fyne.Resource, l launch, version string, s setu
 // held no smaller than the window may be made, and with the keyboard in the
 // box whose focused state it shows.
 func showCatalogue(w fyne.Window, picture fyne.Resource) error {
-	example, err := model.Example()
+	example, err := document.Example()
 	if err != nil {
 		return fmt.Errorf(words.T(words.CatNoExample), err)
 	}

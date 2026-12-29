@@ -10,8 +10,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -190,8 +190,8 @@ func everyScreen(t *testing.T) []screen {
 		// What changed since the run before, under the verdict and on its own
 		// page: against a report of another server, so of everything there is
 		// something, on another day and with the longest hint.
-		before := model.Compare(fixture(t, "untrusted-root.json"), r)
-		before.Then, before.Now, before.Variable = at(22, 23, 59), at(23, 14, 41), model.ForAccount
+		before := document.Compare(fixture(t, "untrusted-root.json"), r)
+		before.Then, before.Now, before.Variable = at(22, 23, 59), at(23, 14, 41), document.ForAccount
 		for _, page := range []int{0, len(r.Layers)} {
 			if before.Count() == 0 && page > 0 {
 				continue
@@ -271,13 +271,13 @@ func icon(t *testing.T) fyne.Resource {
 	return fyne.NewStaticResource("certdoctor.png", b)
 }
 
-func fixture(t *testing.T, name string) model.Report {
+func fixture(t *testing.T, name string) document.Report {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "model", "testdata", name))
+	b, err := os.ReadFile(filepath.Join("..", "..", "document", "testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := model.Decode(b)
+	r, err := document.Decode(b)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}

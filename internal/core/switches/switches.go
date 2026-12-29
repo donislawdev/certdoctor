@@ -99,7 +99,7 @@ var Formats = []string{"terminal", "json", "md", "html", "ticket"}
 // MaxReport is the largest saved report --from reads, in bytes, and so the
 // most the window keeps of what a run writes: a report the window drew is one
 // it can hand back to be saved. A report is tens of kilobytes - the three in
-// internal/gui/model/testdata are 50 to 60 - so this is room for a machine with
+// internal/document/testdata are 50 to 60 - so this is room for a machine with
 // hundreds of stores and still a bound on what a file from somebody else can
 // make this program hold in memory.
 const MaxReport = 32 << 20

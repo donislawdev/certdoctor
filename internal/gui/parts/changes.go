@@ -4,8 +4,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -30,11 +30,11 @@ type Side struct {
 }
 
 // StatusSide is a status of the report as a side of a change.
-func StatusSide(s model.Status) Side { return Side{ToneOf(s), string(s)} }
+func StatusSide(s document.Status) Side { return Side{ToneOf(s), string(s)} }
 
 // TrustSide is a store's answer as a side of a change, or that the run did
 // not find the store.
-func TrustSide(t model.Trust, absent bool) Side {
+func TrustSide(t document.Trust, absent bool) Side {
 	if absent {
 		return Side{look.ToneNeutral, words.T(words.ChangesAbsent)}
 	}
@@ -45,18 +45,18 @@ func TrustSide(t model.Trust, absent bool) Side {
 // WaySide is which way a program goes, as a pill and as a side of a change, or
 // that the run did not find the program. Only a program that goes past a proxy
 // is a warning: going straight where no proxy is named is what it should do.
-func WaySide(w model.Way, absent bool) Side {
+func WaySide(w document.Way, absent bool) Side {
 	if absent {
 		return Side{look.ToneNeutral, words.T(words.ChangesAbsent)}
 	}
 	switch w {
-	case model.WayPast:
+	case document.WayPast:
 		return Side{look.ToneWarn, words.T(words.ProgramPast)}
-	case model.WayProxy:
+	case document.WayProxy:
 		return Side{look.ToneNeutral, words.T(words.ProgramViaProxy)}
-	case model.WayDirect:
+	case document.WayDirect:
 		return Side{look.ToneNeutral, words.T(words.ProgramDirect)}
-	case model.WayUnknown:
+	case document.WayUnknown:
 		// below
 	}
 	return Side{look.ToneUnknown, words.T(words.ProgramUnknown)}

@@ -4,7 +4,7 @@
 // draw, or the trouble that stood in the way - so all of it can be read and
 // checked without a window.
 //
-// It knows the document only through model, the request only through request,
+// It knows the report only through document, the request only through request,
 // and the command line's exit codes through their frozen table (ADR3) - the
 // third contract of the command line the window may name, by the owner's
 // decision of 2026-11-09, so that a refusal of the options and a run that
@@ -15,7 +15,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
 
@@ -59,7 +59,7 @@ type Process struct {
 }
 
 // The most the window keeps of what the command line writes. A report is tens
-// of kilobytes - the three in model/testdata are 50 to 60 - so 32 MiB is room
+// of kilobytes - the three in internal/document/testdata are 50 to 60 - so 32 MiB is room
 // for a machine with hundreds of stores and still a bound on memory for a
 // program beside the window that writes without end. It is the command line's
 // own bound on a saved report it reads with --from, declared once with the
@@ -120,7 +120,7 @@ type Flow struct {
 type finished struct {
 	request request.Request
 	began   time.Time
-	report  model.Report
+	report  document.Report
 }
 
 // New is the flow of a window of version, the version a report has to carry
@@ -184,16 +184,16 @@ func (f *Flow) Finish(id int, p Process) bool {
 
 // Changes is what differs in the report on the screen from the run before it
 // of the same request, or nil when there was none.
-func (f *Flow) Changes() *model.Changes {
+func (f *Flow) Changes() *document.Changes {
 	if f.phase != Reported || f.before == nil {
 		return nil
 	}
-	c := model.Compare(f.before.report, f.outcome.Report)
+	c := document.Compare(f.before.report, f.outcome.Report)
 	c.Then, c.Now = f.before.began, f.began
-	if c.Variable == model.ForAccount && !f.outcome.OldVariables {
+	if c.Variable == document.ForAccount && !f.outcome.OldVariables {
 		// The run had what the command set, so one that was run did not help,
 		// and there is nothing to advise about checking it.
-		c.Variable = model.NoVariable
+		c.Variable = document.NoVariable
 	}
 	return &c
 }

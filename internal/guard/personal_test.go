@@ -123,7 +123,7 @@ func TestTheSavedDocumentsAreActuallyRead(t *testing.T) {
 	for _, sf := range scannedFiles(t, tr) {
 		scanned[sf.rel] = true
 	}
-	for _, rel := range []string{"internal/gui/model/testdata/example-com.json", "internal/gui/model/testdata/wrong-host.json"} {
+	for _, rel := range []string{"internal/document/testdata/example-com.json", "internal/document/testdata/wrong-host.json"} {
 		if !scanned[rel] {
 			t.Errorf("%s is a saved report and the personal data scan does not read it", rel)
 		}

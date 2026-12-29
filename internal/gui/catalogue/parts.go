@@ -6,15 +6,15 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // TypeLadder is the page of type: every rung with what it is used for.
-func TypeLadder(sample model.Report) fyne.CanvasObject {
+func TypeLadder(sample document.Report) fyne.CanvasObject {
 	rungs := []struct {
 		style parts.Style
 		name  string
@@ -113,9 +113,9 @@ func fields() (fyne.CanvasObject, fyne.Focusable) {
 	), focused
 }
 
-func commands(r model.Report) fyne.CanvasObject {
+func commands(r document.Report) fyne.CanvasObject {
 	stores := r.Layers[5].Stores
-	var user, machine model.Store
+	var user, machine document.Store
 	for _, s := range stores {
 		if s.Instance == "CurrentUser" {
 			user = s
@@ -133,18 +133,18 @@ func commands(r model.Report) fyne.CanvasObject {
 	)
 }
 
-func matrix(r model.Report) fyne.CanvasObject {
+func matrix(r document.Report) fyne.CanvasObject {
 	stores := r.Layers[5].Stores
-	pick := func(t model.Trust) model.Store {
+	pick := func(t document.Trust) document.Store {
 		for _, s := range stores {
 			if s.Trust == t {
 				return s
 			}
 		}
-		return model.Store{Runtime: "pip", Instance: "-", Trust: t}
+		return document.Store{Runtime: "pip", Instance: "-", Trust: t}
 	}
-	yes, no := pick(model.TrustYes), pick(model.TrustNo)
-	not := model.Store{Runtime: "java", Instance: `C:\Program Files\Java\jre1.8.0_503`, Trust: model.TrustNotAssessed, ChosenBy: []string{"JAVA_HOME"}}
+	yes, no := pick(document.TrustYes), pick(document.TrustNo)
+	not := document.Store{Runtime: "java", Instance: `C:\Program Files\Java\jre1.8.0_503`, Trust: document.TrustNotAssessed, ChosenBy: []string{"JAVA_HOME"}}
 	long := yes
 	long.Instance = `C:\Users\jdoe\AppData\Local\Programs\A deliberately long folder name\that keeps going\python.exe`
 	long.ChosenBy = []string{"REQUESTS_CA_BUNDLE", "PATH", "py launcher"}
@@ -153,7 +153,7 @@ func matrix(r model.Report) fyne.CanvasObject {
 	// neither.
 	rows := []fyne.CanvasObject{parts.MatrixHead(), parts.Rule()}
 	for _, s := range []struct {
-		store model.Store
+		store document.Store
 		open  bool
 		state parts.State
 		name  words.Key
@@ -178,12 +178,12 @@ func labelledRow(name words.Key, o fyne.CanvasObject) fyne.CanvasObject {
 	return parts.Stack(look.GapTight, o, parts.Inset(look.InsetCell, 0, 0, 0, parts.Text(parts.CaptionMuted, words.T(name))))
 }
 
-func rail(r model.Report) fyne.CanvasObject {
+func rail(r document.Report) fyne.CanvasObject {
 	l := r.Layers
 	long := l[2]
 	long.Name = words.T(words.CatSampleLong)
 	items := []struct {
-		layer  model.Layer
+		layer  document.Layer
 		chosen bool
 		state  parts.State
 		name   words.Key
@@ -216,10 +216,10 @@ func marks() fyne.CanvasObject {
 
 func badges() fyne.CanvasObject {
 	var row1, row2 []fyne.CanvasObject
-	for _, s := range []model.Status{model.Pass, model.Warn, model.Fail, model.Unknown} {
+	for _, s := range []document.Status{document.Pass, document.Warn, document.Fail, document.Unknown} {
 		row1 = append(row1, parts.Badge(s, look.Surface))
 	}
-	for _, t := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed, model.TrustUnchecked} {
+	for _, t := range []document.Trust{document.TrustYes, document.TrustNo, document.TrustNotAssessed, document.TrustUnchecked} {
 		tone, word := parts.TrustTone(t)
 		row2 = append(row2, parts.Pill(tone, words.T(word), look.Surface))
 	}
@@ -232,7 +232,7 @@ func badges() fyne.CanvasObject {
 
 // header is the bar across the top as every screen has it, and with a
 // version string as long as a build of the release candidates writes.
-func header(icon fyne.Resource, r model.Report) fyne.CanvasObject {
+func header(icon fyne.Resource, r document.Report) fyne.CanvasObject {
 	name := words.T(words.AppName)
 	places := []string{words.T(words.NavDiagnose), words.T(words.NavTools)}
 	return parts.Card(words.T(words.CatHeader), nil,
@@ -264,7 +264,7 @@ func tabs() fyne.CanvasObject {
 
 // Parts is the page of every part in every state, and the box to type in
 // that should hold the keyboard when it is drawn.
-func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusable) {
+func Parts(icon fyne.Resource, r document.Report) (fyne.CanvasObject, fyne.Focusable) {
 	f, focus := fields()
 	body := parts.Stack(look.GapCard,
 		header(icon, r),
@@ -287,9 +287,9 @@ func Parts(icon fyne.Resource, r model.Report) (fyne.CanvasObject, fyne.Focusabl
 // toRun is the card of commands to run: both lists with parts left to fill
 // in, as the example report gives them, one list ready to paste with lines as
 // long as a real one gets, and that list's Copy just pressed.
-func toRun(r model.Report) fyne.CanvasObject {
+func toRun(r document.Report) fyne.CanvasObject {
 	const file = "/home/jdoe/Certificates for the ticket/certdoctor-example.com-authority.pem"
-	ready := model.ToRun{Yours: model.ToRunList{
+	ready := document.ToRun{Yours: document.ToRunList{
 		Lines: []string{
 			"cat '" + file + "' >> '/home/jdoe/.local/share/virtualenvs/a-project-with-a-long-name/lib/python3.15/site-packages/certifi/cacert.pem'",
 			"export NODE_EXTRA_CA_CERTS='" + file + "'",

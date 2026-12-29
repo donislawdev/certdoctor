@@ -278,7 +278,7 @@ github.com/donislawdev/certdoctor/cmd/sitefacts 86
 github.com/donislawdev/certdoctor/internal/gui/catalogue 98
 github.com/donislawdev/certdoctor/internal/gui/fonts none
 github.com/donislawdev/certdoctor/internal/gui/look 100
-github.com/donislawdev/certdoctor/internal/gui/model 100
+github.com/donislawdev/certdoctor/internal/document 100
 github.com/donislawdev/certdoctor/internal/gui/parts 97
 github.com/donislawdev/certdoctor/internal/gui/screens 96
 github.com/donislawdev/certdoctor/internal/gui/words 100

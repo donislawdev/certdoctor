@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -25,24 +25,24 @@ func labels(rows []parts.FieldRow) []string {
 func TestARowShowsOnlyWhatWasEstablished(t *testing.T) {
 	for _, c := range []struct {
 		label   string
-		finding model.Finding
+		finding document.Finding
 		want    []words.Key
 	}{
-		{"a handshake that did not finish", model.Finding{Handshake: &model.Handshake{Version: "TLS 1.3"}}, nil},
+		{"a handshake that did not finish", document.Finding{Handshake: &document.Handshake{Version: "TLS 1.3"}}, nil},
 		// A REFUSAL FOR WANT OF A CLIENT CERTIFICATE KEEPS WHAT WAS AGREED - ADR161.
-		{"a server that refused us without a client certificate", model.Finding{Handshake: &model.Handshake{
+		{"a server that refused us without a client certificate", document.Finding{Handshake: &document.Handshake{
 			Version: "TLS 1.3", Cipher: "TLS_AES_128_GCM_SHA256", ClientCertificate: true}},
 			[]words.Key{words.EvVersion, words.EvCipher, words.EvClientCertificate}},
-		{"a finished handshake", model.Finding{Handshake: &model.Handshake{Completed: true, Version: "TLS 1.3",
+		{"a finished handshake", document.Finding{Handshake: &document.Handshake{Completed: true, Version: "TLS 1.3",
 			Cipher: "TLS_AES_128_GCM_SHA256", ClientCertificate: true}},
 			[]words.Key{words.EvVersion, words.EvCipher, words.EvClientCertificate}},
-		{"an attempt that took no time", model.Finding{Connect: &model.Connect{Port: 443}}, []words.Key{words.EvPort}},
-		{"the system's view", model.Finding{Lookup: &model.Lookup{Addresses: []string{"192.0.2.1"}, DurationMS: 8}},
+		{"an attempt that took no time", document.Finding{Connect: &document.Connect{Port: 443}}, []words.Key{words.EvPort}},
+		{"the system's view", document.Finding{Lookup: &document.Lookup{Addresses: []string{"192.0.2.1"}, DurationMS: 8}},
 			[]words.Key{words.EvAddresses, words.EvTook}},
-		{"a variable set to nothing", model.Finding{Variable: &model.Variable{Name: "X", Set: true}}, nil},
-		{"a proxy setting with its notes", model.Finding{Proxy: &model.Proxy{}, Caveats: []string{"a", "b"}},
+		{"a variable set to nothing", document.Finding{Variable: &document.Variable{Name: "X", Set: true}}, nil},
+		{"a proxy setting with its notes", document.Finding{Proxy: &document.Proxy{}, Caveats: []string{"a", "b"}},
 			[]words.Key{words.EvNote, words.EvNote}},
-		{"a finding of no kind the window knows", model.Finding{Kind: "later", Summary: "s"}, nil},
+		{"a finding of no kind the window knows", document.Finding{Kind: "later", Summary: "s"}, nil},
 	} {
 		var want []string
 		for _, k := range c.want {
@@ -60,17 +60,17 @@ func TestARowShowsOnlyWhatWasEstablished(t *testing.T) {
 func TestTheProxyLayersRowsSayWhereTheTargetGoes(t *testing.T) {
 	for _, c := range []struct {
 		label   string
-		finding model.Finding
+		finding document.Finding
 		want    []parts.FieldRow
 	}{
-		{"a proxy setting", model.Finding{Proxy: &model.Proxy{Selected: "proxy.example:8080",
-			Readings: []model.Reading{{Rule: "curl", Bypasses: true}, {Rule: "dotnet"}}}},
+		{"a proxy setting", document.Finding{Proxy: &document.Proxy{Selected: "proxy.example:8080",
+			Readings: []document.Reading{{Rule: "curl", Bypasses: true}, {Rule: "dotnet"}}}},
 			[]parts.FieldRow{{Label: words.T(words.EvProxy), Value: "proxy.example:8080"},
 				{Label: words.T(words.EvReadings), Value: "curl: direct, dotnet: via proxy"}}},
-		{"a PAC script", model.Finding{Script: &model.Script{Selected: "PROXY proxy.example:3128", Asked: []string{"a.example", "b.example"}}},
+		{"a PAC script", document.Finding{Script: &document.Script{Selected: "PROXY proxy.example:3128", Asked: []string{"a.example", "b.example"}}},
 			[]parts.FieldRow{{Label: words.T(words.EvSends), Value: "PROXY proxy.example:3128"},
 				{Label: words.T(words.EvAsked), Value: "a.example, b.example"}}},
-		{"a proxy asked about sign-in", model.Finding{Challenge: &model.Challenge{Endpoint: "proxy.example:8080",
+		{"a proxy asked about sign-in", document.Finding{Challenge: &document.Challenge{Endpoint: "proxy.example:8080",
 			Schemes: []string{"Negotiate", "Basic"}}, Caveats: []string{"only asked"}},
 			[]parts.FieldRow{{Label: words.T(words.EvEndpoint), Value: "proxy.example:8080"},
 				{Label: words.T(words.EvOffered), Value: "Negotiate, Basic"}, {Label: words.T(words.EvNote), Value: "only asked"}}},
@@ -85,7 +85,7 @@ func TestTheProxyLayersRowsSayWhereTheTargetGoes(t *testing.T) {
 // store says so rather than standing empty.
 func TestALayerWithNothingToListSaysSo(t *testing.T) {
 	newApp(t)
-	page := strings.Join(texts(layerDetail(model.Layer{ID: "L9", Name: "Nothing", Status: model.Pass}, -1, nil)), "\n")
+	page := strings.Join(texts(layerDetail(document.Layer{ID: "L9", Name: "Nothing", Status: document.Pass}, -1, nil)), "\n")
 	if !strings.Contains(page, words.T(words.EmptyLayer)) {
 		t.Errorf("an empty layer reads %q", page)
 	}
@@ -95,11 +95,11 @@ func TestALayerWithNothingToListSaysSo(t *testing.T) {
 // is the last row, with an inspection product named or not (inviolable rule
 // 21: the heuristic is named as one wherever the answer is).
 func TestWhoSignedItEndsWithItsNote(t *testing.T) {
-	for _, a := range []model.Authority{
+	for _, a := range []document.Authority{
 		{Issuer: "CN=a", LeafFingerprint: "ff", HeldBy: []string{"git"}, Caveat: "only a count"},
 		{Issuer: "CN=mitmproxy", LeafFingerprint: "ff", NotHeldBy: []string{"java"}, Inspection: "mitmproxy", By: "CN", Caveat: "only a count"},
 	} {
-		rows := evidenceRows(model.Finding{Authority: &a})
+		rows := evidenceRows(document.Finding{Authority: &a})
 		if last := rows[len(rows)-1]; last.Label != words.T(words.EvNote) || last.Value != a.Caveat {
 			t.Errorf("%s: the last row is %+v", a.Issuer, last)
 		}
@@ -113,7 +113,7 @@ func TestWhoSignedItEndsWithItsNote(t *testing.T) {
 func TestTheStoresAreOneParagraphEach(t *testing.T) {
 	held := []string{`system-store CurrentUser`}
 	refused := []string{`java C:\Program Files\Java\jre1.8.0_503`, `git C:\Program Files\Git\cmd\git.exe`}
-	rows := evidenceRows(model.Finding{Authority: &model.Authority{HeldBy: held, NotHeldBy: refused}})
+	rows := evidenceRows(document.Finding{Authority: &document.Authority{HeldBy: held, NotHeldBy: refused}})
 	want := []parts.FieldRow{
 		{Label: words.T(words.EvHeldBy), Value: held[0]},
 		{Label: words.T(words.EvNotHeldBy), Value: refused[0] + ", " + refused[1]},
@@ -134,11 +134,11 @@ func TestTheStoresAreOneParagraphEach(t *testing.T) {
 func TestACertificateSaysWhatAnEmptyFieldMeans(t *testing.T) {
 	for _, c := range []struct {
 		label string
-		cert  model.Certificate
+		cert  document.Certificate
 		note  words.Key
 	}{
-		{"names and no subject", model.Certificate{Names: []string{"a.example"}}, words.CertNoSubject},
-		{"neither", model.Certificate{}, words.CertNoSubjectNoNames},
+		{"names and no subject", document.Certificate{Names: []string{"a.example"}}, words.CertNoSubject},
+		{"neither", document.Certificate{}, words.CertNoSubjectNoNames},
 	} {
 		rows := certificateRows(c.cert)
 		if rows[0].Value != words.T(words.CertNone) || rows[0].Note != words.T(c.note) {

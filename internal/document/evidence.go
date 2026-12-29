@@ -1,4 +1,4 @@
-package model
+package document
 
 // The evidence the report carries beside a finding's sentence, as far as the
 // window shows it: what the terminal prints under each row - its value column,

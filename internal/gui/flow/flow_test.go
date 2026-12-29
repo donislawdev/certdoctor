@@ -11,18 +11,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 const version = "0.1.0"
 
-// report is the example.com report the model is drawn from: version 0.1.0,
+// report is the example.com report the document package is tested on: version 0.1.0,
 // schema 2.9, exit code 4, a verdict about L5.
 func report(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "model", "testdata", "example-com.json"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "document", "testdata", "example-com.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,13 +30,13 @@ func report(t *testing.T) []byte {
 }
 
 // document is a small report of this window's version and schema.
-func document(layer string, code int, layers ...string) []byte {
+func reportWith(layer string, code int, layers ...string) []byte {
 	var rows []string
 	for _, id := range layers {
 		rows = append(rows, fmt.Sprintf(`{"id":%q,"status":"PASS"}`, id))
 	}
 	return []byte(fmt.Sprintf(`{"schema_version":%q,"tool":{"version":%q},"verdict":{"exit_code":%d,"layer":%s},"layers":[%s]}`,
-		model.SchemaVersion, version, code, layer, strings.Join(rows, ",")))
+		document.SchemaVersion, version, code, layer, strings.Join(rows, ",")))
 }
 
 // TestCappedKeepsWhatFitsAndSaysThereWasMore - nothing is refused, so a child
@@ -92,7 +92,7 @@ func TestEachEndOfARunIsJudgedAsWhatItIs(t *testing.T) {
 		{"wrote another schema", Process{Out: other(`{"schema_version":"3.0","tool":{"version":"0.1.0"}}`), Code: 4}, OtherSchema},
 		{"a head the rest does not go with", Process{Out: other(`{"schema_version":"2.9","tool":{"version":"0.1.0"},"verdict":{"exit_code":"four"}}`), Code: 4}, NotAReport},
 		{"a report of another exit code", Process{Out: report(t), Code: 5}, OtherExit},
-		{"a report with no layers", Process{Out: document("null", 0), Code: 0}, NoLayers},
+		{"a report with no layers", Process{Out: reportWith("null", 0), Code: 0}, NoLayers},
 	} {
 		got := judge(c.p, version, 60)
 		if got.Trouble == nil {
@@ -115,9 +115,9 @@ func TestAReportOpensOnTheLayerItsVerdictIsAbout(t *testing.T) {
 		open  int
 	}{
 		{"the example.com report, about L5", report(t), 4, 5},
-		{"a verdict about L1", document(`"L1"`, 0, "L0", "L1", "L2"), 0, 1},
-		{"a verdict about no layer", document("null", 0, "L0", "L1"), 0, 0},
-		{"a verdict about a layer the report does not carry", document(`"L7"`, 0, "L0", "L1"), 0, 0},
+		{"a verdict about L1", reportWith(`"L1"`, 0, "L0", "L1", "L2"), 0, 1},
+		{"a verdict about no layer", reportWith("null", 0, "L0", "L1"), 0, 0},
+		{"a verdict about a layer the report does not carry", reportWith(`"L7"`, 0, "L0", "L1"), 0, 0},
 	} {
 		got := judge(Process{Out: c.doc, Code: c.code, Printed: []byte("a note")}, version, 60)
 		if got.Trouble != nil {

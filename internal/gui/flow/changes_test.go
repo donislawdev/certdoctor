@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
 
@@ -33,7 +33,7 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 		t.Error("there is something to compare before any run")
 	}
 	ask := request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}}
-	end := func(run Run, out []byte) *model.Changes {
+	end := func(run Run, out []byte) *document.Changes {
 		t.Helper()
 		if !f.Finish(run.ID, Process{Out: out, Code: 4}) || f.Phase() != Reported {
 			t.Fatalf("the run did not end as a report: phase %d", f.Phase())
@@ -86,14 +86,14 @@ func TestTheHintAboutSetxIsForARunThatMayNotHaveSeenIt(t *testing.T) {
 	for _, c := range []struct {
 		command string
 		old     bool
-		want    model.VariableCommand
+		want    document.VariableCommand
 	}{
-		{"setx NODE_USE_SYSTEM_CA 1", false, model.NoVariable},
-		{"setx NODE_USE_SYSTEM_CA 1", true, model.ForAccount},
-		{"export NODE_USE_SYSTEM_CA=1", false, model.ForShell},
+		{"setx NODE_USE_SYSTEM_CA 1", false, document.NoVariable},
+		{"setx NODE_USE_SYSTEM_CA 1", true, document.ForAccount},
+		{"export NODE_USE_SYSTEM_CA=1", false, document.ForShell},
 	} {
-		r := model.Report{Layers: []model.Layer{{ID: "L5", Stores: []model.Store{
-			{Runtime: "node", Instance: "/usr/bin/node", Trust: model.TrustNo, Command: c.command}}}}}
+		r := document.Report{Layers: []document.Layer{{ID: "L5", Stores: []document.Store{
+			{Runtime: "node", Instance: "/usr/bin/node", Trust: document.TrustNo, Command: c.command}}}}}
 		f := &Flow{phase: Reported, outcome: Outcome{Report: r, OldVariables: c.old}, before: &finished{report: r}}
 		if got := f.Changes().Variable; got != c.want {
 			t.Errorf("%s, a run with an old value %v: the hint is %d, want %d", c.command, c.old, got, c.want)

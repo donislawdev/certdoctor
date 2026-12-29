@@ -8,8 +8,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -19,10 +19,10 @@ func at(day, hour, minute int) time.Time {
 }
 
 // compared is what the window compares: two results nine minutes apart.
-func compared(was, is model.Status, stores ...model.StoreChange) model.Changes {
-	return model.Changes{
+func compared(was, is document.Status, stores ...document.StoreChange) document.Changes {
+	return document.Changes{
 		Then: at(23, 14, 32), Now: at(23, 14, 41),
-		Was: model.Verdict{Status: was, Sentence: "no store here trusts it"}, Is: model.Verdict{Status: is}, Stores: stores,
+		Was: document.Verdict{Status: was, Sentence: "no store here trusts it"}, Is: document.Verdict{Status: is}, Stores: stores,
 	}
 }
 
@@ -30,32 +30,32 @@ func compared(was, is model.Status, stores ...model.StoreChange) model.Changes {
 // it does not name is counted with the rest, so the sentence is never read as
 // all there was, and nothing changed is said in as many words.
 func TestTheSentenceUnderTheVerdictSaysWhatMovedAndLeavesNothingOut(t *testing.T) {
-	yes := model.StoreChange{Runtime: "java", Was: model.TrustNo, Is: model.TrustYes}
-	no := model.StoreChange{Runtime: "git", Was: model.TrustYes, Is: model.TrustNo}
-	gone := model.StoreChange{Runtime: "pip", Was: model.TrustYes, Gone: true}
-	with := func(c model.Changes, change func(*model.Changes)) model.Changes {
+	yes := document.StoreChange{Runtime: "java", Was: document.TrustNo, Is: document.TrustYes}
+	no := document.StoreChange{Runtime: "git", Was: document.TrustYes, Is: document.TrustNo}
+	gone := document.StoreChange{Runtime: "pip", Was: document.TrustYes, Gone: true}
+	with := func(c document.Changes, change func(*document.Changes)) document.Changes {
 		change(&c)
 		return c
 	}
 	for _, c := range []struct {
 		label   string
-		changes model.Changes
+		changes document.Changes
 		want    string
 	}{
-		{"nothing", compared(model.Fail, model.Fail),
+		{"nothing", compared(document.Fail, document.Fail),
 			"Compared with the run at 14:32. Nothing changed: every layer and every trust store has the same result, and every program goes to the server the same way."},
-		{"the result and two stores", compared(model.Fail, model.Pass, yes, yes),
+		{"the result and two stores", compared(document.Fail, document.Pass, yes, yes),
 			"Compared with the run at 14:32. The result went from FAIL to PASS. Trust stores that now trust this server: 2."},
-		{"both ways", compared(model.Fail, model.Fail, yes, no),
+		{"both ways", compared(document.Fail, document.Fail, yes, no),
 			"Compared with the run at 14:32. The result is still FAIL. Trust stores that now trust this server: 1. Trust stores that no longer trust this server: 1."},
-		{"one it does not name", compared(model.Pass, model.Pass, gone),
+		{"one it does not name", compared(document.Pass, document.Pass, gone),
 			"Compared with the run at 14:32. The result is still PASS. Listed under What changed: 1."},
-		{"some it names and one it does not", compared(model.Fail, model.Pass, yes, gone),
+		{"some it names and one it does not", compared(document.Fail, document.Pass, yes, gone),
 			"Compared with the run at 14:32. The result went from FAIL to PASS. Trust stores that now trust this server: 1. Listed under What changed: 3."},
-		{"the same result for another reason", with(compared(model.Fail, model.Fail), func(c *model.Changes) { c.Reason = true }),
+		{"the same result for another reason", with(compared(document.Fail, document.Fail), func(c *document.Changes) { c.Reason = true }),
 			"Compared with the run at 14:32. The result is still FAIL, but the report explains it differently."},
 		{"another certificate, and a run of the day before",
-			with(compared(model.Pass, model.Pass), func(c *model.Changes) { c.Leaf, c.Then = &model.LeafChange{}, at(22, 23, 59) }),
+			with(compared(document.Pass, document.Pass), func(c *document.Changes) { c.Leaf, c.Then = &document.LeafChange{}, at(22, 23, 59) }),
 			"Compared with the run at 2026-12-22 23:59. The result is still PASS. The server sent another certificate."},
 	} {
 		if got := sinceSentence(c.changes); got != c.want {
@@ -65,7 +65,7 @@ func TestTheSentenceUnderTheVerdictSaysWhatMovedAndLeavesNothingOut(t *testing.T
 	if Since(nil) != nil || changedLine(nil) != "" {
 		t.Error("a report with nothing to compare with says something about it")
 	}
-	if none, some := compared(model.Fail, model.Fail), compared(model.Fail, model.Pass, yes); changedLine(&none) != "" ||
+	if none, some := compared(document.Fail, document.Fail), compared(document.Fail, document.Pass, yes); changedLine(&none) != "" ||
 		changedLine(&some) != "Changes: 2, since 14:32" {
 		t.Errorf("the list's entry says %q and %q", changedLine(&none), changedLine(&some))
 	}
@@ -75,8 +75,8 @@ func TestTheSentenceUnderTheVerdictSaysWhatMovedAndLeavesNothingOut(t *testing.T
 // command, and nothing when no command of the report sets a variable.
 func TestACommandThisWindowCannotSeeIsSaidUnderTheVerdict(t *testing.T) {
 	newApp(t)
-	for kind, want := range map[model.VariableCommand]words.Key{model.ForAccount: words.ChangesAccount, model.ForShell: words.ChangesShell, model.NoVariable: ""} {
-		c := compared(model.Fail, model.Fail)
+	for kind, want := range map[document.VariableCommand]words.Key{document.ForAccount: words.ChangesAccount, document.ForShell: words.ChangesShell, document.NoVariable: ""} {
+		c := compared(document.Fail, document.Fail)
 		c.Variable = kind
 		said := strings.Join(texts(Since(&c)), "\n")
 		for _, key := range []words.Key{words.ChangesAccount, words.ChangesShell} {
@@ -92,9 +92,9 @@ func TestACommandThisWindowCannotSeeIsSaidUnderTheVerdict(t *testing.T) {
 func TestWhatChangedHasAPageThatListsAllOfIt(t *testing.T) {
 	newApp(t)
 	was, is := fixture(t, "untrusted-root.json"), fixture(t, "wrong-host.json")
-	c := model.Compare(was, is)
+	c := document.Compare(was, is)
 	c.Then, c.Now = at(23, 14, 32), at(23, 14, 41)
-	c.Was.Status = model.Unknown
+	c.Was.Status = document.Unknown
 	last := len(is.Layers)
 	o, v := Report(icon(t), is, last-1, -1, Authority{}, &c)
 	w := test.NewTempWindow(t, o)
@@ -119,13 +119,13 @@ func TestWhatChangedHasAPageThatListsAllOfIt(t *testing.T) {
 	}
 
 	// A kind of change there was none of has no card.
-	only := strings.Join(texts(ChangesPage(compared(model.Pass, model.Pass, c.Stores[0]))), "\n")
+	only := strings.Join(texts(ChangesPage(compared(document.Pass, document.Pass, c.Stores[0]))), "\n")
 	for _, key := range []words.Key{words.ChangesSaid, words.ChangesLayersCard, words.ChangesLeafCard} {
 		if strings.Contains(only, words.T(key)) {
 			t.Errorf("a page of one store's change has %q", words.T(key))
 		}
 	}
-	reason := compared(model.Fail, model.Fail)
+	reason := compared(document.Fail, document.Fail)
 	reason.Reason = true
 	if said := strings.Join(texts(ChangesPage(reason)), "\n"); !strings.Contains(said, reason.Was.Sentence) {
 		t.Error("the page of another reason does not say the earlier one")

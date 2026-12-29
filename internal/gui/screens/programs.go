@@ -6,8 +6,8 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -18,16 +18,16 @@ import (
 // IT IS THE FIRST CARD OF ITS LAYER. Which program goes past the proxy is what a
 // person opens the page for, and the places the settings are in, under it, are
 // where that answer comes from.
-func programCards(programs []model.Program) []fyne.CanvasObject {
+func programCards(programs []document.Program) []fyne.CanvasObject {
 	if len(programs) == 0 {
 		return nil
 	}
-	return []fyne.CanvasObject{parts.Card(words.T(words.ProgramsCard), countOf(len(programs)), Programs(model.Groups(programs)))}
+	return []fyne.CanvasObject{parts.Card(words.T(words.ProgramsCard), countOf(len(programs)), Programs(document.Groups(programs)))}
 }
 
 // Programs is what that card holds: the programs that go the same way together,
 // each group with its way, what decides it and the command where there is one.
-func Programs(groups []model.ProgramGroup) fyne.CanvasObject {
+func Programs(groups []document.ProgramGroup) fyne.CanvasObject {
 	rows := []fyne.CanvasObject{parts.Para(parts.BodyMuted, words.T(words.ProgramsLead))}
 	for _, g := range groups {
 		way, names := parts.WaySide(g.Way, false), strings.Join(g.Names, ", ")
@@ -46,22 +46,22 @@ func Programs(groups []model.ProgramGroup) fyne.CanvasObject {
 
 // programRows are the rows under one group: the proxy, what decides, and the
 // report's reasons and notes. names are the programs of the group.
-func programRows(names string, p model.Program) []parts.FieldRow {
+func programRows(names string, p document.Program) []parts.FieldRow {
 	var rows rowList
 	rows.add(words.EvProxy, p.Proxy)
 	note := ""
 	switch {
-	case p.Way == model.WayPast && p.DecidedBy == model.ByNothing:
+	case p.Way == document.WayPast && p.DecidedBy == document.ByNothing:
 		// The place that names the proxy says it all, and no setting decided.
-	case p.Way == model.WayPast:
+	case p.Way == document.WayPast:
 		note = fmt.Sprintf(words.T(words.ProgramSwitchedOff), names)
-	case p.Way == model.WayDirect && p.DecidedBy != model.ByNothing:
+	case p.Way == document.WayDirect && p.DecidedBy != document.ByNothing:
 		note = words.T(words.ProgramLeftOut)
 	}
-	if p.Way != model.WayPast || p.DecidedBy != model.ByNothing {
+	if p.Way != document.WayPast || p.DecidedBy != document.ByNothing {
 		rows.addNoted(words.ProgramDecidedBy, placeSaid(p.DecidedBy, p.Setting, p.File), note)
 	}
-	if p.Way == model.WayPast {
+	if p.Way == document.WayPast {
 		rows.addNoted(words.ProgramNamedIn, placeSaid(p.NamedBy, p.Variable, ""),
 			fmt.Sprintf(words.T(words.ProgramNotRead), names))
 	}
@@ -82,11 +82,11 @@ func placeSaid(by, setting, file string) string {
 		return setting
 	}
 	switch by {
-	case model.BySystemSettings:
+	case document.BySystemSettings:
 		return words.T(words.ProgramBySystem)
-	case model.ByScript:
+	case document.ByScript:
 		return words.T(words.ProgramByScript)
-	case model.ByNothing:
+	case document.ByNothing:
 		return words.T(words.ProgramByNothing)
 	}
 	return ""

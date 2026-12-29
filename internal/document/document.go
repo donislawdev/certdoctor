@@ -1,11 +1,16 @@
-// Package model is what the window shows, read from the document the command
-// line writes with --json. It knows that contract and nothing of the toolkit,
-// so it can be read and checked without a window (ADR121).
+// Package document is a report read back from the document the command line
+// writes with --json: what the window draws and what the server for AI
+// assistants answers from. Both run the command line as a process of its own
+// and know a report only through this contract (ADR121, ADR195), so there is
+// one reader of it rather than one for each.
 //
-// It reads bytes and never a path: the document reaches the window from the
-// command line it runs, and where those bytes come from is the business of the
-// part that runs it, not of the part that reads them.
-package model
+// It knows nothing of a window's toolkit, so it can be read and checked without
+// one. Until 2026-12-29 it was internal/gui/model, and where a comment here says
+// "the window" the reason was found there and holds for both.
+//
+// It reads bytes and never a path: where they come from is the business of the
+// part that ran the command line, not of the part that reads them.
+package document
 
 import (
 	"encoding/json"

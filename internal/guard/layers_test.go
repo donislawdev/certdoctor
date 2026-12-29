@@ -60,6 +60,10 @@ var layerMap = []layerRule{
 		location:       "internal/tool/",
 		mayImportBelow: []string{"internal/core/status/"},
 	},
+	// A report as the surfaces that run the command line read it back: the
+	// window, and the server for AI assistants. It knows the document and, of
+	// the core, the status vocabulary alone.
+	{location: "internal/document/", mayImportBelow: []string{"internal/core/status/"}},
 	// THE WINDOW, ONE FLOOR PER PACKAGE (D21, ADR121, ADR122). It is the one
 	// part of the tree that knows the toolkit, and it knows the report only as
 	// the document the command line writes - so the only things of the core it
@@ -76,7 +80,6 @@ var layerMap = []layerRule{
 	// also admit a package called lookalike.
 	{location: "internal/gui/fonts/"},
 	{location: "internal/gui/words/"},
-	{location: "internal/gui/model/", mayImportBelow: []string{"internal/core/status/"}},
 	{location: "internal/gui/request/", mayImportBelow: []string{"internal/core/switches/", "internal/gui/words/"}},
 	// What the window keeps between two starts, without the toolkit and
 	// without the disk (D32, ADR187): the rules, which the entry point asks
@@ -92,7 +95,7 @@ var layerMap = []layerRule{
 	// second copy of the frozen table (ADR3).
 	{
 		location: "internal/gui/flow/",
-		mayImportBelow: []string{"internal/core/exitcode/", "internal/gui/model/", "internal/gui/request/",
+		mayImportBelow: []string{"internal/core/exitcode/", "internal/document/", "internal/gui/request/",
 			"internal/gui/words/", "internal/tool/spec/"},
 	},
 	{location: "internal/gui/look/", mayImportBelow: []string{"internal/gui/fonts/"}},
@@ -102,20 +105,20 @@ var layerMap = []layerRule{
 	{location: "internal/gui/chooser/"},
 	{
 		location:       "internal/gui/parts/",
-		mayImportBelow: []string{"internal/gui/look/", "internal/gui/words/", "internal/gui/model/"},
+		mayImportBelow: []string{"internal/gui/look/", "internal/gui/words/", "internal/document/"},
 	},
 	{
 		// The screens draw the tools from the tools' contract (ADR141 point
 		// 11) - the list, a tool's inputs, the blocks of its answer - and
 		// from it alone: a tool's code is never in the window.
 		location: "internal/gui/screens/",
-		mayImportBelow: []string{"internal/gui/parts/", "internal/gui/look/", "internal/gui/words/", "internal/gui/model/",
+		mayImportBelow: []string{"internal/gui/parts/", "internal/gui/look/", "internal/gui/words/", "internal/document/",
 			"internal/gui/request/", "internal/gui/settings/", "internal/tool/spec/"},
 	},
 	{
 		location: "internal/gui/catalogue/",
 		mayImportBelow: []string{"internal/gui/screens/", "internal/gui/parts/", "internal/gui/look/",
-			"internal/gui/words/", "internal/gui/model/"},
+			"internal/gui/words/", "internal/document/"},
 	},
 	// EVERY ENTRY POINT HAS A RULE OF ITS OWN, and there is no rule for cmd/ as a
 	// whole. Until 2026-11-11 there was one, and it gave every command - the
@@ -164,7 +167,7 @@ var layerMap = []layerRule{
 		// second beside it (ADR187). The command line's entry point is not
 		// given the window, because its own rule does not name it.
 		location:       "cmd/certdoctor-gui/",
-		mayImportBelow: []string{"internal/gui/", "assets/icon/", "internal/adapter/output/"},
+		mayImportBelow: []string{"internal/gui/", "internal/document/", "assets/icon/", "internal/adapter/output/"},
 		mayImportRoot:  true,
 	},
 	{

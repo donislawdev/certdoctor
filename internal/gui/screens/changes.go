@@ -7,13 +7,13 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
-// What the report screen says about the run before it (model.Changes): a
+// What the report screen says about the run before it (document.Changes): a
 // sentence or two under the verdict, always in sight, and a page of its own
 // that lists every change.
 
@@ -22,17 +22,17 @@ import (
 //
 // NOTHING CHANGED IS SAID AS WELL. A person runs the diagnosis again after
 // they ran a command, and that sentence is how they learn it did not help.
-func Since(c *model.Changes) fyne.CanvasObject {
+func Since(c *document.Changes) fyne.CanvasObject {
 	if c == nil {
 		return nil
 	}
 	hint := ""
 	switch c.Variable {
-	case model.ForAccount:
+	case document.ForAccount:
 		hint = words.T(words.ChangesAccount)
-	case model.ForShell:
+	case document.ForShell:
 		hint = words.T(words.ChangesShell)
-	case model.NoVariable:
+	case document.NoVariable:
 		// no command of the report sets one
 	}
 	return parts.Since(sinceSentence(*c), hint)
@@ -42,7 +42,7 @@ func Since(c *model.Changes) fyne.CanvasObject {
 // is said - the result, the stores that started or stopped trusting the server
 // and the programs that go through the proxy now - and when anything else changed too, how many changes the page
 // lists, so the sentence is never read as all there was.
-func sinceSentence(c model.Changes) string {
+func sinceSentence(c document.Changes) string {
 	said := []string{fmt.Sprintf(words.T(words.ChangesSince), clockOf(c))}
 	count := c.Count()
 	if count == 0 {
@@ -80,7 +80,7 @@ func sinceSentence(c model.Changes) string {
 
 // changedLine is the line under the rail's entry of what changed, or nothing
 // when there is no page for it to open.
-func changedLine(c *model.Changes) string {
+func changedLine(c *document.Changes) string {
 	if c == nil || c.Count() == 0 {
 		return ""
 	}
@@ -89,7 +89,7 @@ func changedLine(c *model.Changes) string {
 
 // clockOf is when the earlier run began: the hour of the day, and the day
 // before it when that was another one.
-func clockOf(c model.Changes) string {
+func clockOf(c document.Changes) string {
 	const day = time.DateOnly
 	if c.Then.Format(day) == c.Now.Format(day) {
 		return c.Then.Format("15:04")
@@ -100,7 +100,7 @@ func clockOf(c model.Changes) string {
 // ChangesPage lists every change: the result, the stores, the programs, the
 // layers and the certificate the server sent, a card each, and no card for what did not
 // change.
-func ChangesPage(c model.Changes) fyne.CanvasObject {
+func ChangesPage(c document.Changes) fyne.CanvasObject {
 	cards := []fyne.CanvasObject{parts.Stack(look.GapTight,
 		parts.Height(look.ControlHeight, parts.Middle(parts.Text(parts.Heading, words.T(words.ChangesTitle)))),
 		parts.Para(parts.BodyMuted, fmt.Sprintf(words.T(words.ChangesPage), clockOf(c))),
@@ -141,7 +141,7 @@ func ChangesPage(c model.Changes) fyne.CanvasObject {
 
 // programChanges are the rows of the programs that go another way, each with the
 // proxy it goes through now.
-func programChanges(programs []model.ProgramChange) []fyne.CanvasObject {
+func programChanges(programs []document.ProgramChange) []fyne.CanvasObject {
 	var rows []fyne.CanvasObject
 	for _, p := range programs {
 		about := []fyne.CanvasObject{parts.Text(parts.Strong, p.Name)}
@@ -169,7 +169,7 @@ func changeCard(title words.Key, rows []fyne.CanvasObject) []fyne.CanvasObject {
 // leafRows are what tells one certificate of a server from the next one: who
 // it is for, who signed it, until when, and its fingerprint. The rest of it is
 // on the page of the layer that got it.
-func leafRows(c model.Certificate) []parts.FieldRow {
+func leafRows(c document.Certificate) []parts.FieldRow {
 	var rows rowList
 	rows.add(words.CertSubject, c.Subject)
 	rows.add(words.CertNames, strings.Join(c.Names, ", "))

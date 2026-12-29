@@ -65,11 +65,11 @@ func endsIn(ctx context.Context, want time.Duration) bool {
 	return ok && ctx.Err() == nil && left <= want && left > want-10*time.Second
 }
 
-// exampleReport is the example.com report of model's test data - 0.1.0,
+// exampleReport is the example.com report of the document package's test data - 0.1.0,
 // schema 2.5, exit code 4, a verdict about L5.
 func exampleReport(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "gui", "model", "testdata", "example-com.json"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "document", "testdata", "example-com.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,8 +4,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -14,7 +14,7 @@ import (
 // run.
 type toRunList struct {
 	head, how words.Key
-	list      model.ToRunList
+	list      document.ToRunList
 }
 
 // ToRun is what the card of commands to run holds: that parts are left to
@@ -27,7 +27,7 @@ type toRunList struct {
 // on the clipboard, for a terminal with administrator rights, would be asking
 // for trust the window has no business asking for - every command here is
 // for a person to read before running (docs/26 section 7.3).
-func ToRun(run model.ToRun) fyne.CanvasObject {
+func ToRun(run document.ToRun) fyne.CanvasObject {
 	var rows []fyne.CanvasObject
 	if len(run.Placeholders) > 0 {
 		rows = append(rows, parts.Message(theme.InfoIcon(), "", words.T(words.ToRunFillIn)))
@@ -60,7 +60,7 @@ func toRunGroup(l toRunList) fyne.CanvasObject {
 // storeCards are the cards of a layer with a trust matrix: the matrix, with
 // above at its top when there is something to say there, and after it the
 // commands its stores give, when they give any.
-func storeCards(l model.Layer, open int, above fyne.CanvasObject) []fyne.CanvasObject {
+func storeCards(l document.Layer, open int, above fyne.CanvasObject) []fyne.CanvasObject {
 	matrix := []fyne.CanvasObject{parts.Matrix(l.Stores, open)}
 	if above != nil {
 		matrix = append([]fyne.CanvasObject{above, parts.Rule()}, matrix...)

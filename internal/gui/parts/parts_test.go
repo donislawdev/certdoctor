@@ -11,8 +11,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 )
 
 // TestAButtonDoesWhatItSaysAndNothingWhenDisabled presses a button by pointer
@@ -103,7 +103,7 @@ func TestAStatusHasItsToneAndItsMark(t *testing.T) {
 	newApp(t)
 	seen := map[look.Tone]bool{}
 	marks := map[string]bool{}
-	for _, s := range []model.Status{model.Pass, model.Warn, model.Fail, model.Unknown} {
+	for _, s := range []document.Status{document.Pass, document.Warn, document.Fail, document.Unknown} {
 		tone := ToneOf(s)
 		seen[tone] = true
 		marks[markResource(tone).Name()] = true
@@ -114,7 +114,7 @@ func TestAStatusHasItsToneAndItsMark(t *testing.T) {
 	if ToneOf("SOMETHING") != look.ToneNeutral {
 		t.Error("an unknown status is not neutral")
 	}
-	for _, tr := range []model.Trust{model.TrustYes, model.TrustNo, model.TrustNotAssessed, model.TrustUnchecked} {
+	for _, tr := range []document.Trust{document.TrustYes, document.TrustNo, document.TrustNotAssessed, document.TrustUnchecked} {
 		if tone, key := TrustTone(tr); tone == look.ToneNeutral || key == "" {
 			t.Errorf("the answer %d has tone %d and words %q", tr, tone, key)
 		}
@@ -188,20 +188,20 @@ func TestEveryPartBuildsAndDraws(t *testing.T) {
 		ToolItem("JWT decoder", "a summary", true, Rest), ToolItem("JWT decoder", "a summary", false, Hover),
 		ToolItem("JWT decoder", "a summary", false, Focused),
 		NewToolList("Tools", "Search", "Nothing", []ToolGroup{{Title: "Tokens", Tools: []ToolEntry{{ID: "jwt", Title: "JWT"}}}}, ""),
-		Check(model.Fail, "expired"), Check(model.Pass, "valid"),
-		Fields([]FieldRow{{Label: "Expires", Value: "2026-11-12", Note: "3 hours ago", Status: model.Fail}, {Label: "Type", Value: "JWT"}}),
+		Check(document.Fail, "expired"), Check(document.Pass, "valid"),
+		Fields([]FieldRow{{Label: "Expires", Value: "2026-11-12", Note: "3 hours ago", Status: document.Fail}, {Label: "Type", Value: "JWT"}}),
 		CodeBlock("{\n  \"alg\": \"RS256\"\n}"),
 		Verdict(r, nil, nil),
 		Verdict(r, NewCopier("Copy for a ticket").Button, Since("Compared with the run at 14:32.", "a hint")),
 		Since("Compared with the run at 14:32.", ""),
 		ChangeHead(),
-		ChangeRow(StatusSide(model.Fail), StatusSide(model.Pass), Text(Strong, "Trust matrix")),
-		ChangeRow(TrustSide(model.TrustNo, false), TrustSide(model.TrustYes, true), Text(Strong, "java")),
+		ChangeRow(StatusSide(document.Fail), StatusSide(document.Pass), Text(Strong, "Trust matrix")),
+		ChangeRow(TrustSide(document.TrustNo, false), TrustSide(document.TrustYes, true), Text(Strong, "java")),
 		ChangedEntry("Changes: 3, since 14:32", true).Pin(Focused),
 		RowTop(look.GapCard, 1, Width(look.RailWidth, NewRail("Layers", r.Layers, "Changes: 3, since 14:32", len(r.Layers)-1)), Matrix(l5.Stores, 0)),
 		MatrixHead(),
 		StoreRow(l5.Stores[0], true).Pin(Hover),
-		StoreRow(model.Store{Runtime: "java", Trust: model.TrustNotAssessed}, true),
+		StoreRow(document.Store{Runtime: "java", Trust: document.TrustNotAssessed}, true),
 		RailEntry(l5, true).Pin(Focused),
 		RailItem(l5, false, Press),
 		Card("Findings", Middle(Text(CaptionMuted, "3")), Finding("trust_store", "a sentence"), Rule()),
@@ -224,7 +224,7 @@ func TestEveryPartBuildsAndDraws(t *testing.T) {
 		Problem("certdoctor stopped", "", "todo", "", NewButton(Primary, "Back", nil, nil)),
 		Empty("nothing here"),
 		NewTrack(0), NewTrack(0.5), NewTrack(1), NewTrack(2), NewChanging(BodyMuted, "12 s"),
-		Row(look.GapInline, Mark(look.TonePass, look.MarkInline), Badge(model.Fail, look.Page),
+		Row(look.GapInline, Mark(look.TonePass, look.MarkInline), Badge(document.Fail, look.Page),
 			Pill(look.ToneWarn, "word", look.Surface), Chip(theme.InfoIcon(), "chip", look.Surface), AppMark(nil)),
 		Text(Title, "title"), Para(Lead, "lead"), Code(Mono, "code"), Clip(Heading, "clipped"),
 		Number(CaptionStrong, "12"), Inked(Strong, look.StatusFail, "inked"),
@@ -244,13 +244,13 @@ func newApp(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(look.Theme())
 }
 
-func sample(t *testing.T) model.Report {
+func sample(t *testing.T) document.Report {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "model", "testdata", "example-com.json"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "document", "testdata", "example-com.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := model.Decode(b)
+	r, err := document.Decode(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,9 +285,9 @@ func TestATrackAndALineChangeInPlace(t *testing.T) {
 // own words, and going straight where nothing names a proxy is no warning.
 func TestOnlyAProgramThatGoesPastAProxyIsAWarning(t *testing.T) {
 	said := map[string]bool{}
-	for way, tone := range map[model.Way]look.Tone{
-		model.WayPast: look.ToneWarn, model.WayProxy: look.ToneNeutral, model.WayDirect: look.ToneNeutral,
-		model.WayUnknown: look.ToneUnknown,
+	for way, tone := range map[document.Way]look.Tone{
+		document.WayPast: look.ToneWarn, document.WayProxy: look.ToneNeutral, document.WayDirect: look.ToneNeutral,
+		document.WayUnknown: look.ToneUnknown,
 	} {
 		side := WaySide(way, false)
 		if side.Tone != tone || side.Word == "" || said[side.Word] {
@@ -295,7 +295,7 @@ func TestOnlyAProgramThatGoesPastAProxyIsAWarning(t *testing.T) {
 		}
 		said[side.Word] = true
 	}
-	if gone := WaySide(model.WayPast, true); gone != TrustSide(model.Trust(0), true) {
+	if gone := WaySide(document.WayPast, true); gone != TrustSide(document.Trust(0), true) {
 		t.Errorf("a program this run did not find is %+v", gone)
 	}
 }

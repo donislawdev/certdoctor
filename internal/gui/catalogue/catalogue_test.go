@@ -8,8 +8,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 )
 
 // measuredPairs is how many pairs of colours the window was measured to draw
@@ -90,9 +90,9 @@ func appIcon(t *testing.T) fyne.Resource {
 	return fyne.NewStaticResource("certdoctor.png", b)
 }
 
-func sampleReport(t *testing.T) model.Report {
+func sampleReport(t *testing.T) document.Report {
 	t.Helper()
-	r, err := model.Example()
+	r, err := document.Example()
 	if err != nil {
 		t.Fatal(err)
 	}

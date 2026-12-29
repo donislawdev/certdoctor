@@ -8,8 +8,8 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -212,8 +212,8 @@ func TestARailHasOneChosenLayer(t *testing.T) {
 // with the keyboard.
 func TestAStoreOpensOnlyWhenItHasACommand(t *testing.T) {
 	newApp(t)
-	with := StoreRow(model.Store{Runtime: "node", Trust: model.TrustNo, Command: "export NODE_EXTRA_CA_CERTS=x"}, false)
-	none := StoreRow(model.Store{Runtime: "java", Trust: model.TrustNotAssessed}, true)
+	with := StoreRow(document.Store{Runtime: "node", Trust: document.TrustNo, Command: "export NODE_EXTRA_CA_CERTS=x"}, false)
+	none := StoreRow(document.Store{Runtime: "java", Trust: document.TrustNotAssessed}, true)
 	test.NewTempWindow(t, Stack(0, with, none))
 	with.Tapped(nil)
 	if !with.Open() {
@@ -236,7 +236,7 @@ func TestAStoreOpensOnlyWhenItHasACommand(t *testing.T) {
 // The row grows by the lines that do not fit on one.
 func TestAStoreIsNamedInFullHoweverLongItsPath(t *testing.T) {
 	newApp(t)
-	short := model.Store{Runtime: "python", Trust: model.TrustYes, Instance: `C:\Python`, ChosenBy: []string{"PATH"}}
+	short := document.Store{Runtime: "python", Trust: document.TrustYes, Instance: `C:\Python`, ChosenBy: []string{"PATH"}}
 	path, chosen := short, short
 	path.Instance = `C:\Users\jdoe\AppData\Local\Programs\A deliberately long folder name\that keeps going\python.exe`
 	chosen.ChosenBy = []string{"PATH", "NODE_EXTRA_CA_CERTS", "registry", "pip.ini"}

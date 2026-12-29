@@ -5,8 +5,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 	"github.com/donislawdev/certdoctor/internal/tool/spec"
@@ -250,7 +250,7 @@ func (p *ToolPage) ShowAnswer(d spec.Document) {
 	if len(d.Checks) > 0 {
 		var checks []fyne.CanvasObject
 		for _, c := range d.Checks {
-			checks = append(checks, parts.Check(model.Status(c.Status), c.Summary))
+			checks = append(checks, parts.Check(document.Status(c.Status), c.Summary))
 		}
 		cards = append(cards, parts.Card(words.T(words.ToolChecks), nil, checks...))
 	}
@@ -267,7 +267,7 @@ func block(b spec.DocumentBlock) fyne.CanvasObject {
 		var rows []parts.FieldRow
 		for _, f := range *b.Fields {
 			rows = append(rows, parts.FieldRow{Label: f.Label, Value: f.Value, Note: deref(f.Note),
-				Status: model.Status(deref(f.Status))})
+				Status: document.Status(deref(f.Status))})
 		}
 		return parts.Card(b.Title, nil, parts.Fields(rows))
 	case spec.Code:

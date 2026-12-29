@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -29,7 +29,7 @@ type Authority struct {
 
 // Authority is the certificate of the report on the screen to save, or nil
 // when the window does not offer it: there is no report, or no command in it
-// waits for the file a store here could give (model.Report.AuthorityToSave).
+// waits for the file a store here could give (document.Report.AuthorityToSave).
 func (f *Flow) Authority() *Authority {
 	if f.phase != Reported || !f.outcome.Report.AuthorityToSave() {
 		return nil
@@ -84,7 +84,7 @@ func (a *Authority) Finish(id int, p Process) {
 		return
 	}
 	if p.Code == int(exitcode.IO) && len(p.Out) > 0 {
-		if r, err := model.Decode(p.Out); err == nil && r.Unsaved != "" {
+		if r, err := document.Decode(p.Out); err == nil && r.Unsaved != "" {
 			a.step, a.said = SaveFailed, words.Sentence(r.Unsaved)
 			return
 		}

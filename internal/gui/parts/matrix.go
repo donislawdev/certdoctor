@@ -8,8 +8,8 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -115,15 +115,15 @@ func MatrixHead() fyne.CanvasObject {
 
 // TrustTone is how a store's answer looks: the shape of the status it
 // stands closest to, and a word that says which answer it is.
-func TrustTone(t model.Trust) (look.Tone, words.Key) {
+func TrustTone(t document.Trust) (look.Tone, words.Key) {
 	switch t {
-	case model.TrustYes:
+	case document.TrustYes:
 		return look.TonePass, words.TrustsYes
-	case model.TrustNo:
+	case document.TrustNo:
 		return look.ToneFail, words.TrustsNo
-	case model.TrustUnchecked:
+	case document.TrustUnchecked:
 		return look.ToneWarn, words.TrustsUnchecked
-	case model.TrustNotAssessed:
+	case document.TrustNotAssessed:
 		// below
 	}
 	return look.ToneUnknown, words.TrustsNot
@@ -133,7 +133,7 @@ func TrustTone(t model.Trust) (look.Tone, words.Key) {
 // show the command under its line and pressed again to put it away; one
 // with none has nothing to open, so it takes neither the pointer nor the
 // keyboard.
-func StoreRow(s model.Store, open bool) *Pressable {
+func StoreRow(s document.Store, open bool) *Pressable {
 	var command fyne.CanvasObject
 	if s.Command != "" {
 		command = Inset(look.InsetCell+look.ColTrusts+look.InsetCell, 0, look.InsetCell, look.InsetRow,
@@ -179,7 +179,7 @@ func rowFace(state State, over look.Role) fyne.CanvasObject {
 // two stores under one long folder were the same line (seen on a screen on
 // 2026-11-10). The name of the runtime is one of ours and short, so it stays
 // one line.
-func storeLine(s model.Store, open bool, over look.Role) fyne.CanvasObject {
+func storeLine(s document.Store, open bool, over look.Role) fyne.CanvasObject {
 	tone, word := TrustTone(s.Trust)
 	return Inset(0, look.InsetRow, 0, look.InsetRow, matrixLine([]fyne.CanvasObject{
 		Own(Pill(tone, words.T(word), over)),
@@ -206,7 +206,7 @@ func toggle(has, open bool) fyne.CanvasObject {
 }
 
 // Matrix is the head and the rows, with a hairline between rows.
-func Matrix(stores []model.Store, open int) fyne.CanvasObject {
+func Matrix(stores []document.Store, open int) fyne.CanvasObject {
 	rows := []fyne.CanvasObject{MatrixHead(), Rule()}
 	for i, s := range stores {
 		if i > 0 {
