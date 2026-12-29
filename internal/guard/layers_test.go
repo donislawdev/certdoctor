@@ -45,8 +45,12 @@ var layerMap = []layerRule{
 		//
 		// And what a run of the command line in a process of its own leaves
 		// behind, which childprocess answers with.
-		location:       "internal/adapter/",
-		mayImportBelow: []string{"internal/core/", "internal/tool/spec/", "internal/tool/certfacts/", "internal/child/"},
+		//
+		// And what a person allows AI assistants to do, which consent keeps on
+		// the disk (ADR195).
+		location: "internal/adapter/",
+		mayImportBelow: []string{"internal/core/", "internal/tool/spec/", "internal/tool/certfacts/", "internal/child/",
+			"internal/assistants/"},
 	},
 	{
 		// The guards check the repository, so they depend on nothing in it.
@@ -70,8 +74,24 @@ var layerMap = []layerRule{
 	// window, and the server for AI assistants. It knows the document and, of
 	// the core, the status vocabulary alone.
 	{location: "internal/document/", mayImportBelow: []string{"internal/core/status/"}},
+	// What a person allows AI assistants to do and how an assistant app is told
+	// of this program, as rules without the disk, with a closed list of its own
+	// in closedStdlib. Of the core it knows how a name is spelled on the wire,
+	// so its list of hosts and a diagnosis read one host one way (ADR195).
+	{location: "internal/assistants/", mayImportBelow: []string{"internal/core/idna/"}},
 	// The Model Context Protocol, which knows nothing of certificates (ADR195).
 	{location: "internal/mcp/protocol/"},
+	{
+		// The server for AI assistants (ADR195), a surface like the window: it
+		// knows a report as the document the command line writes, a run as a
+		// process, and the tools by their contract. Of the core it names the
+		// registries an assistant asks about, and neither what grades evidence
+		// nor any adapter - every way out is handed to it by the entry point.
+		location: "internal/mcp/",
+		mayImportBelow: []string{"internal/assistants/", "internal/child/", "internal/document/",
+			"internal/tool/spec/", "internal/core/exitcode/", "internal/core/layer/", "internal/core/machine/",
+			"internal/core/status/", "internal/core/switches/"},
+	},
 	// THE WINDOW, ONE FLOOR PER PACKAGE (D21, ADR121, ADR122). It is the one
 	// part of the tree that knows the toolkit, and it knows the report only as
 	// the document the command line writes - so the only things of the core it
@@ -137,9 +157,10 @@ var layerMap = []layerRule{
 	{
 		// The command line's wiring. It is allowed to see every layer because
 		// that is its job.
-		location:       "cmd/certdoctor/",
-		mayImportBelow: []string{"internal/core/", "internal/app/", "internal/adapter/", "internal/tool/"},
-		mayImportRoot:  true,
+		location: "cmd/certdoctor/",
+		mayImportBelow: []string{"internal/core/", "internal/app/", "internal/adapter/", "internal/tool/",
+			"internal/mcp/", "internal/assistants/", "internal/child/"},
+		mayImportRoot: true,
 	},
 	{
 		// The generator of the bill of materials (ADR116). It reads the version
@@ -447,6 +468,9 @@ var intraLayerEdges = map[string][]string{
 	// knows no tool exists. A second JSON reader in a tool would be a second
 	// answer to "what does a name carried twice mean".
 	"internal/tool/jwt": {"internal/tool/spec", "internal/tool/jsontext", "internal/tool/prose"},
+	// The server for AI assistants speaks the protocol through its own package,
+	// which knows no tool of it and so cannot point back (ADR195).
+	"internal/mcp": {"internal/mcp/protocol"},
 	// The cert tool reads a certificate by the rules it shares with L4
 	// (ADR146) and speaks of time in the words the JWT decoder does - one
 	// sentence for "expired 3 days ago" across the tools.

@@ -37,6 +37,38 @@ func TestARunIsGivenWhatTheAccountsVariablesBecame(t *testing.T) {
 	}
 }
 
+// TestARunForAnAssistantIsGivenEveryVariableOfTheAccount - an app hands its
+// server a few variables, and a report made with those alone would say that the
+// rest are not set.
+func TestARunForAnAssistantIsGivenEveryVariableOfTheAccount(t *testing.T) {
+	for _, c := range []struct {
+		label          string
+		own, then, now []string
+		want           []string
+		old            bool
+	}{
+		{"what the app left out", []string{"A=1"}, []string{"CA=x", "A=1"}, []string{"CA=x", "A=1"}, []string{"A=1", "CA=x"}, false},
+		{"what it left out, changed since", []string{"A=1"}, []string{"CA=old"}, []string{"CA=new"}, []string{"A=1", "CA=new"}, false},
+		{"what it left out, set since", []string{"A=1"}, nil, []string{"CA=new"}, []string{"A=1", "CA=new"}, false},
+		{"what it left out, deleted since", []string{"A=1"}, []string{"CA=old"}, nil, []string{"A=1"}, false},
+		{"a value of its own", []string{"ca=mine"}, []string{"CA=x"}, []string{"CA=x"}, []string{"ca=mine"}, false},
+		{"a value of its own, and the account's changed", []string{"CA=mine"}, []string{"CA=x"}, []string{"CA=y"}, []string{"CA=mine"}, true},
+		{"folders it left out", []string{"PATH=T;S"}, []string{"Path=S;U"}, []string{"Path=S;U"}, []string{"Path=T;S;U"}, false},
+		{"nothing kept for an account", []string{"A=1"}, nil, nil, []string{"A=1"}, false},
+	} {
+		a := Account{read: func() (Variables, error) { return Of(c.now), nil }, then: Of(c.then)}
+		got, old := a.Whole(c.own)
+		if !slices.Equal(got, c.want) || old != c.old {
+			t.Errorf("%s: %q, an old value %v, want %q and %v", c.label, got, old, c.want, c.old)
+		}
+	}
+	own := []string{"A=1"}
+	unread := Open(func() (Variables, error) { return nil, errors.New("access is denied") })
+	if got, old := unread.Whole(own); !slices.Equal(got, own) || !old {
+		t.Errorf("an account that cannot be read: %q, an old value %v", got, old)
+	}
+}
+
 // TestVariablesThatCannotBeReadLeaveTheWindowsOwn - at the start or before a
 // run, and the run says it may have been given an old value either way.
 func TestVariablesThatCannotBeReadLeaveTheWindowsOwn(t *testing.T) {
@@ -75,5 +107,28 @@ func TestAFolderGoesWhereTheAccountHasIt(t *testing.T) {
 		if got := withFolders(c.own, c.then, c.now); got != c.want {
 			t.Errorf("%q, from %q to %q: %q, want %q", c.own, c.then, c.now, got, c.want)
 		}
+	}
+}
+
+// TestARunIsGivenTheVariablesAskedFor puts each in the place of the account's
+// own, or takes it away, by the rule this system reads names with.
+func TestARunIsGivenTheVariablesAskedFor(t *testing.T) {
+	own := []string{"PATH=x", "Https_Proxy=a", "HTTPS_PROXY=b", `=C:=C:\`}
+	for _, c := range []struct {
+		set     map[string]string
+		anyCase bool
+		want    []string
+	}{
+		{nil, true, own},
+		{map[string]string{"HTTPS_PROXY": "n", "A": "1"}, true, []string{"PATH=x", `=C:=C:\`, "A=1", "HTTPS_PROXY=n"}},
+		{map[string]string{"HTTPS_PROXY": "n"}, false, []string{"PATH=x", "Https_Proxy=a", `=C:=C:\`, "HTTPS_PROXY=n"}},
+		{map[string]string{"HTTPS_PROXY": "", "B": ""}, false, []string{"PATH=x", "Https_Proxy=a", `=C:=C:\`}},
+	} {
+		if got := Set(own, c.set, c.anyCase); !slices.Equal(got, c.want) {
+			t.Errorf("with %v in any spelling %v the run gets %q, want %q", c.set, c.anyCase, got, c.want)
+		}
+	}
+	if own[1] != "Https_Proxy=a" {
+		t.Error("the variables of this program were changed")
 	}
 }

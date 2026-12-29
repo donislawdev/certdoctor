@@ -51,7 +51,7 @@ func isPACSandbox(args []string) bool {
 // startPACSandbox starts this program again as the process a PAC file runs in.
 //
 // BY THE PATH os.Executable ANSWERS AND NEVER THE SEARCH PATH, the rule
-// commandLine in the window keeps for the same reason: a file of the same name
+// childprocess.Program keeps for the same reason: a file of the same name
 // earlier in PATH is somebody else's program. This file is on execAllowlist and
 // held to this one spawn by spawnsAllowed.
 //

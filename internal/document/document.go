@@ -43,8 +43,11 @@ const SchemaVersion = "2.9"
 
 // Report is one run.
 type Report struct {
-	Schema     string
-	Target     string
+	Schema string
+	Target string
+	// StartedAt is when the run began, as the document writes it: RFC 3339 in
+	// UTC.
+	StartedAt  string
 	DurationMS int64
 	Privilege  string
 	OS, Arch   string
@@ -55,6 +58,19 @@ type Report struct {
 	// layer's own words without the mark they open with - empty when it was
 	// not asked, or when the file was written (ADR166).
 	Unsaved string
+	// Redacted is whether the run was asked to mask host names and the account
+	// name (--redact).
+	Redacted bool
+	// Notes are what the run said about itself: what it could not establish and
+	// what it does not look at.
+	Notes []Note
+}
+
+// Note is one note a run left on itself.
+type Note struct {
+	// Layer is the layer it is about, by its id, or nothing.
+	Layer string
+	Says  string
 }
 
 // Verdict is the sentence at the top and what it rests on.
@@ -189,9 +205,11 @@ func (r Report) AuthorityToSave() bool {
 type wire struct {
 	wireHead
 	Run struct {
+		StartedAt  string `json:"started_at"`
 		Target     string `json:"target"`
 		DurationMS int64  `json:"duration_ms"`
 		Privilege  string `json:"privilege_level"`
+		Redacted   bool   `json:"redacted"`
 		Platform   struct {
 			OS   string `json:"os"`
 			Arch string `json:"arch"`
@@ -207,8 +225,9 @@ type wire struct {
 	Notes  []wireNote  `json:"notes"`
 }
 
-// wireNote is a note the run left on itself. The window reads one of them:
-// the trust layer's, when --save-ca wrote no file.
+// wireNote is a note the run left on itself. The window reads one of them: the
+// trust layer's, when --save-ca wrote no file. The server for AI assistants
+// hands on all of them.
 type wireNote struct {
 	Layer  *string `json:"layer"`
 	Detail string  `json:"detail"`
@@ -298,7 +317,9 @@ func Decode(document []byte) (Report, error) {
 	r := Report{
 		Schema:     w.Schema,
 		Target:     w.Run.Target,
+		StartedAt:  w.Run.StartedAt,
 		DurationMS: w.Run.DurationMS,
+		Redacted:   w.Run.Redacted,
 		Privilege:  w.Run.Privilege,
 		OS:         w.Run.Platform.OS,
 		Arch:       w.Run.Platform.Arch,
@@ -310,6 +331,9 @@ func Decode(document []byte) (Report, error) {
 	}
 	for _, l := range w.Layers {
 		r.Layers = append(r.Layers, layerOf(l))
+	}
+	for _, n := range w.Notes {
+		r.Notes = append(r.Notes, Note{Layer: text(n.Layer), Says: n.Detail})
 	}
 	r.Unsaved = unsaved(w.Notes)
 	return r, nil

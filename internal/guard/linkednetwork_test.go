@@ -18,8 +18,9 @@ import (
 // which packages outside this module and the standard library import a network
 // package (networkPackage in reach_test.go) or os/exec, and the answer is held
 // to the registry below, exact in both directions. Measured 2026-11-11: the
-// command line links none - its only network imports are our six adapters -
-// and the window links the toolkit's.
+// command line linked none - its only network imports are our six adapters -
+// and the window the toolkit's. Since 2026-12-29 the command line links one on
+// Windows, for reading the account's variables there (ADR195).
 //
 // It also closes the claim parseOnlyPackages makes: an entry there that imports
 // a network package itself, in any build, is reported - the list says those
@@ -38,6 +39,9 @@ var linkedWaysOut = map[string]string{
 		"an address of that scheme, and notelemetry_test.go refuses every way of making one",
 	"./cmd/certdoctor-gui|fyne.io/fyne/v2/storage/repository -> net": "net.ParseIP in parse.go, to read an " +
 		"address in a URI - parsing only",
+	"./cmd/certdoctor|golang.org/x/sys/windows -> net": "types of socket addresses beside the system calls of " +
+		"Windows, linked for its registry package, which reads the account's variables for a run an assistant " +
+		"asked for (ADR195) - the calls that use those types are refused by notelemetry_test.go",
 	"./cmd/certdoctor-gui|golang.org/x/sys/windows -> net": "types of socket addresses beside the system calls " +
 		"of Windows - the calls that use them are refused by notelemetry_test.go",
 	"./cmd/certdoctor-gui|github.com/godbus/dbus/v5 -> net": "the session bus the toolkit talks to on a Linux " +
@@ -130,13 +134,36 @@ func settleLinked(found linkedFinding, registry map[string]string) []string {
 	return problems
 }
 
-// The command line links nothing of somebody else's that can reach out - the
-// sentence the registry would stop saying quietly the day it gained a line.
+// commandLineLinks is the one import linkedWaysOut may accept for the command
+// line, written out a second time so that a line in the registry is not enough.
+// The owner decided it on 2026-12-29 (ADR195) for reading the account's
+// variables on Windows. Until then there was none.
+const commandLineLinks = "./cmd/certdoctor|golang.org/x/sys/windows -> net"
+
+// commandLineBreaches are the accepted imports of the command line other than
+// that one.
+func commandLineBreaches(registry map[string]string) []string {
+	var breaches []string
+	for key := range registry {
+		if strings.HasPrefix(key, "./cmd/certdoctor|") && key != commandLineLinks {
+			breaches = append(breaches, key)
+		}
+	}
+	return breaches
+}
+
+// The command line links nothing else of somebody else's that can reach out -
+// the sentence the registry would stop saying quietly the day it gained a line.
 func TestTheCommandLineLinksNoWayOutOfSomebodyElses(t *testing.T) {
-	for key := range linkedWaysOut {
-		if strings.HasPrefix(key, "./cmd/certdoctor|") {
-			t.Errorf("linkedWaysOut accepts %s for the command line, which links nothing of somebody else's that can "+
-				"reach out - that is a change of what the program is, not a line in a registry", key)
+	for _, key := range commandLineBreaches(linkedWaysOut) {
+		t.Errorf("linkedWaysOut accepts %s for the command line, which links nothing of somebody else's that can "+
+			"reach out but the types beside the system calls of Windows - that is a change of what the program is, "+
+			"not a line in a registry", key)
+	}
+	// The canaries: a client of HTTP, and the same package starting programs.
+	for _, planted := range []string{"./cmd/certdoctor|example.org/telemetry -> net/http", "./cmd/certdoctor|golang.org/x/sys/windows -> os/exec"} {
+		if len(commandLineBreaches(map[string]string{planted: "", commandLineLinks: ""})) != 1 {
+			t.Errorf("%s would have been let through", planted)
 		}
 	}
 }

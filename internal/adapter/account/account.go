@@ -77,6 +77,65 @@ func (a Account) Environment(own []string) (env []string, old bool) {
 	return withChanges(own, a.then, now)
 }
 
+// Whole is Environment for a program that an app started with only some of the
+// variables: own, with the changes since it opened, every variable of the
+// account that own has none of, and the folders the account's search path has
+// and own's has not.
+//
+// AN ASSISTANT APP HANDS A SERVER A SHORT LIST OF VARIABLES of its own choosing,
+// and HTTPS_PROXY or NODE_EXTRA_CA_CERTS is seldom on it (read 2026-12-29 in the
+// clients of the official TypeScript and Python libraries and in Codex). A
+// report made with what is left would say that a variable is not set on a
+// computer where it is. A value own does have goes before the account's: the
+// person may have given it to the app for this server.
+//
+// Outside Windows no system keeps an account's variables in one place, so there
+// it answers own, and the server says so beside its reports (ADR195).
+func (a Account) Whole(own []string) (env []string, old bool) {
+	now, err := a.read()
+	if a.err != nil || err != nil {
+		return own, true
+	}
+	return withChanges(withMissing(own, a.then), a.then, now)
+}
+
+// Set is own with the variables given in values, each in the place of the one own
+// has, and without the ones whose value is empty. anyCase is whether this system
+// takes a name in any spelling for the same variable, as Windows does.
+func Set(own []string, values map[string]string, anyCase bool) []string {
+	same := func(a, b string) bool { return a == b || anyCase && strings.EqualFold(a, b) }
+	env := slices.DeleteFunc(slices.Clone(own), func(entry string) bool {
+		name, _, _ := split(entry)
+		for given := range values {
+			if same(name, given) {
+				return true
+			}
+		}
+		return false
+	})
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		if values[name] != "" {
+			env = append(env, name+"="+values[name])
+		}
+	}
+	return env
+}
+
+// withMissing is own with every variable of all that own has none of, and the
+// folders of its search path that own's has not.
+func withMissing(own []string, all Variables) []string {
+	// What own holds counts as known before, so withChanges adds the rest. The
+	// search path counts as empty before, so it is folders that are added.
+	had, known := Of(own), Variables{}
+	for key, v := range all {
+		if _, there := had[key]; there && key != searchPath {
+			known[key] = v
+		}
+	}
+	env, _ := withChanges(own, known, all)
+	return env
+}
+
 // withChanges is own with every variable that is another one in now than in
 // then. left says there was one it did not take, because own holds a value for
 // it that did not come from the account: whatever started the window had set

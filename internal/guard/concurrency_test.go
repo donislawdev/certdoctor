@@ -239,6 +239,10 @@ var serverAllowlist = map[string]int{
 	"internal/mcp/protocol/serving.go": 3,
 	// The output written, one for the answers and one for the log.
 	"internal/mcp/protocol/sending.go": 1,
+	// A diagnosis, and the watch that it stays allowed while it runs. The locks
+	// of the job and of the kept reports are in this file too, so that no other
+	// file of the package has a reason to hold one.
+	"internal/mcp/jobs.go": 2,
 }
 
 // TestAServerFileSharesNothingThroughAtomics is the canary for the list above.

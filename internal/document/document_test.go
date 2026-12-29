@@ -189,6 +189,20 @@ func TestWhyNoCertificateWasSavedIsTheTrustLayersOwnNote(t *testing.T) {
 	}
 }
 
+// TestARunsWordsAboutItselfAreRead - its notes, when it began and whether it
+// masked host names, which the server for AI assistants hands on.
+func TestARunsWordsAboutItselfAreRead(t *testing.T) {
+	r, err := Decode([]byte(`{"run": {"started_at": "2026-12-29T18:39:37Z", "redacted": true},
+		"notes": [{"layer": null, "detail": "about the run"}, {"layer": "L4", "detail": "about a layer"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Note{{Says: "about the run"}, {Layer: "L4", Says: "about a layer"}}
+	if !slices.Equal(r.Notes, want) || r.StartedAt != "2026-12-29T18:39:37Z" || !r.Redacted {
+		t.Errorf("read as %+v, began %q, masked %v", r.Notes, r.StartedAt, r.Redacted)
+	}
+}
+
 // TestAVerdictAboutNoLayerIsReadAsNone - null is the sentence naming no layer
 // (ADR123), and a document from before the field has none either.
 func TestAVerdictAboutNoLayerIsReadAsNone(t *testing.T) {

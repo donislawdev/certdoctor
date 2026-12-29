@@ -365,3 +365,12 @@ github.com/donislawdev/certdoctor/internal/adapter/account 92
 # Measured 2026-12-29 on Windows: 99.6. The one statement left is a read that
 # fails with part of a line already in hand.
 github.com/donislawdev/certdoctor/internal/mcp/protocol 98
+
+# The server for AI assistants and what a person allows it (ADR195). Measured
+# 2026-12-30 on Windows and on Linux alike: mcp 97.1, assistants 100.0, consent
+# 95.3. What is left of mcp is an answer nobody waits for any more, and the
+# report of this program's own that does not read. Consent keeps the home
+# folder nobody has and a file the system lists and then does not describe.
+github.com/donislawdev/certdoctor/internal/mcp 97
+github.com/donislawdev/certdoctor/internal/assistants 100
+github.com/donislawdev/certdoctor/internal/adapter/consent 95

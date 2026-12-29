@@ -62,6 +62,15 @@ var closedStdlib = map[string]closedList{
 			"strconv", "strings", "sync", "sync/atomic", "testing", "time", "unicode", "unicode/utf8",
 		},
 	},
+	// The rules of what assistants may do (ADR195). reflect and testing/quick
+	// are for the tests.
+	"internal/assistants/": {
+		why: "what assistants may do is decided from what was written down and typed, and the disk belongs to an adapter",
+		packages: []string{
+			"encoding/json", "encoding/json/v2", "errors", "fmt", "net/netip", "reflect", "slices", "strings", "testing",
+			"testing/quick",
+		},
+	},
 	"internal/app/": {
 		why:      "the orchestrator is handed every port it uses and touches nothing itself",
 		packages: []string{"bytes", "context", "fmt", "io", "strings", "testing", "time"},

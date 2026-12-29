@@ -5,21 +5,23 @@ General Public License, version 3. The full text is in [LICENSE](LICENSE).
 
 Every certdoctor binary also contains code that other people wrote: the Go
 runtime and standard library, and five modules, all of them brought in by the
-JavaScript engine that evaluates a proxy auto-configuration (PAC) file. Their
+JavaScript engine that evaluates a proxy auto-configuration (PAC) file. The
+Windows builds contain a sixth, which calls into the operating system. Their
 licences ask that their notices travel with every copy, a binary one included,
 so this file is part of every release archive and is compiled into the program
 itself - `certdoctor --license` prints it after the GPL. Each of these licences
 is compatible with GPL-3.0.
 
-The same modules are in all five builds: Windows and Linux on amd64 and arm64,
-and macOS on arm64. One notice below belongs to a file of the Go runtime that
+There are five builds: Windows and Linux on amd64 and arm64, and macOS on arm64.
+Five of the modules are in all of them, and `golang.org/x/sys` only in the two
+for Windows. One notice below belongs to a file of the Go runtime that
 only the amd64 builds link, and it says so. What this file lists is
 checked rather than asserted. A guard in the source asks the build which
 packages it links, for each of the five, and fails when a module is missing
 here, when a version here is not the one linked, or when a licence file in the
 tree of a linked package is not reproduced in full under its own heading.
 
-Each section opens with the version every build links and an SPDX licence
+Each section opens with the version the builds link and an SPDX licence
 expression that names every text quoted in that section, in the order they
 appear. Two texts in the standard library match no entry on the SPDX License
 List, and they are named `LicenseRef-Sun-fdlibm-2004` and `LicenseRef-Cephes`
@@ -755,6 +757,47 @@ Copyright 2016 Google Inc. All Rights Reserved.
 ```
 
 Source: <https://github.com/google/pprof>
+
+---
+
+## golang.org/x/sys
+
+Version `v0.51.0`. BSD-3-Clause. Calls into the operating system. The two
+Windows builds link it to read the variables Windows keeps for an account, for
+`certdoctor mcp`. It carries a `PATENTS` file too, not reproduced here for the
+same reason as the one of Go itself.
+
+```
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+Source: <https://go.googlesource.com/sys>
 
 ---
 

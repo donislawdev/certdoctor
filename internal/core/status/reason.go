@@ -159,22 +159,20 @@ var AllReasons = []Reason{
 // and its keys are the list Valid answers from - so it is not dead code even
 // though nothing reads the sentences.
 //
-// NO SURFACE SHOWS THESE TODAY - OBS151, measured 2026-09-23. Description has
-// no caller outside the tests, and every renderer prints the reason token
-// alone. This comment used to say the text was shown to the user, which was a
-// promise in prose that no code kept. Showing them changes the text on four
-// surfaces and waits in the backlog, and some no longer fit every case they
-// are attached to: nothing_to_check also stands for a target without TLS
-// (ADR100) and for L4 after L3 reached nothing. They have to be worded again
-// before anybody renders them. Kept here rather than at a call site, so that
-// when they are shown, one reason is worded one way on every surface.
+// NO REPORT SHOWS THESE - OBS151, measured 2026-09-23. Every renderer prints the
+// reason token alone, and showing the sentences would change the text on four
+// surfaces. What does hand them out since 2026-12-29 is the server for AI
+// assistants, when one asks what a reason means (ADR195), so each has to fit
+// every case its reason stands for: nothing_to_check also stands for a target
+// without TLS (ADR100) and for L4 after L3 reached nothing. Kept here rather
+// than at a call site, so one reason is worded one way wherever it is shown.
 var reasonDescriptions = map[Reason]string{
 	ReasonUnparseable:    "the probe produced output certdoctor does not recognize",
 	ReasonTimeout:        "the probe did not finish within its time limit",
 	ReasonAccessDenied:   "certdoctor was not allowed to read this",
 	ReasonProbeError:     "the probe itself failed to run",
 	ReasonSkippedBudget:  "skipped because the run exceeded its overall time budget",
-	ReasonNothingToCheck: "this layer ran and there was nothing on this machine for it to look at",
+	ReasonNothingToCheck: "there was nothing for this layer to look at, such as no address reached or a server without TLS",
 	ReasonTransportError: "every attempt to ask failed on the wire rather than inside certdoctor",
 	ReasonUndetermined:   "this layer asked, and what came back does not settle the question",
 	ReasonLimitExceeded:  "a ceiling certdoctor sets stopped this before it produced an answer",
@@ -189,8 +187,8 @@ func (r Reason) Valid() bool {
 }
 
 // Description returns the English one-liner for r, or the empty string for an
-// unknown reason. No renderer calls it yet (OBS151). One that does should
-// render the empty string as nothing rather than as a lie about what happened.
+// unknown reason. No renderer calls it (OBS151). One that does should render the
+// empty string as nothing rather than as a lie about what happened.
 func (r Reason) Description() string { return reasonDescriptions[r] }
 
 // String makes Reason printable without a conversion at every call site.

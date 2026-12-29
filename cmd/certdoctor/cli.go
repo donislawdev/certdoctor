@@ -16,6 +16,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
 	"github.com/donislawdev/certdoctor/internal/adapter/render"
 	"github.com/donislawdev/certdoctor/internal/app/run"
+	"github.com/donislawdev/certdoctor/internal/assistants"
 	"github.com/donislawdev/certdoctor/internal/core/allowed"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	corehandshake "github.com/donislawdev/certdoctor/internal/core/handshake"
@@ -90,6 +91,9 @@ type environment struct {
 	// not such a terminal - and on Windows, whose console takes a long line, for
 	// everything. Nil is a build that never switches.
 	keys func(io.Reader) (keyTerminal, bool)
+	// assistants is what "certdoctor mcp" stands on, made when that is what was
+	// asked for (ADR195). Nil is a build that serves no assistant.
+	assistants func() (assistantWorld, error)
 
 	// nameservers enumerates the resolvers this machine is configured to use.
 	//
@@ -218,6 +222,10 @@ func execute(ctx context.Context, args []string, env environment) exitcode.Code 
 	// as a target: a target needs http:// or https://, so "tool" never was one.
 	if len(args) > 0 && args[0] == "tool" {
 		return runTool(args[1:], env)
+	}
+	// So is the server for AI assistants, and for the same reason (ADR195).
+	if len(args) > 0 && args[0] == assistants.Command {
+		return runAssistants(ctx, args[1:], env)
 	}
 	o, parseFault := parse(args)
 	if parseFault != nil {
