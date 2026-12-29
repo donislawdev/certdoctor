@@ -23,6 +23,7 @@ One row per store, not per runtime:
 | `java` | the `cacerts` of every JDK and JRE it finds, each as its own row |
 | `git` | every `git` it finds, and the bundle each one reads |
 | `curl` | every `curl` it finds, and which store each one reads |
+| `openssl` | every `openssl` on PATH, by the list it was built to read, or the one `SSL_CERT_FILE` and `SSL_CERT_DIR` name |
 | `node` | every `node` on PATH, by the list that binary trusts |
 | `npm`, `yarn` | every `npm` and `yarn` on PATH, by the list of the node it runs on, or by the list its configuration gives it |
 | `pnpm` | every `pnpm` on PATH, the same way up to pnpm 11. pnpm 12 needs no node and is judged by this machine's own store |
@@ -42,7 +43,7 @@ A store that refuses because it does not know the authority gets the command tha
 | Windows, `LocalMachine` | `certutil -addstore Root "<certificate.pem>"`, which needs administrator rights |
 | Windows, `CurrentUser` | `certutil -user -addstore Root "<certificate.pem>"`, after which Windows asks you to confirm |
 | a JDK or JRE | that installation's own `keytool -importcert` into its own `cacerts`, with the real paths |
-| git, curl, a Linux bundle, the list of an Azure CLI, gcloud, Conda or AWS CLI, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
+| git, curl, openssl, a Linux bundle, the list of an Azure CLI, gcloud, Conda or AWS CLI, a CA file Python, pip, npm, yarn or pnpm reads | an append of the certificate to that exact file: `cat` on Linux and macOS, `cmd /c copy /b` on Windows |
 | a WSL distribution | one line you run in Windows, which adds the certificate to the distribution's bundle and leaves a copy in the folder that bundle is rebuilt from |
 | node | `NODE_USE_SYSTEM_CA=1` when the system's own list would close the chain, otherwise an append to the file `NODE_EXTRA_CA_CERTS` names, or setting that variable |
 | Python on Windows | this account's Windows store, because that is where its list comes from |
@@ -64,6 +65,10 @@ The commands then carry the file's full path instead of `<certificate.pem>`, and
 ## When a row points at another
 
 A program that judges by another store says so instead of repeating it. curl built on Schannel, the Windows TLS library, trusts what this account's Windows store trusts, so its row points at that store's row and command. .NET, PowerShell 7 and Windows PowerShell on Windows do the same. Unlike curl, they do not ask whether a certificate was revoked, which is why `Invoke-WebRequest` can connect where curl stops at a revocation check. On Linux, a `curl` or `git` from the distribution's own packages that reads the distribution's bundle points at that bundle's row. An `npm`, `yarn` or `pnpm` given no list of its own trusts what the node it runs on trusts, so its row points at that node's row and command. pnpm 12 trusts this machine's own store instead, and its row points there.
+
+## An openssl with no list
+
+OpenSSL installed on its own on Windows brings no authorities, and so does an openssl in a container without the `ca-certificates` package. Such an openssl refuses every server, so its refusal says nothing about the one you asked about. Its row says that it has no list and how to give it one, and the exit code does not change because of it. [OpenSSL and its CA certificates](/guides/openssl-ca-certificates/) says which list each openssl reads.
 
 ## How a WSL distribution is read
 

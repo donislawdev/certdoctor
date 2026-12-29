@@ -379,6 +379,11 @@ const RuntimeNode = "node"
 // an exception for it that the probe and the generator read in one place.
 const RuntimePython = "python"
 
+// RuntimeOpenSSL is the runtime of a row judging what one openssl on PATH trusts -
+// ADR192. It is declared here because its command depends on what the probe found
+// it reading: the file its list is in, or only a directory no command appends to.
+const RuntimeOpenSSL = "openssl"
+
 // RuntimePip is the runtime of a row judging what one interpreter's pip trusts -
 // ADR112 part 5. Its rows come from the python probe, which asks each interpreter
 // once, so pip is a second answer from the same process. It is declared here

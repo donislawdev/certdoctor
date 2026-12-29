@@ -32,18 +32,6 @@ type Environment struct {
 	Variables []string
 }
 
-// Disk is how this package reads the files of this machine. It opens nothing of
-// its own.
-type Disk struct {
-	Source  file.Source
-	Resolve file.Resolve
-	// Files lists the files of one directory, which Conda's settings need: it
-	// reads every file of a directory called condarc.d. Directories lists the
-	// directories of one, for an installation that names a release nowhere else -
-	// urllib3In.
-	Files, Directories file.List
-}
-
 // machine is one run of the probe: the ways it reads this machine and the chain
 // it judges.
 type machine struct {
@@ -60,7 +48,7 @@ type machine struct {
 }
 
 // Probe builds the L5 probe for the four of them.
-func Probe(disk Disk, pathDirs []string, env Environment,
+func Probe(disk file.Disk, pathDirs []string, env Environment,
 	now func() time.Time) func(context.Context, [][]byte) ([]report.TrustStore, error) {
 	return func(_ context.Context, chain [][]byte) ([]report.TrustStore, error) {
 		lookup := probe.VariablesLookup(env.Variables, env.Platform)

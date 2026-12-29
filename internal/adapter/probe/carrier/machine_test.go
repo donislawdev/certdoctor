@@ -20,6 +20,7 @@ import (
 	"testing/iotest"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/core/report"
 )
 
@@ -92,8 +93,8 @@ func (d disk) directories(dir string) ([]string, error) {
 	return slices.Sorted(maps.Keys(there)), nil
 }
 
-func (d disk) ports() Disk {
-	return Disk{Source: d.source, Resolve: d.resolve, Files: d.list, Directories: d.directories}
+func (d disk) ports() file.Disk {
+	return file.Disk{Source: d.source, Resolve: d.resolve, Files: d.list, Directories: d.directories}
 }
 
 // world is one machine as a test describes it.

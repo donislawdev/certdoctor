@@ -138,6 +138,63 @@ func WeighDirectories(store *report.TrustStore, source func(string) (io.ReadClos
 	}
 }
 
+// HashedDirectories are the directories of hashed names OpenSSL looks in: the ones
+// SSL_CERT_DIR names when it is set, even to nothing, and the build's own when it
+// is not. The first relative one is named apart, since it is no one directory.
+//
+// SOURCE, inviolable rule 18: dir_ctrl and add_cert_dir in crypto/x509/by_dir.c of
+// OpenSSL's openssl-3.5 branch, read 2026-10-21 and 2026-12-29 at
+// https://github.com/openssl/openssl/blob/openssl-3.5/crypto/x509/by_dir.c - the
+// value is split at the platform's list separator and an empty entry is skipped.
+// Measured with probe S52 on 2026-12-29, OpenSSL 1.1.1 to 4.1: a variable set to
+// nothing switches the build's own directory off.
+//
+// The ceilings are the measured ones the platform store reads its directories
+// with.
+func HashedDirectories(named *string, own, platform string) (CADirectories, string) {
+	dirs := CADirectories{EntryCeiling: LinuxCADirectories.EntryCeiling, ByteCeiling: LinuxCADirectories.ByteCeiling}
+	listed := []string{own}
+	if named != nil {
+		separator := ":"
+		if platform == "windows" {
+			separator = ";"
+		}
+		listed = strings.Split(*named, separator)
+	}
+	relative := ""
+	for _, dir := range listed {
+		switch {
+		case dir == "":
+		case filepath.IsAbs(dir), NamesOnePlace(dir, platform):
+			dirs.Paths = append(dirs.Paths, dir)
+		case relative == "":
+			relative = dir
+		}
+	}
+	return dirs, relative
+}
+
+// HashedEntry is the first file in dirs that OpenSSL's directory lookup could open
+// and whose text wanted takes, or nothing.
+func HashedEntry(source func(string) (io.ReadCloser, error), files func(string) ([]string, error), dirs CADirectories,
+	wanted func(text []byte) bool) string {
+	for _, directory := range dirs.Paths {
+		names, err := files(directory)
+		if err != nil {
+			continue
+		}
+		for _, name := range names {
+			if !hashedName(name) {
+				continue
+			}
+			if text, err := ReadText(source, name); err == nil && wanted([]byte(text)) {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
 // ErrDirectoryTooLarge says a directory holds more than CADirectories lets this
 // program read.
 var ErrDirectoryTooLarge = errors.New("it holds more than this program reads")

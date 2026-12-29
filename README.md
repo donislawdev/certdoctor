@@ -31,7 +31,7 @@ then does the part no other tool does: it asks **each trust store on the machine
 whether it trusts what the server presented, and prints the command that would fix each store that
 does not, with the real paths from your machine in it. `curl -v` and `openssl s_client` answer for
 one program. Cert Doctor answers for the Windows store or the Linux CA bundle, every Java installation,
-every `git`, every `curl`, every `node`, every Python and the `pip` of each it finds, the Azure CLI,
+every `git`, `curl` and `openssl`, every `node`, every Python and the `pip` of each it finds, the Azure CLI,
 `gcloud`, Conda and the AWS CLI, and .NET and PowerShell on Windows - and tells you whether the fault
 is on this machine at all.
 
@@ -43,7 +43,7 @@ staring at `PKIX path building failed` finds out it exists.
 - **Say whose problem it is** - this machine, or the server. A server that does not send its
   intermediate certificate is named as the server's fault, with the evidence to paste into a ticket.
 - **One row per trust store, not per runtime** - the Windows store as your account sees it and as
-  services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `node`,
+  services see it, the Linux CA bundle, every JDK and JRE separately, every `git`, `curl`, `openssl`, `node`,
   `npm`, `yarn`, `pnpm`, Python and `pip` it finds, every Azure CLI, `gcloud`, Conda and AWS CLI with
   the list each brings along, and on Windows .NET, PowerShell 7, Windows PowerShell and each WSL
   distribution that is running. On the machine it was built on, one run in November 2026 read
@@ -393,6 +393,7 @@ it is several trust stores disagreeing.
 |---|---|---|
 | `PKIX path building failed`, `unable to find valid certification path` | Java | every JDK and JRE on the machine, each `cacerts` as its own row |
 | `SSL certificate problem: ...` | `curl`, and `git` over HTTPS | every `git` and `curl` it finds, and which store each of them reads |
+| `verify error:num=20:unable to get local issuer certificate` | `openssl s_client`, `openssl verify` | every `openssl` on PATH, by the list that openssl was built to read - and whether it has one at all |
 | `x509: certificate signed by unknown authority` | programs written in Go | the platform store - the Windows store, or the Linux CA bundle |
 | `407 Proxy Authentication Required` | anything going through a proxy | which proxy applies to this URL, and whether it wants credentials |
 | `certificate verify failed: unable to get local issuer certificate` | Python, `pip` | every Python on PATH, by the list its `ssl` module trusts, and the `pip` of each by its own rule - this machine's store through truststore from pip 24.2, one CA file before it |
@@ -590,18 +591,19 @@ what it was given is not something it can read.
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
 
-- **The trust matrix knows eighteen families today** - the platform store on Windows and Linux, Java,
-  `git`, `curl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, the Azure CLI, `gcloud`, Conda and
-  the AWS CLI, and .NET, PowerShell 7, Windows PowerShell and WSL distributions on Windows. OpenSSL
-  comes next, then .NET and PowerShell on Linux
-  and macOS, Docker, Maven and Gradle, and apt. A WSL distribution gets one row, for its CA bundle,
+- **The trust matrix knows nineteen families today** - the platform store on Windows and Linux, Java,
+  `git`, `curl`, `openssl`, Node.js, `npm`, `yarn`, `pnpm`, Python and `pip`, the Azure CLI, `gcloud`, Conda and
+  the AWS CLI, and .NET, PowerShell 7, Windows PowerShell and WSL distributions on Windows. Docker
+  comes next, then Maven and Gradle, apt, and .NET and PowerShell on Linux and macOS. A WSL distribution gets one row, for its CA bundle,
   and only while it is running, because looking into a stopped one would start it. To have the Java,
   Node.js or Python inside it judged, run the Linux Cert Doctor there.
   The rows of npm, yarn and pnpm read this machine's settings and your own,
   not a project's, because which project's they use depends on the directory they are started in.
   yarn 2 and 3, and a pnpm started through Corepack, get a row that says why they were not judged. So
   do an Azure CLI from pip or Homebrew and version 1 of the AWS CLI. The AWS credentials file is never
-  opened, because it holds secret keys, so a `ca_bundle` written there is not seen. A
+  opened, because it holds secret keys, so a `ca_bundle` written there is not seen. The `openssl` that
+  comes with macOS asks the system when its own file refuses, so a refusal by that file is reported as
+  undetermined. A
   Python started through
   an app alias in `WindowsApps` was measured with the Python install manager, not with Python from
   the Microsoft Store. OpenSSL's strict rules are applied as OpenSSL 3 has them, and two of them were measured

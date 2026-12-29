@@ -13,7 +13,6 @@ package python
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -197,35 +196,10 @@ func (m machine) place(store *report.TrustStore, a answer) {
 	store.StorePath = probe.AsPlatformSpells(m.source, m.resolve, m.platform, *a.CAFile)
 }
 
-// directories are the hashed directories this interpreter's OpenSSL looks in -
-// SSL_CERT_DIR split by the platform's separator when it is set, even to nothing,
-// and the default directory when it is not - answer.go has the source - with the
-// first relative one named apart, since it is no one directory. The ceilings are
-// the measured ones the platform store reads its directories with.
+// directories are the hashed directories this interpreter's OpenSSL looks in,
+// with the first relative one named apart - probe.HashedDirectories.
 func (m machine) directories(a answer) (probe.CADirectories, string) {
-	dirs := probe.CADirectories{
-		EntryCeiling: probe.LinuxCADirectories.EntryCeiling,
-		ByteCeiling:  probe.LinuxCADirectories.ByteCeiling,
-	}
-	listed := []string{a.DirDefault}
-	if a.DirEnv != nil {
-		separator := ":"
-		if m.platform == "windows" {
-			separator = ";"
-		}
-		listed = strings.Split(*a.DirEnv, separator)
-	}
-	relative := ""
-	for _, dir := range listed {
-		switch {
-		case dir == "":
-		case filepath.IsAbs(dir):
-			dirs.Paths = append(dirs.Paths, dir)
-		case relative == "":
-			relative = dir
-		}
-	}
-	return dirs, relative
+	return probe.HashedDirectories(a.DirEnv, a.DirDefault, m.platform)
 }
 
 // trusted says the row closed the chain.

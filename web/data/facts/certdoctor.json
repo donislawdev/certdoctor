@@ -272,6 +272,7 @@
     "git",
     "java",
     "curl",
+    "openssl",
     "node",
     "npm",
     "yarn",

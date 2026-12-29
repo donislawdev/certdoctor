@@ -39,6 +39,7 @@ Potem użyj poleceń, które macierz zaufania wypisała dla każdego magazynu z 
 |---|---|
 | Java, Maven, Gradle | [Java cacerts i keytool](/guides/java-cacerts-keytool/) |
 | git | [Git i certyfikaty SSL](/guides/git-ssl-certificate/) |
+| openssl | [OpenSSL i jego certyfikaty CA](/guides/openssl-ca-certificates/) |
 | Node.js, npm, yarn, pnpm | [NODE_EXTRA_CA_CERTS](/guides/node-extra-ca-certs/) |
 | Python, pip | [Certyfikaty Pythona i pipa](/guides/python-pip-certificates/) |
 | Azure CLI, gcloud, Conda, AWS CLI | [Certyfikaty Azure CLI, gcloud, Condy i AWS CLI](/guides/azure-cli-gcloud-conda-aws-certificates/) |

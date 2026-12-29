@@ -232,6 +232,15 @@ func (c *capped) Close() error { return c.inner.Close() }
 // disk, and the number of places in this program that do has to stay countable.
 type List func(path string) ([]string, error)
 
+// Disk is the ways one probe reads the files of this machine, handed over
+// together. Files lists the files of one directory and Directories the
+// directories of one, which a probe that never asks for them may leave out.
+type Disk struct {
+	Source             Source
+	Resolve            Resolve
+	Files, Directories List
+}
+
 // GuardedList refuses to list a directory that would leave this machine.
 //
 // THE SAME RULE AS Guarded AND IN THE SAME ORDER: judge the path as written,
