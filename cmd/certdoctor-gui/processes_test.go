@@ -124,7 +124,7 @@ func TestTheWindowCallsTheCommandLineByItsOwnName(t *testing.T) {
 	if request.Command != certdoctor.Name {
 		t.Errorf("the window calls the command line %q, and it calls itself %q", request.Command, certdoctor.Name)
 	}
-	if file := strings.TrimSuffix(childprocess.File, ".exe"); file != certdoctor.Name {
+	if strings.TrimSuffix(childprocess.File, ".exe") != certdoctor.Name {
 		t.Errorf("the window runs %q beside itself, and the command line is %q", childprocess.File, certdoctor.Name)
 	}
 }

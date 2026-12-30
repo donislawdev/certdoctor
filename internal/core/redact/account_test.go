@@ -104,14 +104,12 @@ func TestAnAccountInAPathIsNotAHost(t *testing.T) {
 // masked in its paths alone, in either mode.
 func TestAnErrorKeepsItsAddressesAndLosesTheAccount(t *testing.T) {
 	const said = "/home/bob/certdoctor is not there, and /data/people/bobby is. Give an address such as https://example.com"
-	const want = "/home/[name-1]/certdoctor is not there, and /data/people/[name-2] is. Give an address such as https://example.com"
+	// The home folder of the account is masked before the folders every system
+	// has, so its name is the first one.
+	const want = "/home/[name-2]/certdoctor is not there, and /data/people/[name-1] is. Give an address such as https://example.com"
 	for _, mode := range []Mode{Credentials, Everything} {
 		if got := New(mode, Home("/data/people/bobby")).Accounts(said); got != want {
-			// The number follows the order the names are met in, the account's
-			// own first.
-			if other := "/home/[name-2]/certdoctor is not there, and /data/people/[name-1] is. Give an address such as https://example.com"; got != other {
-				t.Errorf("mode %v: %q", mode, got)
-			}
+			t.Errorf("mode %v: %q", mode, got)
 		}
 	}
 }

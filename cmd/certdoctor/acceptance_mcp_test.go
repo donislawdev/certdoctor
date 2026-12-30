@@ -121,6 +121,7 @@ func (a *anApp) leaves() {
 	a.Helper()
 	a.in.Close()
 	for range a.lines {
+		// Read to the end, because a server whose output nobody reads waits.
 	}
 	select {
 	case err := <-a.ended:
