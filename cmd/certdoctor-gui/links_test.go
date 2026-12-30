@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
@@ -65,10 +66,10 @@ func TestTheLinksOnEveryScreenOpenTheirPages(t *testing.T) {
 	win.form.Address.SetText("https://example.com")
 	win.diagnose()
 	check("running")
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	check("report")
 	win.again()
-	h.runs[1].done(flow.Process{Code: 2, Printed: []byte("certdoctor: not a URL")})
+	h.runs[1].done(child.Process{Code: 2, Printed: []byte("certdoctor: not a URL")})
 	if win.flow.Phase() != flow.Troubled {
 		t.Fatalf("a refusal left the window on %d", win.flow.Phase())
 	}

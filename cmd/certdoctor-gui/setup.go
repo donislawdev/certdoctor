@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/lang"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/consent"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
 	"github.com/donislawdev/certdoctor/internal/gui/settings"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -21,6 +22,9 @@ import (
 // to.
 type setup struct {
 	keep *settings.Keeping
+	// consent is the file with what AI assistants may do on this account
+	// (ADR195), which the certdoctor command reads and writes too.
+	consent consent.Store
 	// system is the language the window speaks when it follows the system.
 	system words.Language
 	scale  textScale
@@ -38,6 +42,7 @@ type setup struct {
 func setUp(a fyne.App, software bool, errOut io.Writer) setup {
 	s := setup{
 		keep:     settings.Open(settingsFileOf(a), a.Preferences().String(lastFolder)),
+		consent:  consentOf(),
 		system:   words.ForSystem(string(lang.SystemLocale())),
 		scale:    scaleFound(),
 		software: software,

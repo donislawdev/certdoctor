@@ -10,6 +10,8 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/adapter/consent"
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
@@ -59,7 +61,13 @@ func (m *inMemory) held(t *testing.T) settings.Settings {
 func testSetup() setup { return setupOver(&inMemory{}) }
 
 func setupOver(disk settings.Disk) setup {
-	return setup{keep: settings.Open(disk, ""), system: words.English}
+	return setup{keep: settings.Open(disk, ""), system: words.English, consent: consentNowhere()}
+}
+
+// consentNowhere is a file with what assistants may do that is not there and
+// cannot be written: a test about something else never reaches the real one.
+func consentNowhere() consent.Store {
+	return consent.At("", func(string, []byte) error { return errors.New("this test keeps no permission") }, func(string) bool { return false })
 }
 
 // onSettings is a window with its Settings screen shown, over a file in
@@ -179,14 +187,14 @@ func TestADefaultMovesTheFormThatStandsAtTheOldOne(t *testing.T) {
 // pointer and with the keyboard - and no longer once they are forgotten.
 func TestTheAddressesDiagnosedAreOfferedInTheField(t *testing.T) {
 	win, h, disk := onSettings(t)
-	run := func(address string, p flow.Process) {
+	run := func(address string, p child.Process) {
 		t.Helper()
 		win.back()
 		win.form.Address.SetText(address)
 		win.diagnose()
 		h.runs[len(h.runs)-1].done(p)
 	}
-	good := flow.Process{Out: exampleReport(t), Code: 4}
+	good := child.Process{Out: exampleReport(t), Code: 4}
 	run("https://first.example", good)
 	if win.form.Recent != nil || len(win.keep.Addresses) != 0 {
 		t.Fatal("an address was kept before anybody asked for it")
@@ -194,7 +202,7 @@ func TestTheAddressesDiagnosedAreOfferedInTheField(t *testing.T) {
 
 	win.settings.view.KeepAddresses.SetChecked(true)
 	run("https://jdoe:secret@second.example:8443/path?q=1", good)
-	run("https://trouble.example", flow.Process{Missing: true})
+	run("https://trouble.example", child.Process{Missing: true})
 	run("https://third.example", good)
 	if got := disk.held(t).Addresses; len(got) != 2 || got[0] != "https://third.example" {
 		t.Fatalf("the file holds the addresses %q", got)

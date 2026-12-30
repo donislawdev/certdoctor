@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
@@ -56,23 +57,23 @@ func toolDocument(t *testing.T, version, tool string) []byte {
 func TestEveryEndingOfAToolsRunIsToldApart(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		p    Process
+		p    child.Process
 		want string // "answer", "refusal: <words>", "problem: <title>" or "nothing"
 	}{
-		{"an answer", Process{Out: toolDocument(t, "0.1.0", "jwt")}, "answer"},
-		{"a refusal", Process{Code: 3, Printed: []byte("certdoctor: the token has 2 part(s) separated by dots\n")},
+		{"an answer", child.Process{Out: toolDocument(t, "0.1.0", "jwt")}, "answer"},
+		{"a refusal", child.Process{Code: 3, Printed: []byte("certdoctor: the token has 2 part(s) separated by dots\n")},
 			"refusal: The token has 2 part(s) separated by dots."},
-		{"a refusal that says nothing", Process{Code: 3}, "problem: " + words.T(words.ToolCrashedTitle)},
-		{"the program missing", Process{Missing: true, Program: "certdoctor"}, "problem: " + words.T(words.MissingTitle)},
-		{"the program not started", Process{StartFailed: errors.New("denied")}, "problem: " + words.T(words.NotStartedTitle)},
-		{"past its time", Process{Stopped: context.DeadlineExceeded}, "problem: " + words.T(words.ToolOverranTitle)},
-		{"ended by Clear", Process{Stopped: context.Canceled}, "nothing"},
-		{"a crash", Process{Code: 1, Printed: []byte("panic: boom")}, "problem: " + words.T(words.ToolCrashedTitle)},
-		{"a usage error", Process{Code: 2}, "problem: " + words.T(words.ToolCrashedTitle)},
-		{"too long", Process{Out: []byte("{"), OutTooLong: true}, "problem: " + words.T(words.ToolUnreadableTitle)},
-		{"not a document", Process{Out: []byte(`{"schema_version":"1.0"}`)}, "problem: " + words.T(words.ToolUnreadableTitle)},
-		{"another version", Process{Out: toolDocument(t, "0.2.0", "jwt")}, "problem: " + words.T(words.VersionTitle)},
-		{"another tool", Process{Out: toolDocument(t, "0.1.0", "pem")}, "problem: " + words.T(words.ToolUnreadableTitle)},
+		{"a refusal that says nothing", child.Process{Code: 3}, "problem: " + words.T(words.ToolCrashedTitle)},
+		{"the program missing", child.Process{Missing: true, Program: "certdoctor"}, "problem: " + words.T(words.MissingTitle)},
+		{"the program not started", child.Process{StartFailed: errors.New("denied")}, "problem: " + words.T(words.NotStartedTitle)},
+		{"past its time", child.Process{Stopped: context.DeadlineExceeded}, "problem: " + words.T(words.ToolOverranTitle)},
+		{"ended by Clear", child.Process{Stopped: context.Canceled}, "nothing"},
+		{"a crash", child.Process{Code: 1, Printed: []byte("panic: boom")}, "problem: " + words.T(words.ToolCrashedTitle)},
+		{"a usage error", child.Process{Code: 2}, "problem: " + words.T(words.ToolCrashedTitle)},
+		{"too long", child.Process{Out: []byte("{"), OutTooLong: true}, "problem: " + words.T(words.ToolUnreadableTitle)},
+		{"not a document", child.Process{Out: []byte(`{"schema_version":"1.0"}`)}, "problem: " + words.T(words.ToolUnreadableTitle)},
+		{"another version", child.Process{Out: toolDocument(t, "0.2.0", "jwt")}, "problem: " + words.T(words.VersionTitle)},
+		{"another tool", child.Process{Out: toolDocument(t, "0.1.0", "pem")}, "problem: " + words.T(words.ToolUnreadableTitle)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := JudgeTool("jwt", c.p, "0.1.0")

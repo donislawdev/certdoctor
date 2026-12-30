@@ -100,6 +100,20 @@ func TestAnAccountInAPathIsNotAHost(t *testing.T) {
 	}
 }
 
+// TestAnErrorKeepsItsAddressesAndLosesTheAccount: a text that is no report is
+// masked in its paths alone, in either mode.
+func TestAnErrorKeepsItsAddressesAndLosesTheAccount(t *testing.T) {
+	const said = "/home/bob/certdoctor is not there, and /data/people/bobby is. Give an address such as https://example.com"
+	// The home folder of the account is masked before the folders every system
+	// has, so its name is the first one.
+	const want = "/home/[name-2]/certdoctor is not there, and /data/people/[name-1] is. Give an address such as https://example.com"
+	for _, mode := range []Mode{Credentials, Everything} {
+		if got := New(mode, Home("/data/people/bobby")).Accounts(said); got != want {
+			t.Errorf("mode %v: %q", mode, got)
+		}
+	}
+}
+
 // controlAccount is the account of the control run, as controlSecret is its
 // secret.
 const controlAccount = "CONTROLACCOUNT"

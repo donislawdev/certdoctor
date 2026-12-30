@@ -9,6 +9,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 )
@@ -33,7 +34,7 @@ import (
 // thread.go: "Developers should use this only from within goroutines they have
 // created"). The goroutine ends when the run does: port.Run returns when the
 // process has ended, and ctx is how the window ends it sooner.
-func waitFor(ctx context.Context, port flow.Port, args []string, input []byte, done func(flow.Process)) {
+func waitFor(ctx context.Context, port flow.Port, args []string, input []byte, done func(child.Process)) {
 	go func() {
 		answer := port.Run(ctx, args, input)
 		fyne.Do(func() { done(answer) })

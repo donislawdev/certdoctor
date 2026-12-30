@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
@@ -30,7 +31,7 @@ type window struct {
 	port    flow.Port
 	// wait runs a request beside the toolkit's loop and hands its answer back
 	// on the loop - waitFor in the program, a call in place in a test.
-	wait func(ctx context.Context, port flow.Port, args []string, input []byte, done func(flow.Process))
+	wait func(ctx context.Context, port flow.Port, args []string, input []byte, done func(child.Process))
 	now  func() time.Time
 	// present says whether a file stands at a path - the question Save report
 	// asks before it replaces one (saving.go in the program).
@@ -75,8 +76,8 @@ type window struct {
 	// The save dialog while it stands over the report - Save report's, or the
 	// authority's certificate's.
 	saving *saveDialog
-	// ticket is the text for a ticket being made, or nil (ticket.go).
-	ticket *ticketText
+	// copying is the text being made for the clipboard, or nil (ticket.go).
+	copying *copying
 
 	// place is the place of the window shown (screens.Places), and diagnosis
 	// the screen of a diagnosis as it was last left - kept while another place
@@ -141,7 +142,7 @@ func (win *window) recent() {
 // keeps is written. Asked twice, it does nothing the second time.
 func (win *window) closed() {
 	win.quiet()
-	win.leaveTicket()
+	win.leaveCopying()
 	win.tools.end()
 	if win.saving != nil {
 		win.saving.end()
@@ -167,7 +168,7 @@ func (win *window) ready() {
 // comes through here, so no screen's GitHub or Donate is left pressing
 // nothing.
 func (win *window) show(o fyne.CanvasObject, links []screens.Link, tabs *parts.Tabs, place int) {
-	win.leaveTicket()
+	win.leaveCopying()
 	win.lead(links)
 	win.steer(tabs, place)
 	win.w.SetContent(parts.AtLeast(look.WindowMinWidth, look.WindowMinHeight, o))
@@ -217,7 +218,7 @@ func (win *window) again() { win.begin(win.flow.Again(win.now())) }
 
 // begin shows the running screen and hands the run to the command line. The
 // run ends at its deadline when it has one: the window's own, after the
-// limit and flow.Grace, for a program beside it that does not end.
+// limit and child.Grace, for a program beside it that does not end.
 func (win *window) begin(run flow.Run) {
 	ctx, stop := win.contextFor(run)
 	win.stop = stop
@@ -227,7 +228,7 @@ func (win *window) begin(run flow.Run) {
 	// TickAnimations) - and what it sets changes once a second.
 	win.clock = &fyne.Animation{Duration: time.Second, RepeatCount: fyne.AnimationRepeatForever, Tick: func(float32) { win.tick() }}
 	win.clock.Start()
-	win.wait(ctx, win.port, run.Args, nil, func(p flow.Process) { win.finish(run.ID, p) })
+	win.wait(ctx, win.port, run.Args, nil, func(p child.Process) { win.finish(run.ID, p) })
 }
 
 // showRunning shows the run under way, with the time it has taken.
@@ -247,7 +248,7 @@ func (win *window) tick() {
 
 // finish shows what came of run id: its report, or the trouble that stood in
 // the way. The answer of a run that is no longer the one running is dropped.
-func (win *window) finish(id int, p flow.Process) {
+func (win *window) finish(id int, p child.Process) {
 	if !win.flow.Finish(id, p) {
 		return
 	}

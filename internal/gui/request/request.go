@@ -56,11 +56,6 @@ var Offered = []Option{
 	{Switch: "redact", Label: words.OptRedact, Hint: words.OptRedactHint},
 }
 
-// MaxReport is the largest saved report the command line reads with --from,
-// so the window keeps no more of a run's output than Save report can hand
-// back to it.
-const MaxReport = switches.MaxReport
-
 // Command is the command line's name as a person types it, as it puts it
 // before every line it prints on stderr, and as the start of the name a saved
 // report is offered under. Not the product's name, which the window shows from

@@ -182,8 +182,10 @@ func liveEnvironment() environment {
 		openFile: liveFiles,
 		stdin:    liveStandardInput,
 		keys:     liveKeys,
-		home:     homeDirectory(),
-		platform: livePlatform(),
+		// What an AI assistant may do here, and how it is served - ADR195.
+		assistants: liveAssistants,
+		home:       homeDirectory(),
+		platform:   livePlatform(),
 		// Read from the process token on Windows and from the effective user id
 		// elsewhere, by identifier and never by the name of a group. A question
 		// that fails comes back unknown, and the report says so.

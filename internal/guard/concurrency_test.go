@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// THERE ARE FOUR LISTS BELOW AND THEY GET NARROWER, WHICH IS THE POINT. The
-// first switches this guard off for a whole file. The other three switch off a
-// single question each, and everything they do NOT excuse stays reported for
-// ever by the same walk that covers every other file. Each has a canary of its
-// own, because a list nobody checks is a hole rather than an exemption.
+// THE FIRST LIST BELOW SWITCHES THIS GUARD OFF FOR A WHOLE FILE, AND EVERY
+// OTHER ONE SWITCHES OFF THE QUESTIONS IT NAMES. Everything a list does NOT
+// excuse stays reported for ever by the same walk that covers every other file.
+// Each has a canary of its own, because a list nobody checks is a hole rather
+// than an exemption.
 //
 // THE LISTS ARE NAMED RATHER THAN NUMBERED, AND THAT IS A LESSON PAID FOR -
 // ADR77. Two earlier records called the sandbox list "the fifth", counted across
@@ -211,6 +211,78 @@ var signalAllowlist = map[string]bool{
 	// will not finish has no way out but kill - measured in golang:1.27-alpine,
 	// three interrupts and the process still running.
 	"cmd/certdoctor/interrupt.go": true,
+}
+
+// serverAllowlist names the files of the server for AI assistants that read
+// requests, write answers and run a diagnosis in the background, and how many
+// goroutines each of them starts (ADR195, the owner's decision of 2026-12-29).
+//
+// IT EXCUSES EVERYTHING BUT sync/atomic, AND THAT IS WIDE, so what keeps it
+// honest is the other two halves of the entry. Each file does one job and is
+// small, and the count is of every goroutine it starts, written as a go
+// statement or as WaitGroup.Go, so a new one changes its count here and is
+// asked about first.
+//
+// WHY A SERVER CANNOT DO WITH LESS. It has to hear a cancel while a diagnosis
+// runs, so the run has a goroutine of its own. A read from standard input
+// cannot be called back, so the reading has one, and what it read is handed over
+// a channel that is waited on together with the end of the connection. A write
+// to an app that does not read waits for ever, so the writing has one too. None
+// of that is reachable from a diagnosis run by the command line: the server is
+// the only thing that imports these files.
+//
+// WHAT IT DOES NOT EXCUSE. No sync/atomic, because every number these files
+// share is already under the lock beside it, and a second way to share one is
+// how the two come apart.
+var serverAllowlist = map[string]int{
+	// The input read, a tool call, and the wait for the calls to stop.
+	"internal/mcp/protocol/serving.go": 3,
+	// The output written, one for the answers and one for the log.
+	"internal/mcp/protocol/sending.go": 1,
+	// A diagnosis, and the watch that it stays allowed while it runs. The locks
+	// of the job and of the kept reports are in this file too, so that no other
+	// file of the package has a reason to hold one.
+	"internal/mcp/jobs.go": 2,
+}
+
+// TestAServerFileSharesNothingThroughAtomics is the canary for the list above.
+// The fixture holds one go statement and every primitive there is, so with an
+// entry of one a single report must be left, and with an entry of two the count
+// is reported as well. A second fixture starts a goroutine through
+// WaitGroup.Go, which has to be counted like the statement.
+func TestAServerFileSharesNothingThroughAtomics(t *testing.T) {
+	const planted = "internal/adapter/probe/planted.go"
+	defer delete(serverAllowlist, planted)
+	reported := func(fixture string, allowed int) []string {
+		serverAllowlist[planted] = allowed
+		var details []string
+		for _, v := range checkConcurrencyContainment(tree{
+			modulePath: "github.com/donislawdev/certdoctor",
+			files:      []sourceFile{loadFixture(t, fixture, planted)},
+		}) {
+			details = append(details, v.Detail)
+		}
+		return details
+	}
+	if left := reported("concurrency_violation.go", 1); len(left) != 1 || !strings.Contains(left[0], `import of "sync/atomic"`) {
+		t.Errorf("a server file with its one goroutine was reported for %q, want sync/atomic alone", left)
+	}
+	if left := strings.Join(reported("concurrency_violation.go", 2), "\n"); !strings.Contains(left, "1 goroutine(s) where serverAllowlist allows 2") {
+		t.Errorf("an entry of two over one goroutine was reported for %q", left)
+	}
+	if left := reported("concurrency_waitgroup.go", 2); len(left) != 0 {
+		t.Errorf("a go statement and a WaitGroup.Go under an entry of two were reported for %q", left)
+	}
+	if left := strings.Join(reported("concurrency_waitgroup.go", 1), "\n"); !strings.Contains(left, "2 goroutine(s) where serverAllowlist allows 1") {
+		t.Errorf("a goroutine started through WaitGroup.Go was not counted: %q", left)
+	}
+}
+
+// startsAGoroutine is a call of a method named Go with one function handed to
+// it: sync.WaitGroup.Go, which is a go statement under another name.
+func startsAGoroutine(call *ast.CallExpr) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "Go" && len(call.Args) == 1
 }
 
 // TestALockOnlyFileMayHoldALockAndNothingElse is the canary for the narrow
@@ -413,7 +485,7 @@ func TestASandboxFileStartsAsManyGoroutinesAsItsEntrySays(t *testing.T) {
 	}
 }
 
-// TestEveryConcurrencyExemptionNamesAFileThatExists keeps the five lists from
+// TestEveryConcurrencyExemptionNamesAFileThatExists keeps the lists from
 // rotting.
 //
 // AN ENTRY POINTING AT A FILE NOBODY WROTE YET, OR AT ONE SINCE RENAMED, IS AN
@@ -442,6 +514,7 @@ func TestEveryConcurrencyExemptionNamesAFileThatExists(t *testing.T) {
 		{"fanOutAllowlist", fanOutAllowlist},
 		{"sandboxAllowlist", listed(sandboxAllowlist)},
 		{"signalAllowlist", signalAllowlist},
+		{"serverAllowlist", listed(serverAllowlist)},
 	} {
 		for entry := range list.entries {
 			if !present[entry] {
@@ -566,7 +639,7 @@ func checkConcurrencyContainment(tr tree) []Violation {
 			// A lock needs both halves of the standard library's answer; a fan-out
 			// needs a WaitGroup and nothing else, so sync/atomic stays reported
 			// there - ADR43.
-			if lockOnlyAllowlist[sf.rel] || (fanOutAllowlist[sf.rel] && imp.path == "sync") {
+			if lockOnlyAllowlist[sf.rel] || ((fanOutAllowlist[sf.rel] || serverAllowlist[sf.rel] > 0) && imp.path == "sync") {
 				continue
 			}
 			violations = append(violations, Violation{
@@ -574,6 +647,11 @@ func checkConcurrencyContainment(tr tree) []Violation {
 				Line:   imp.line,
 				Detail: "import of \"" + imp.path + "\" - concurrency lives in the orchestrator alone",
 			})
+		}
+
+		if allowed := serverAllowlist[sf.rel]; allowed > 0 {
+			violations = append(violations, serverGoroutines(sf, allowed)...)
+			continue
 		}
 
 		goStatements := 0
@@ -631,6 +709,33 @@ func checkConcurrencyContainment(tr tree) []Violation {
 		}
 	}
 	return sortViolations(violations)
+}
+
+// serverGoroutines holds a file of the server to the number of goroutines its
+// entry says. Its channels, selects and locks are what the entry excuses.
+func serverGoroutines(sf sourceFile, allowed int) []Violation {
+	started := 0
+	ast.Inspect(sf.file, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.GoStmt:
+			started++
+		case *ast.CallExpr:
+			if startsAGoroutine(node) {
+				started++
+			}
+		}
+		return true
+	})
+	if started == allowed {
+		return nil
+	}
+	return []Violation{{
+		File: sf.rel,
+		Line: 1,
+		Detail: fmt.Sprintf("%d goroutine(s) where serverAllowlist allows %d - each goroutine on that list "+
+			"is a decision of its own, so a new one changes its count there and is asked about first, and "+
+			"one taken away takes the count down with it", started, allowed),
+	}}
 }
 
 // cancellationWaits marks the receives and selects that do nothing but wait for

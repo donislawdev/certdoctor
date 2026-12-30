@@ -5,8 +5,8 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 )
 
 // TestAFieldRowCarriesItsStatusOnlyWhenItHasOne - a row of fields is a label
@@ -15,7 +15,7 @@ import (
 func TestAFieldRowCarriesItsStatusOnlyWhenItHasOne(t *testing.T) {
 	newApp(t)
 	table := Fields([]FieldRow{
-		{Label: "Expires", Value: "2026-11-12", Note: "3 hours ago", Status: model.Fail},
+		{Label: "Expires", Value: "2026-11-12", Note: "3 hours ago", Status: document.Fail},
 		{Label: "Type", Value: "JWT"},
 	}).(*fyne.Container)
 	judged, fact := table.Objects[0].(*fyne.Container), table.Objects[1].(*fyne.Container)

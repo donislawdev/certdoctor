@@ -57,6 +57,16 @@ func (q *folderQuestion) ask() {
 		})
 }
 
+// pressed is the button that asks: it puts the question, or stops the one that
+// waits.
+func (q *folderQuestion) pressed() {
+	if q.asking() {
+		q.stop()
+		return
+	}
+	q.ask()
+}
+
 // answered puts the folder chosen into the field and gives the keyboard back to
 // the button that asked, where it was. A question the system did not answer is
 // asked again in the toolkit's dialog, and a person who changed their mind

@@ -232,6 +232,14 @@ var fileReadAllowlist = map[string]bool{
 	// anybody's configuration reaches it, and no more than settings.MaxFile is
 	// read. A file of its own for the reason of the one above.
 	"cmd/certdoctor-gui/settingsfile.go": true,
+
+	// What a person allows AI assistants to do, added 2026-12-29 with ADR195:
+	// one file in the home folder, whose name the program gives and of which no
+	// more than assistants.MaxFile is read, and questions about the one folder a
+	// person typed in "certdoctor mcp allow save". Neither path comes from an
+	// assistant, and a path on another computer is refused before it is asked
+	// about.
+	"internal/adapter/consent/consent.go": true,
 }
 
 // fileReachingCalls are the standard library calls that make a path touch a

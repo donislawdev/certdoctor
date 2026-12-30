@@ -1,6 +1,8 @@
 // Package output puts a finished report at the path the user named - and, with
 // --save-ca, one certificate at a second path the user named (ADR166). The
-// window writes its own settings through it too (ADR187).
+// window writes its own settings through it too (ADR187), and the server for AI
+// assistants its two files: what a person allows them, and a report saved for
+// one into the folder that person named (ADR195).
 //
 // This is the only package in certdoctor allowed to create a file, and the
 // allowlist in the write guard names exactly one file inside it. That narrowness
@@ -11,7 +13,10 @@
 // Nothing here decides WHERE to write. The paths of a report and of a
 // certificate arrive from the command line, having been named explicitly by a
 // person, and the path of the settings from the window, which keeps them in the
-// folder the system gives it. There is no default path, no fallback directory
+// folder the system gives it. The path of what assistants may do comes from
+// internal/adapter/consent, in the home folder, and a report saved for one from
+// the server, in the folder a person opened to it. There is no default path, no
+// fallback directory
 // and no temporary file anywhere except beside the destination.
 //
 // THE SETTINGS ARE WRITTEN HERE RATHER THAN BY THE WINDOW so that there is one
@@ -56,6 +61,14 @@ const certificatePermissions = 0o644
 // are in, which are theirs.
 const settingsPermissions = 0o600
 
+// permissionPermissions is what the file saying what AI assistants may do is
+// created with, and permissionFolder the folder it is in. They are the person's
+// own, and nobody else on the machine has a reason to read them.
+const (
+	permissionPermissions = 0o600
+	permissionFolder      = 0o700
+)
+
 // destination is what differs between the kinds of file this package writes:
 // the noun in its messages, what to do instead of naming a directory or
 // a device, the temporary name, and the mode.
@@ -89,6 +102,13 @@ var (
 		temporary:    ".certdoctor-settings-*",
 		mode:         settingsPermissions,
 	}
+	permissionDestination = destination{
+		what:         "permission for AI assistants",
+		forDirectory: "Move that directory away and the permission can be kept again",
+		forDevice:    "Move it away and the permission can be kept again",
+		temporary:    ".certdoctor-assistants-*",
+		mode:         permissionPermissions,
+	}
 )
 
 // WriteFile puts data at path, atomically.
@@ -120,6 +140,59 @@ func WriteSettings(path string, data []byte) error {
 		return err
 	}
 	return writeAndRenameAs(path, data, settingsDestination)
+}
+
+// WritePermission puts what a person allows AI assistants at path, atomically,
+// over what was allowed before (ADR195). The folder it is in is made the first
+// time, and only that one: a home folder that is not there is not made up.
+func WritePermission(path string, data []byte) error {
+	if err := refuseDevice(path, permissionDestination); err != nil {
+		return err
+	}
+	folder := filepath.Dir(path)
+	if err := os.Mkdir(folder, permissionFolder); err != nil && !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("making the folder %s: %w", folder, err)
+	}
+	return writeAndRenameAs(path, data, permissionDestination)
+}
+
+// ErrTaken is a new file whose name something already has.
+var ErrTaken = errors.New("something is already there, and nothing is ever written over it")
+
+// WriteNew puts data at a path where nothing is yet, whole or not at all, and
+// never over anything (ADR195 decision 3). It is for a file whose name an AI
+// assistant chose: a person who names a report with --out means that file, and
+// an assistant may be repeating what a page told it.
+//
+// THE NAME IS TAKEN FIRST AND FILLED AFTERWARDS. O_EXCL makes an empty file only
+// where there is none, in one step of the system, so two writers cannot both
+// find the name free - and a link standing there counts as something. The
+// report then replaces our own empty file by the same rename every other write
+// here ends with.
+func WriteNew(path string, data []byte) error {
+	reserved, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, reportPermissions)
+	if err != nil {
+		// Of a folder Windows mostly says that it exists and now and then that
+		// it is a folder (measured 2026-12-30), so what stands there is asked.
+		if _, nothing := os.Lstat(path); nothing == nil || errors.Is(err, fs.ErrExist) {
+			return ErrTaken
+		}
+		return fmt.Errorf("making the file %s: %w", path, err)
+	}
+	if err := errors.Join(reserved.Close(), writeAndRenameAs(path, data, reportDestination)); err != nil {
+		return errors.Join(err, removeReserved(path))
+	}
+	return nil
+}
+
+// removeReserved takes our empty file away after a write that failed. One with
+// something in it is not ours any more, so it stays.
+func removeReserved(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 0 {
+		return nil
+	}
+	return removeTemporary(path)
 }
 
 // writeAndRename is the write itself, with the pre-flight refusal already done.

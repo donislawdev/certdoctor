@@ -104,14 +104,14 @@ func firstByteApart(a, b string) int {
 
 // savedDocuments are what --from will be handed: documents certdoctor wrote
 // with --json against three real sites, with every layer and a verdict worked
-// out from the rows. They are the window's fixtures - internal/gui/model/testdata
+// out from the rows. They are the window's fixtures - internal/document/testdata
 // says how they were made - and they are read from there rather than copied,
 // because a copy would be a second fixture that drifts from the first.
 func savedDocuments(t *testing.T) map[string][]byte {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join("..", "..", "gui", "model", "testdata", "*.json"))
+	paths, err := filepath.Glob(filepath.Join("..", "..", "document", "testdata", "*.json"))
 	if err != nil || len(paths) < 3 {
-		t.Fatalf("expected the three saved reports beside the window's model, found %d (%v)", len(paths), err)
+		t.Fatalf("expected the three saved reports beside the reader of the document, found %d (%v)", len(paths), err)
 	}
 	documents := map[string][]byte{}
 	for _, path := range paths {
@@ -220,7 +220,7 @@ func TestADocumentCertdoctorDidNotWriteIsRefusedWithTheReason(t *testing.T) {
 // Decode answers a report or a refusal and never panics, and a report it
 // accepts is one it accepts again once written.
 func FuzzDecodeEndsInAReportOrAReason(f *testing.F) {
-	paths, _ := filepath.Glob(filepath.Join("..", "..", "gui", "model", "testdata", "*.json"))
+	paths, _ := filepath.Glob(filepath.Join("..", "..", "document", "testdata", "*.json"))
 	for _, path := range paths {
 		if document, err := os.ReadFile(path); err == nil {
 			f.Add(document)

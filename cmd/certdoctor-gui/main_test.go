@@ -10,7 +10,7 @@ import (
 // window itself (childWindow - see TestAWindowWithNoDisplayIsRefusedRatherThanLeftWaiting),
 // a second process that reports what it was started with (childAgain - see
 // TestASecondStartHandsOverTheFlagTheDriverAndTheCode), or, for
-// TestTheCommandLineBesideTheWindowIsRun, a window that runs the command line
+// TestARunFromTheWindowHasTheAccountsVariables, a window that runs the command line
 // beside it (childPort) and the command line it runs (childCommandLine), or a
 // process that asks for a library by name, without and with the search
 // narrowed (childLibrary and childLibrarySearched - see
@@ -50,7 +50,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(childStartedWrong)
 	case childCommandLine:
-		os.Exit(actAsCommandLine(os.Args[1:]))
+		os.Exit(actAsCommandLine())
 	case childPort:
 		os.Exit(actAsWindow(os.Args[1:]))
 	case childLibrary:

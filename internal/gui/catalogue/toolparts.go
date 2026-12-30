@@ -5,8 +5,8 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -45,11 +45,11 @@ func toolList() fyne.CanvasObject {
 // of code with a line longer than the card, and a paragraph.
 func toolAnswer() fyne.CanvasObject {
 	var checks []fyne.CanvasObject
-	for _, s := range []model.Status{model.Fail, model.Warn, model.Unknown, model.Pass} {
+	for _, s := range []document.Status{document.Fail, document.Warn, document.Unknown, document.Pass} {
 		checks = append(checks, parts.Check(s, words.T(words.CatSampleLong)))
 	}
 	fields := parts.Fields([]parts.FieldRow{
-		{Label: "Expires (exp)", Value: "2026-11-12 09:00:00 UTC", Note: "3 hours ago", Status: model.Fail},
+		{Label: "Expires (exp)", Value: "2026-11-12 09:00:00 UTC", Note: "3 hours ago", Status: document.Fail},
 		{Label: "Issued (iat)", Value: "2026-11-12 08:00:00 UTC", Note: "4 hours ago"},
 		{Label: "Key ID", Value: "projects/qa-env/locations/global/keyRings/signing/cryptoKeys/jwt-signer/cryptoKeyVersions/7"},
 		{Label: words.T(words.CatSampleLong), Value: words.T(words.CatSampleLong)},

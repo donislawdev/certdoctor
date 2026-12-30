@@ -38,11 +38,16 @@ var execAllowlist = map[string]bool{
 	// would be one rule in two places, which is the measured shape of OBS50.
 	"internal/adapter/probe/exec.go": true,
 	// The window's one place (ADR125 point 7, announced in ADR121): the window
-	// started again for the software renderer, and the command line it is to
-	// run. What it starts is decided in the file itself rather than handed in,
-	// so unlike the entry above it is also held to the spawns it may make -
-	// spawnsAllowed in spawns_test.go.
+	// started again for the software renderer. What it starts is decided in the
+	// file itself rather than handed in, so unlike the entry above it is also
+	// held to the spawns it may make - spawnsAllowed in spawns_test.go.
 	"cmd/certdoctor-gui/processes.go": true,
+	// The command line as a process of its own, for the window (ADR121) and for
+	// the server for AI assistants (ADR195, decided by the owner 2026-12-29). It
+	// stood in the window's file until the server needed the same, and it is
+	// one place rather than one for each. Held to its one spawn like the entry
+	// above.
+	"internal/adapter/childprocess/childprocess.go": true,
 	// The command line's second place (ADR150, decided by the owner
 	// 2026-11-16): this program started again as the process a PAC file runs
 	// in, so that a built-in the sandbox cannot interrupt ends that process

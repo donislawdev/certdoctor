@@ -3,15 +3,15 @@ package catalogue
 import (
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // verdicts is the card a report opens with, on its own and with what changed
 // since the run before under its sentence.
-func verdicts(r model.Report) fyne.CanvasObject {
+func verdicts(r document.Report) fyne.CanvasObject {
 	return parts.Stack(look.GapCard, parts.Card(words.T(words.CatVerdict), nil, parts.Verdict(r, nil, nil)), changes(r))
 }
 
@@ -19,7 +19,7 @@ func verdicts(r model.Report) fyne.CanvasObject {
 // with a hint and without one, its entry in the list of layers in every state,
 // and a row for every answer a thing can have had and have - one of them the
 // widest there is, beside a path that does not fit its line.
-func changes(r model.Report) fyne.CanvasObject {
+func changes(r document.Report) fyne.CanvasObject {
 	const file = `C:\Users\jdoe\AppData\Local\Programs\A program with a long name\releases\27.0.1.0.3\bin\python.exe`
 	entry := func(name words.Key, line string, chosen bool, s parts.State) fyne.CanvasObject {
 		return parts.Width(look.RailWidth, labelled(name, parts.ChangedEntry(line, chosen).Pin(s)))
@@ -41,10 +41,10 @@ func changes(r model.Report) fyne.CanvasObject {
 			entry(words.CatLongLabel, words.T(words.CatSampleLong), false, parts.Rest)),
 		parts.Stack(look.GapRow,
 			parts.ChangeHead(), parts.Rule(),
-			parts.ChangeRow(parts.StatusSide(model.Fail), parts.StatusSide(model.Pass), parts.Text(parts.Strong, r.Layers[5].Name)), parts.Rule(),
-			parts.ChangeRow(parts.StatusSide(model.Unknown), parts.StatusSide(model.Warn), parts.Text(parts.Strong, r.Layers[2].Name)), parts.Rule(),
-			parts.ChangeRow(parts.TrustSide(model.TrustNo, false), parts.TrustSide(model.TrustYes, false), about("java", file)), parts.Rule(),
-			parts.ChangeRow(parts.TrustSide(model.TrustNotAssessed, false), parts.TrustSide(model.TrustUnchecked, false), about("git", file)), parts.Rule(),
-			parts.ChangeRow(parts.TrustSide(model.TrustYes, true), parts.TrustSide(model.TrustYes, false), about("python", file))),
+			parts.ChangeRow(parts.StatusSide(document.Fail), parts.StatusSide(document.Pass), parts.Text(parts.Strong, r.Layers[5].Name)), parts.Rule(),
+			parts.ChangeRow(parts.StatusSide(document.Unknown), parts.StatusSide(document.Warn), parts.Text(parts.Strong, r.Layers[2].Name)), parts.Rule(),
+			parts.ChangeRow(parts.TrustSide(document.TrustNo, false), parts.TrustSide(document.TrustYes, false), about("java", file)), parts.Rule(),
+			parts.ChangeRow(parts.TrustSide(document.TrustNotAssessed, false), parts.TrustSide(document.TrustUnchecked, false), about("git", file)), parts.Rule(),
+			parts.ChangeRow(parts.TrustSide(document.TrustYes, true), parts.TrustSide(document.TrustYes, false), about("python", file))),
 	))
 }

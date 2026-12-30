@@ -64,7 +64,7 @@ const (
 
 var settings = map[Key]string{
 	SettingsTitle: "Settings",
-	SettingsLead:  "They change this window only - the certdoctor command does not read them. A change applies at once, so there is nothing to save.",
+	SettingsLead:  "They change this window only, all but what you allow AI assistants, which the certdoctor command reads too. A change applies at once, so there is nothing to save.",
 
 	SettingsWindowCard:     "Window",
 	SettingsLanguage:       "Language",
@@ -93,7 +93,7 @@ var settings = map[Key]string{
 	SettingsAddressesKeep: "Suggest the last %d addresses I diagnosed",
 	SettingsAddressesHint: "\"Recent\" in the address field on Diagnose lists them. Only the scheme, the host and the port are kept, never a path or a password. Turning this off erases them.",
 	SettingsKeptIn:        "Settings file",
-	SettingsKeptInHint:    "Everything on this screen is in this one file, with the folder you last saved to and the size of the window.",
+	SettingsKeptInHint:    "This one file holds everything on this screen except what AI assistants may do. The folder you last saved to and the size of the window are in it too.",
 	SettingsForget:        "Forget",
 	SettingsForgetHint:    "Erases the addresses, the last folder and the size of the window. Everything you set on this screen stays.",
 	SettingsForgotten:     "Erased. The window starts remembering again with the next report, and its size from the next start.",

@@ -12,6 +12,7 @@ import (
 
 	"fyne.io/fyne/v2/test"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/chooser"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
@@ -27,14 +28,14 @@ type heldRun struct {
 	ctx   context.Context
 	args  []string
 	input []byte
-	done  func(flow.Process)
+	done  func(child.Process)
 }
 
-func (h *held) wait(ctx context.Context, _ flow.Port, args []string, input []byte, done func(flow.Process)) {
+func (h *held) wait(ctx context.Context, _ flow.Port, args []string, input []byte, done func(child.Process)) {
 	h.runs = append(h.runs, heldRun{ctx, args, input, done})
 }
 
-func (h *held) Run(context.Context, []string, []byte) flow.Process { return flow.Process{} }
+func (h *held) Run(context.Context, []string, []byte) child.Process { return child.Process{} }
 
 // testWindow is the window wired over a held port, with a clock the test moves
 // and no disk: a file is present only when the test says so.
@@ -65,11 +66,11 @@ func endsIn(ctx context.Context, want time.Duration) bool {
 	return ok && ctx.Err() == nil && left <= want && left > want-10*time.Second
 }
 
-// exampleReport is the example.com report of model's test data - 0.1.0,
+// exampleReport is the example.com report of the document package's test data - 0.1.0,
 // schema 2.5, exit code 4, a verdict about L5.
 func exampleReport(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "gui", "model", "testdata", "example-com.json"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "document", "testdata", "example-com.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +116,8 @@ func TestARunGoesFromTheFormToItsReportAndBack(t *testing.T) {
 	if want := []string{"--json", "--", "https://example.com"}; !slices.Equal(h.runs[0].args, want) {
 		t.Errorf("the run was asked %q, want %q", h.runs[0].args, want)
 	}
-	if !endsIn(h.runs[0].ctx, 60*time.Second+flow.Grace) {
-		t.Errorf("a run with the default limit does not end %v from now", 60*time.Second+flow.Grace)
+	if !endsIn(h.runs[0].ctx, 60*time.Second+child.Grace) {
+		t.Errorf("a run with the default limit does not end %v from now", 60*time.Second+child.Grace)
 	}
 	win.form.Diagnose.OnTapped()
 	if len(h.runs) != 1 {
@@ -128,7 +129,7 @@ func TestARunGoesFromTheFormToItsReportAndBack(t *testing.T) {
 		t.Errorf("the running screen says %q", got)
 	}
 
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	if win.flow.Phase() != flow.Reported || win.clock != nil || h.runs[0].ctx.Err() == nil {
 		t.Fatalf("the answer left the window on %d, the clock %v, the run's context %v", win.flow.Phase(), win.clock, h.runs[0].ctx.Err())
 	}
@@ -140,7 +141,7 @@ func TestARunGoesFromTheFormToItsReportAndBack(t *testing.T) {
 	if len(h.runs) != 2 || !slices.Equal(h.runs[1].args, h.runs[0].args) || win.flow.Phase() != flow.Running {
 		t.Fatalf("Run again started %d run(s) with %q", len(h.runs), h.runs[len(h.runs)-1].args)
 	}
-	h.runs[1].done(flow.Process{Code: 2, Printed: []byte("certdoctor: not a URL")})
+	h.runs[1].done(child.Process{Code: 2, Printed: []byte("certdoctor: not a URL")})
 	if win.flow.Phase() != flow.Troubled {
 		t.Fatalf("a refusal left the window on %d", win.flow.Phase())
 	}
@@ -164,7 +165,7 @@ func TestCancelLeavesTheRunAndDropsItsAnswer(t *testing.T) {
 	if win.flow.Phase() != flow.Starting || h.runs[0].ctx.Err() == nil || win.clock != nil {
 		t.Fatalf("Cancel left the window on %d with the run's context %v", win.flow.Phase(), h.runs[0].ctx.Err())
 	}
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	if win.flow.Phase() != flow.Starting {
 		t.Errorf("the answer of a cancelled run was drawn: the window is on %d", win.flow.Phase())
 	}

@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 	"github.com/donislawdev/certdoctor/internal/tool/spec"
@@ -62,7 +63,7 @@ type ToolAnswer struct {
 
 // JudgeTool reads what the run of the tool id left behind, for the window of
 // version.
-func JudgeTool(id string, p Process, version string) ToolAnswer {
+func JudgeTool(id string, p child.Process, version string) ToolAnswer {
 	problem := func(title, what, todo string) ToolAnswer {
 		return ToolAnswer{Problem: &Sentences{Title: title, What: what, Todo: todo,
 			Printed: excerpt(p.Printed, p.PrintedTooLong)}}
@@ -86,7 +87,7 @@ func JudgeTool(id string, p Process, version string) ToolAnswer {
 		return problem(words.T(words.ToolCrashedTitle), fmt.Sprintf(words.T(words.ToolCrashedWhat), p.Code), todo)
 	case p.OutTooLong:
 		return problem(words.T(words.ToolUnreadableTitle),
-			fmt.Sprintf(words.T(words.UnreadableLong), MaxDocument>>20), todo)
+			fmt.Sprintf(words.T(words.UnreadableLong), child.MaxDocument>>20), todo)
 	}
 	return readToolDocument(id, p.Out, version, problem, todo)
 }

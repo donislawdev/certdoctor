@@ -10,11 +10,17 @@ This file records only what a person would notice by running the program. Intern
 
 ### Added
 
+- **AI assistants can use Cert Doctor.** `certdoctor mcp` is an MCP server for Claude, VS Code with
+  Copilot, Codex, Gemini and other apps on your computer: they can run a diagnosis, read the report,
+  show you the command for your program, check again afterwards, compare reports and decode
+  certificates and tokens. It is off until you turn it on, with `certdoctor mcp allow` or under
+  **AI assistants** on the **Settings** tab. There you also choose the hosts, whether names are masked and
+  the one folder where they may save. `certdoctor mcp config` prints what to add to your app.
 - A new icon: the seal of a certificate with a bean on it, under a bandage.
 - The window has a **Settings** tab: the language, the size of the text, whether the window opens at
   the size you left it, what every diagnosis starts with (the PAC script, the time limits and
-  masking) and the folder suggested for reports. A change applies at once. The settings belong to the
-  window - the `certdoctor` command does not read them.
+  masking) and the folder suggested for reports. A change applies at once. These settings belong to
+  the window - the `certdoctor` command does not read them.
 - The window speaks Polish as well as English, and starts in the language of your system when it is
   one of the two. Reports and the answers of the tools stay in English.
 - **Run again** in the window says what changed since the run before: whether the result is another

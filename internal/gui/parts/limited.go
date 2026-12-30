@@ -139,6 +139,12 @@ func (n *FieldNote) Clear() {
 	n.show(Para(CaptionMuted, n.hint))
 }
 
+// Hint makes sentence the hint, and shows it.
+func (n *FieldNote) Hint(sentence string) {
+	n.hint = sentence
+	n.Clear()
+}
+
 // Refused says whether the note shows a refusal rather than the hint.
 func (n *FieldNote) Refused() bool { return n.refused }
 

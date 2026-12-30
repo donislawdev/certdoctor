@@ -1,6 +1,7 @@
 package output
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -321,5 +322,103 @@ func TestTheSettingsAreReplacedWholeOrLeftAlone(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 2 {
 		t.Errorf("the directory holds %v (%v), want the settings and the directory in the way", entries, err)
+	}
+}
+
+// TestWhatAssistantsMayDoIsKeptInAFolderOfItsOwn covers the fourth kind of
+// file: its folder is made the first time, only that one, and both are the
+// person's own.
+func TestWhatAssistantsMayDoIsKeptInAFolderOfItsOwn(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, ".certdoctor", "assistants.json")
+	for _, data := range []string{"one", "two"} {
+		if err := WritePermission(path, []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != data {
+			t.Fatalf("the file holds %q (%v), want %q", got, err, data)
+		}
+	}
+	if entries, err := os.ReadDir(filepath.Dir(path)); err != nil || len(entries) != 1 {
+		t.Errorf("the folder holds %v (%v), want the one file", entries, err)
+	}
+	if runtime.GOOS != "windows" {
+		for at, want := range map[string]os.FileMode{path: permissionPermissions, filepath.Dir(path): permissionFolder} {
+			if info, err := os.Stat(at); err != nil || info.Mode().Perm() != want {
+				t.Errorf("%s: %v, %v, want the mode %o", at, info, err, want)
+			}
+		}
+	}
+	nowhere := filepath.Join(home, "nothing there")
+	if err := WritePermission(filepath.Join(nowhere, ".certdoctor", "assistants.json"), nil); err == nil {
+		t.Error("a home folder that is not there was made up")
+	}
+	if _, err := os.Stat(nowhere); err == nil {
+		t.Error("a folder above the one of the file was made")
+	}
+	if err := WritePermission(home, nil); err == nil || !strings.Contains(err.Error(), "permission for AI assistants") {
+		t.Errorf("over a directory the permission is answered %v", err)
+	}
+}
+
+// TestANewFileIsNeverWrittenOverAnything is the promise behind a file whose name
+// an assistant chose: a file, an empty file, a folder and a link that leads
+// nowhere all stand where they stood.
+func TestANewFileIsNeverWrittenOverAnything(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "report.html")
+	if err := WriteNew(path, []byte("first")); err != nil {
+		t.Fatal(err)
+	}
+	empty, folder, link := filepath.Join(directory, "empty"), filepath.Join(directory, "folder"), filepath.Join(directory, "link")
+	if err := errors.Join(os.WriteFile(empty, nil, 0o600), os.Mkdir(folder, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	taken := []string{path, empty, folder}
+	if err := os.Symlink(filepath.Join(directory, "leads nowhere"), link); err == nil {
+		taken = append(taken, link)
+	}
+	before, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range taken {
+		if err := WriteNew(at, []byte("second")); !errors.Is(err, ErrTaken) {
+			t.Errorf("%s was answered %v, want that something is there", at, err)
+		}
+	}
+	after, err := os.ReadDir(directory)
+	if err != nil || len(after) != len(before) {
+		t.Errorf("the folder holds %v (%v), and held %v", after, err, before)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "first" {
+		t.Errorf("the first report now holds %q (%v)", got, err)
+	}
+	if got, err := os.ReadFile(empty); err != nil || len(got) != 0 {
+		t.Errorf("the empty file now holds %q (%v)", got, err)
+	}
+	if err := WriteNew(filepath.Join(directory, "nothing there", "report.html"), nil); err == nil || errors.Is(err, ErrTaken) {
+		t.Errorf("a folder that is not there was answered %v", err)
+	}
+}
+
+// TestANameTakenForAReportThatFailedIsGivenBack - our own empty file goes, and
+// one somebody filled in the meantime stays.
+func TestANameTakenForAReportThatFailedIsGivenBack(t *testing.T) {
+	directory := t.TempDir()
+	ours, theirs := filepath.Join(directory, "ours"), filepath.Join(directory, "theirs")
+	if err := errors.Join(os.WriteFile(ours, nil, 0o600), os.WriteFile(theirs, []byte("mine"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{ours, theirs, filepath.Join(directory, "never there")} {
+		if err := removeReserved(at); err != nil {
+			t.Errorf("%s: %v", at, err)
+		}
+	}
+	if _, err := os.Stat(ours); err == nil {
+		t.Error("the empty file taken for the report is still there")
+	}
+	if got, err := os.ReadFile(theirs); err != nil || string(got) != "mine" {
+		t.Errorf("a file with something in it now holds %q (%v)", got, err)
 	}
 }

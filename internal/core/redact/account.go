@@ -103,6 +103,12 @@ func Home(dir string) Sensitive {
 			`([\\/\s"'` + "`" + `;,:)]|[.!?](?:\s|$)|$)`)}
 }
 
+// Accounts masks the names of accounts in the paths in s and nothing else,
+// whatever the mode is. It is for a text that is no report: an error the server
+// for AI assistants hands on while the person asks for masked names (ADR195), in
+// which an example address has to stay an address.
+func (r *Redaction) Accounts(s string) string { return r.maskAccounts(s) }
+
 // maskAccounts replaces the name in every home a path goes through: this
 // account's own, and any other a machine's configuration names, which is as
 // personal.

@@ -58,8 +58,10 @@ var externalImportAllowlist = map[string]bool{
 	// The variables Windows keeps for the account, read from the registry before
 	// each run, so a setx command shows without opening the window again. The
 	// standard library cannot list the values of a key. The owner's decision
-	// (2026-12-24, ADR188), and registry_test.go holds the file to reading.
-	"cmd/certdoctor-gui/environment_windows.go": true,
+	// (2026-12-24, ADR188), and registry_test.go holds the file to reading. It was
+	// a file of the window until the server for assistants needed the same
+	// answer in the command line - the owner's decision (2026-12-29, ADR195).
+	"internal/adapter/account/account_windows.go": true,
 	// The system's own folder window, asked by the window when a person
 	// chooses where to save (ADR178, the owner's decision of 2026-12-22): on
 	// Windows through the same module's COM set-up and its lazy libraries from
@@ -84,9 +86,9 @@ var externalImportAllowlist = map[string]bool{
 // rule the comment above the list turns down.
 //
 // THE PLACES ARE THE PACKAGES THAT DRAW, NOT THE WINDOW AS A WHOLE, since
-// 2026-11-11. The pair named internal/gui/ until then, so flow, model, request,
-// words and fonts could have imported the toolkit and nothing would have
-// failed - and they are the half of the window that decides without it (GUI
+// 2026-11-11. The pair named internal/gui/ until then, so flow, request, words,
+// fonts and the reader of the document, which stood there then, could have
+// imported the toolkit and nothing would have failed - and they are the half of the window that decides without it (GUI
 // rule 15, ADR121): the run from the request to the answer, the document as the
 // window reads it, the sentences. Kept apart from the toolkit, they are tested
 // without a window. Each place has to import the toolkit, so the list cannot
@@ -173,7 +175,7 @@ func TestTheToolkitIsAllowedOnlyWhereItsPairSays(t *testing.T) {
 
 	// The half of the window that decides without the toolkit, and the window
 	// directory itself, which is no place of the pair.
-	for _, rel := range []string{"internal/gui/flow/planted.go", "internal/gui/model/planted.go", "internal/gui/planted.go"} {
+	for _, rel := range []string{"internal/gui/flow/planted.go", "internal/document/planted.go", "internal/gui/planted.go"} {
 		requireViolation(t, checkExternalImports(plantedTree(t, "imports_toolkit.go", rel)), "fyne.io/fyne/v2")
 	}
 

@@ -26,8 +26,9 @@
 package openssl
 
 import (
-	"fmt"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -67,6 +68,10 @@ func identityOf(path, printed string) build {
 	return b
 }
 
+// releaseNumbers is how a release begins. Digits alone, because the readers of
+// numbers in the standard library take a sign as well.
+var releaseNumbers = regexp.MustCompile(`^([0-9]+)\.([0-9]+)`)
+
 // release reads "OpenSSL 4.1.1 1 Dec 2026 (Library: ...)" as the name and the
 // first two numbers.
 func release(line string) (name string, major, minor int) {
@@ -74,7 +79,13 @@ func release(line string) (name string, major, minor int) {
 	if len(words) < 2 {
 		return "", 0, 0
 	}
-	if read, err := fmt.Sscanf(words[1], "%d.%d", &major, &minor); err != nil || read != 2 {
+	numbers := releaseNumbers.FindStringSubmatch(words[1])
+	if numbers == nil {
+		return words[0], 0, 0
+	}
+	major, tooLong := strconv.Atoi(numbers[1])
+	minor, tooLongToo := strconv.Atoi(numbers[2])
+	if tooLong != nil || tooLongToo != nil {
 		return words[0], 0, 0
 	}
 	return words[0], major, minor

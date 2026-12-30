@@ -21,7 +21,7 @@ import (
 // schemaSides are the two declarations, as file and constant.
 var schemaSides = [2]struct{ file, name string }{
 	{"internal/adapter/render/json.go", "SchemaVersion"},
-	{"internal/gui/model/model.go", "SchemaVersion"},
+	{"internal/document/document.go", "SchemaVersion"},
 }
 
 // TestTheWindowReadsTheSchemaTheCommandLineWrites compares the two.
@@ -61,8 +61,8 @@ func TestTheWindowLeadsToTheRepositoryTheSBOMNames(t *testing.T) {
 // otherwise leave the window with two dozen rows of it, and a renamed source
 // would leave it setting nothing apart.
 var notSetSides = [][2]struct{ file, name string }{
-	{{"internal/core/report/notset.go", "notSetWords"}, {"internal/gui/model/model.go", "notSetWords"}},
-	{{"internal/core/report/finding.go", "SourceDefault"}, {"internal/gui/model/model.go", "sourceDefault"}},
+	{{"internal/core/report/notset.go", "notSetWords"}, {"internal/document/document.go", "notSetWords"}},
+	{{"internal/core/report/finding.go", "SourceDefault"}, {"internal/document/document.go", "sourceDefault"}},
 }
 
 // THE WINDOW SORTS THE PROGRAMS BY THE REPORT'S OWN WORDS (ADR191). It tells a
@@ -81,7 +81,7 @@ var programSides = [][2]struct{ file, name string }{
 
 const (
 	programRoute   = "internal/core/report/program_route.go"
-	windowPrograms = "internal/gui/model/programs.go"
+	windowPrograms = "internal/document/programs.go"
 )
 
 // TestTheWindowSortsTheProgramsByTheReportsWords compares each pair.
@@ -112,9 +112,9 @@ func TestTheWindowSetsApartTheVariablesTheReportSetsApart(t *testing.T) {
 // stand-in renamed in the report would leave the button off every report that
 // needs it, and a reworded note would leave a failed save said as saved.
 var authoritySides = [][2]struct{ file, name string }{
-	{{"internal/core/trust/machine.go", "certificatePlaceholder"}, {"internal/gui/model/model.go", "certificatePlaceholder"}},
-	{{"internal/core/trust/savedca.go", "UnsavedPrefix"}, {"internal/gui/model/model.go", "unsavedPrefix"}},
-	{{"internal/core/layer/layer.go", "TrustMatrix"}, {"internal/gui/model/model.go", "trustLayer"}},
+	{{"internal/core/trust/machine.go", "certificatePlaceholder"}, {"internal/document/document.go", "certificatePlaceholder"}},
+	{{"internal/core/trust/savedca.go", "UnsavedPrefix"}, {"internal/document/document.go", "unsavedPrefix"}},
+	{{"internal/core/layer/layer.go", "TrustMatrix"}, {"internal/document/document.go", "trustLayer"}},
 }
 
 // TestTheWindowOffersTheCertificateByTheReportsMarks compares each pair.
@@ -134,8 +134,8 @@ func TestTheWindowOffersTheCertificateByTheReportsMarks(t *testing.T) {
 // check one. A command that opened another way in the report would leave that
 // sentence out, and "nothing changed" would read as "the command did not work".
 var variableSides = [][2]struct{ file, name string }{
-	{{"internal/core/report/remediation.go", "SetForAccount"}, {"internal/gui/model/changes.go", "accountCommand"}},
-	{{"internal/core/report/remediation.go", "SetForShell"}, {"internal/gui/model/changes.go", "shellCommand"}},
+	{{"internal/core/report/remediation.go", "SetForAccount"}, {"internal/document/changes.go", "accountCommand"}},
+	{{"internal/core/report/remediation.go", "SetForShell"}, {"internal/document/changes.go", "shellCommand"}},
 }
 
 // TestTheWindowKnowsTheCommandsThatSetAVariable compares each pair.

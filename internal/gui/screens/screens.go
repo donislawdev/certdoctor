@@ -9,8 +9,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -121,7 +121,7 @@ type ReportView struct {
 
 	rail   *parts.Rail
 	shown  *fyne.Container
-	report model.Report
+	report document.Report
 	// pages is each layer's page in its own scroll, made the first time the
 	// layer is chosen and kept, so a command opened in one layer is still
 	// open, and the page still where it was scrolled to, on coming back.
@@ -132,7 +132,7 @@ type ReportView struct {
 	above fyne.CanvasObject
 	// changes is what differs from the run before, or nil for no such run. Its
 	// page is the one after the last layer's.
-	changes *model.Changes
+	changes *document.Changes
 }
 
 // Authority is what the report screen says about the authority's certificate
@@ -175,7 +175,7 @@ func (v *ReportView) page(i, open int) *parts.Scroll {
 }
 
 // trustAt is the first layer with a trust matrix, or -1.
-func trustAt(layers []model.Layer) int {
+func trustAt(layers []document.Layer) int {
 	for i, l := range layers {
 		if len(l.Stores) > 0 {
 			return i
@@ -185,7 +185,7 @@ func trustAt(layers []model.Layer) int {
 }
 
 // layerPage is a layer's page as the screen scrolls it.
-func layerPage(l model.Layer, open int, above fyne.CanvasObject) *parts.Scroll {
+func layerPage(l document.Layer, open int, above fyne.CanvasObject) *parts.Scroll {
 	return pageScroll(layerDetail(l, open, above))
 }
 
@@ -228,7 +228,7 @@ func AuthorityNote(a Authority) (fyne.CanvasObject, *parts.Button) {
 // takes the verdict, Save report and the list of layers off the screen as
 // soon as somebody reads down the trust matrix - seen on the window on
 // 2026-11-10.
-func Report(icon fyne.Resource, r model.Report, selected, open int, authority Authority, changes *model.Changes) (fyne.CanvasObject, *ReportView) {
+func Report(icon fyne.Resource, r document.Report, selected, open int, authority Authority, changes *document.Changes) (fyne.CanvasObject, *ReportView) {
 	v := &ReportView{
 		New:     parts.NewButton(parts.Quiet, words.T(words.NewTarget), theme.NavigateBackIcon(), nil),
 		Ticket:  parts.NewCopier(words.T(words.CopyTicket)),
@@ -262,7 +262,7 @@ func Report(icon fyne.Resource, r model.Report, selected, open int, authority Au
 
 // layerDetail is a layer's cards, with above at the top of its trust matrix
 // when there is something to say there, and the commands to run after it.
-func layerDetail(l model.Layer, open int, above fyne.CanvasObject) fyne.CanvasObject {
+func layerDetail(l document.Layer, open int, above fyne.CanvasObject) fyne.CanvasObject {
 	title := parts.Row(look.GapInline,
 		parts.Middle(parts.Text(parts.Heading, l.Name)),
 		parts.Middle(parts.Text(parts.BodyMuted, l.ID)),
@@ -322,10 +322,10 @@ func countOf(n int) fyne.CanvasObject {
 
 type group struct {
 	kind     string
-	findings []model.Finding
+	findings []document.Finding
 }
 
-func groups(findings []model.Finding) []group {
+func groups(findings []document.Finding) []group {
 	var out []group
 	at := map[string]int{}
 	for _, f := range findings {

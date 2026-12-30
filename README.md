@@ -88,6 +88,10 @@ staring at `PKIX path building failed` finds out it exists.
   [NO_PROXY tester](https://certdoctor.donislawdev.com/tools/no-proxy/) that shows which programs go
   through the proxy for an address. Each reads only what you give it and connects to nothing -
   `certdoctor tool` in a terminal, **Tools** in the window. More in [Tools](#tools) below.
+- **Work with your AI assistant** - Claude, VS Code with Copilot, Codex, Gemini and other apps that
+  use MCP servers can run a diagnosis, read the report and tell you in plain words what to run. It is off until you
+  turn it on, and you choose what they may do. More in
+  [With an AI assistant](#with-an-ai-assistant) below.
 
 <p align="center">
   <img src=".github/certdoctor-in-action.webp" width="860" alt="The Cert Doctor window diagnosing a website on Windows: the verdict on top, the layers on the left, then the trust matrix with every store on the machine trusting the site. Then the Tools tab, where the certificate decoder reads an expired self-signed certificate and the JWT decoder reads a token.">
@@ -587,6 +591,65 @@ what it was given is not something it can read.
 
 ---
 
+## With an AI assistant
+
+You can ask an AI app on your computer *"Why can git not reach https://git.corp.example?"* and have it
+answer from a real diagnosis instead of a guess. Cert Doctor comes with an MCP server - MCP, the Model
+Context Protocol, is how such apps use other programs. The assistant runs the diagnosis, reads the
+report, shows you the command for the program you use, and checks again after you ran it.
+
+**It is off until you turn it on.** Two steps:
+
+1. **Allow it.** In the window: **Settings**, then **AI assistants**. Or in a terminal:
+
+   ```bash
+   certdoctor mcp allow diagnose                          # any address
+   certdoctor mcp allow diagnose --only "*.corp.example"   # or only these hosts
+   ```
+
+2. **Add Cert Doctor to your app.** The same place in the window copies what the app needs. In a
+   terminal, name your app and follow what it prints:
+
+   ```bash
+   certdoctor mcp config               # lists the apps
+   certdoctor mcp config claude-code
+   ```
+
+   It knows Claude Desktop, Claude Code, VS Code, Codex, Gemini CLI, Grok Build, Kimi Code and Qwen
+   Code, and prints a general form for any other app. The app has to run on this computer: Cert Doctor
+   opens no port, so a chat in the browser cannot reach it.
+
+Then ask. In apps that list prompts there are five to start from, such as "Why does my program not
+connect?" and "Write a ticket for my IT department". An assistant can also:
+
+- run several addresses one after another, for all the servers a program needs
+- say which programs go through the proxy, and which trust stores refuse the server and why
+- compare two reports, after a fix or from two computers
+- decode a certificate, a signing request or a token, and test a `NO_PROXY` list, without connecting
+- save a report or a text for a ticket, once you give it a folder
+
+**What it may do is yours to decide**, and it counts from the assistant's next question:
+
+| You allow | Command |
+|---|---|
+| Nothing, which is how it starts | `certdoctor mcp deny` |
+| Decoding and reading reports, with no connection | `certdoctor mcp allow read` |
+| Diagnoses as well | `certdoctor mcp allow diagnose` |
+| Diagnoses, with host names and your account name masked | `certdoctor mcp allow diagnose --redact` |
+| Saving new files in one folder of yours, and opening reports in it | `certdoctor mcp allow save --folder <folder>` |
+
+`certdoctor mcp status` shows what is allowed now. Through Cert Doctor an assistant cannot change any
+of it, run a repair command or replace a file. An app with a terminal of its own may offer to run the
+command for you, and asks by its own rules. **What it reads, it sends to the company
+that runs it**, so look at [what a report contains](#your-report-contains-internal-data) first, and use
+`--redact` when host names must not leave.
+
+An app starts Cert Doctor with only a few of your environment variables, so proxy settings kept in
+variables may be missing. On Windows Cert Doctor reads your account's variables itself. On Linux and
+macOS the report says what may be missing, and you can name the variables in the app's settings.
+
+---
+
 ## Honest limits
 
 A tool that quietly fails to look at something is worse than one that says what it cannot do.
@@ -682,6 +745,10 @@ and the size. The `certdoctor` command never reads this file.
 Fyne, the toolkit the window is built with, creates that folder when the window starts, and an empty one
 of the same name in your user cache folder. Delete both when you remove the window.
 
+What you allow AI assistants is in a file of its own, `.certdoctor/assistants.json` in your home folder. It
+is written when you change that on the **Settings** tab or with `certdoctor mcp allow` and
+`certdoctor mcp deny`, and never by an assistant. Delete the folder and nothing is allowed again.
+
 The folder window that Choose opens belongs to your system, and the system may remember things about
 it. Windows, for one, notes the last folder and the size of that window for every program, in the
 registry. Cert Doctor neither reads nor writes that note.
@@ -725,8 +792,9 @@ asks for each of them. Security problems go through [SECURITY.md](SECURITY.md) i
 Copyright (C) 2026 DonislawDev. The project is built with an AI-assisted workflow.
 
 Released under the GNU General Public License, version 3. The full text is in [LICENSE](LICENSE). The
-binary also contains code by others - the Go runtime and five modules behind the PAC evaluator - and
-their notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). `certdoctor --license` prints
+binary also contains code by others - the Go runtime, five modules behind the PAC evaluator and, on
+Windows, a sixth that reads your account's variables - and their notices are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). `certdoctor --license` prints
 both from the binary. The window contains more - Fyne and the libraries it draws with, the Inter
 typeface, and on Windows the Mesa software renderer next to it - and its notices are in
 [THIRD-PARTY-NOTICES-GUI.md](THIRD-PARTY-NOTICES-GUI.md).

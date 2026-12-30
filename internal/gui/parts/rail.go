@@ -7,15 +7,15 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // RailItem is how one layer in the list down the side of the report is
 // drawn: its mark, its name, its status in words, and the first line of
 // what it found. chosen is the layer the page beside the list shows.
-func RailItem(l model.Layer, chosen bool, state State) fyne.CanvasObject {
+func RailItem(l document.Layer, chosen bool, state State) fyne.CanvasObject {
 	tone := ToneOf(l.Status)
 	sentence := l.Detail
 	if sentence == "" {
@@ -71,7 +71,7 @@ func railRow(chosen bool, state State, content fyne.CanvasObject) fyne.CanvasObj
 
 // RailEntry is one layer of the rail as a part to press: open while it is
 // the chosen one.
-func RailEntry(l model.Layer, chosen bool) *Pressable {
+func RailEntry(l document.Layer, chosen bool) *Pressable {
 	return NewPressable(func(s State, open bool) (fyne.CanvasObject, fyne.CanvasObject) {
 		return nil, RailItem(l, open, s)
 	}, nil, chosen)
@@ -108,7 +108,7 @@ type Rail struct {
 // NewRail is the rail of layers with the one at chosen chosen. changed is the
 // line under the entry of what changed since the run before, or nothing for
 // no such entry.
-func NewRail(title string, layers []model.Layer, changed string, chosen int) *Rail {
+func NewRail(title string, layers []document.Layer, changed string, chosen int) *Rail {
 	r := &Rail{chosen: chosen}
 	add := func(entry *Pressable) *Pressable {
 		i := len(r.entries)

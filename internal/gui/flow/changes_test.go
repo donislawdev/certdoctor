@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/child"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 )
 
@@ -33,9 +34,9 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 		t.Error("there is something to compare before any run")
 	}
 	ask := request.Request{Address: "https://example.com", Typed: map[string]string{"timeout": "60"}}
-	end := func(run Run, out []byte) *model.Changes {
+	end := func(run Run, out []byte) *document.Changes {
 		t.Helper()
-		if !f.Finish(run.ID, Process{Out: out, Code: 4}) || f.Phase() != Reported {
+		if !f.Finish(run.ID, child.Process{Out: out, Code: 4}) || f.Phase() != Reported {
 			t.Fatalf("the run did not end as a report: phase %d", f.Phase())
 		}
 		return f.Changes()
@@ -48,7 +49,7 @@ func TestARunIsComparedWithTheOneBeforeItOfTheSameRequest(t *testing.T) {
 	f.Again(start.Add(time.Minute))
 	f.Cancel()
 	broken := f.Again(start.Add(2 * time.Minute))
-	if !f.Finish(broken.ID, Process{Code: 1}) || f.Phase() != Troubled || f.Changes() != nil {
+	if !f.Finish(broken.ID, child.Process{Code: 1}) || f.Phase() != Troubled || f.Changes() != nil {
 		t.Fatalf("a run that broke is on %d and is compared", f.Phase())
 	}
 
@@ -86,20 +87,20 @@ func TestTheHintAboutSetxIsForARunThatMayNotHaveSeenIt(t *testing.T) {
 	for _, c := range []struct {
 		command string
 		old     bool
-		want    model.VariableCommand
+		want    document.VariableCommand
 	}{
-		{"setx NODE_USE_SYSTEM_CA 1", false, model.NoVariable},
-		{"setx NODE_USE_SYSTEM_CA 1", true, model.ForAccount},
-		{"export NODE_USE_SYSTEM_CA=1", false, model.ForShell},
+		{"setx NODE_USE_SYSTEM_CA 1", false, document.NoVariable},
+		{"setx NODE_USE_SYSTEM_CA 1", true, document.ForAccount},
+		{"export NODE_USE_SYSTEM_CA=1", false, document.ForShell},
 	} {
-		r := model.Report{Layers: []model.Layer{{ID: "L5", Stores: []model.Store{
-			{Runtime: "node", Instance: "/usr/bin/node", Trust: model.TrustNo, Command: c.command}}}}}
+		r := document.Report{Layers: []document.Layer{{ID: "L5", Stores: []document.Store{
+			{Runtime: "node", Instance: "/usr/bin/node", Trust: document.TrustNo, Command: c.command}}}}}
 		f := &Flow{phase: Reported, outcome: Outcome{Report: r, OldVariables: c.old}, before: &finished{report: r}}
 		if got := f.Changes().Variable; got != c.want {
 			t.Errorf("%s, a run with an old value %v: the hint is %d, want %d", c.command, c.old, got, c.want)
 		}
 	}
-	if o := judge(Process{Out: report(t), Code: 4, OldVariables: true}, version, 0); !o.OldVariables {
+	if o := judge(child.Process{Out: report(t), Code: 4, OldVariables: true}, version, 0); !o.OldVariables {
 		t.Error("what a run says of its variables does not reach its report")
 	}
 }
@@ -118,7 +119,7 @@ func TestTheRunThatSavesTheCertificateKeepsTheComparison(t *testing.T) {
 		if !ok {
 			t.Fatalf("the certificate was not asked for: step %d", a.Step())
 		}
-		a.Finish(run.ID, Process{Out: report(t), Code: 4})
+		a.Finish(run.ID, child.Process{Out: report(t), Code: 4})
 		if !f.Adopt(a) {
 			t.Fatalf("the run that saved the certificate is not on the screen: step %d", a.Step())
 		}
@@ -128,7 +129,7 @@ func TestTheRunThatSavesTheCertificateKeepsTheComparison(t *testing.T) {
 		t.Errorf("the first report, after the certificate was saved, is compared with the run at %v", c.Then)
 	}
 	again := f.Again(saved.Add(time.Minute))
-	if !f.Finish(again.ID, Process{Out: repaired(t), Code: 4}) {
+	if !f.Finish(again.ID, child.Process{Out: repaired(t), Code: 4}) {
 		t.Fatal("the run after it was not taken")
 	}
 	if c := f.Changes(); c == nil || !c.Then.Equal(saved) || c.Gained() != 1 {

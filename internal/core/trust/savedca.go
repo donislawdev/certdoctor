@@ -71,9 +71,15 @@ func AliasOf(commonName, fingerprint string) string {
 // connection, so a file that gets saved never meets a command unable to name
 // it.
 func Quotable(platform, path string) bool {
-	_, ok := quoteFor(platform, path)
+	_, ok := Quoted(platform, path)
 	return ok
 }
+
+// Quoted is a path as a shell of the platform reads it as one word, and false
+// for one that no line of ours can carry safely. It is the rule every command
+// of the report is written by, for the one other line this program hands a
+// person: the one that adds it to an assistant app (ADR195).
+func Quoted(platform, path string) (string, bool) { return quoteFor(platform, path) }
 
 // WindowsUnquotable is the characters Quotable refuses on Windows, for the
 // entry point to name in its refusal.

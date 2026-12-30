@@ -6,8 +6,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
@@ -27,7 +27,7 @@ import (
 // verdict itself, or nil for none. below is what stands under the sentence in
 // the same card - what changed since the run before (Since) - or nil for
 // nothing.
-func Verdict(r model.Report, action *Button, below fyne.CanvasObject) fyne.CanvasObject {
+func Verdict(r document.Report, action *Button, below fyne.CanvasObject) fyne.CanvasObject {
 	tone := ToneOf(r.Verdict.Status)
 	head := Row(look.GapField,
 		Inked(Heading, look.ToneRole(tone), string(r.Verdict.Status)),

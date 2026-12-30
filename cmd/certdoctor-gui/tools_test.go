@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -29,7 +30,7 @@ func TestADiagnosisThatEndsWhileToolsIsShownWaitsOnDiagnose(t *testing.T) {
 	win.diagnose()
 	// Pressed as a person presses them: the tab of the screen shown.
 	win.diagnosis.tabs.Choose(screens.PlaceTools)
-	h.runs[0].done(flow.Process{Out: exampleReport(t), Code: 4})
+	h.runs[0].done(child.Process{Out: exampleReport(t), Code: 4})
 	if win.place != screens.PlaceTools || findButton(win.w.Content(), "Decode") == nil {
 		t.Fatal("the report of a run took the window from the Tools screen")
 	}
@@ -81,7 +82,7 @@ func TestATokenGoesThroughTheCommandLineAndItsAnswerIsShown(t *testing.T) {
 	if !p.Run.Disabled() {
 		t.Error("Decode can be pressed again while the token is being read")
 	}
-	h.runs[0].done(flow.Process{Out: []byte(toolAnswer)})
+	h.runs[0].done(child.Process{Out: []byte(toolAnswer)})
 	if findButton(win.w.Content(), words.T(words.Copy)) == nil {
 		t.Error("the answer's code block is not drawn")
 	}
@@ -125,7 +126,7 @@ func TestARefusalIsShownInTheCommandLinesWords(t *testing.T) {
 	p := win.tools.view.Pages["jwt"]
 	p.Inputs["token"].SetText("abc.def")
 	p.Run.OnTapped()
-	h.runs[0].done(flow.Process{Code: 3, Printed: []byte("certdoctor: the token has 2 part(s)\n")})
+	h.runs[0].done(child.Process{Code: 3, Printed: []byte("certdoctor: the token has 2 part(s)\n")})
 	if !showsText(win.w.Content(), "The token has 2 part(s).") {
 		t.Error("the refusal is not shown as a sentence of its own")
 	}
@@ -144,7 +145,7 @@ func TestClearAndClosingEndATokensRun(t *testing.T) {
 	if h.runs[0].ctx.Err() == nil || p.Inputs["token"].Text != "" {
 		t.Error("Clear left the run going or the token in the box")
 	}
-	h.runs[0].done(flow.Process{Out: []byte(toolAnswer)})
+	h.runs[0].done(child.Process{Out: []byte(toolAnswer)})
 	if findButton(win.w.Content(), words.T(words.Copy)) != nil {
 		t.Error("the answer of a cleared run was drawn")
 	}

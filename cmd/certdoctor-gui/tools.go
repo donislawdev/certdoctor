@@ -7,6 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
@@ -74,7 +75,7 @@ type toolsPlace struct {
 	page    fyne.CanvasObject
 	view    *screens.ToolsView
 	runs    map[string]*toolRun
-	answers map[string]flow.Process
+	answers map[string]child.Process
 }
 
 // toolRun is one run of a tool, and how to end it.
@@ -107,7 +108,7 @@ func (win *window) showTools() {
 func (win *window) buildTools() {
 	win.tools.page, win.tools.view = screens.Tools(win.icon, win.version)
 	if win.tools.runs == nil {
-		win.tools.runs, win.tools.answers = map[string]*toolRun{}, map[string]flow.Process{}
+		win.tools.runs, win.tools.answers = map[string]*toolRun{}, map[string]child.Process{}
 	}
 	for _, p := range win.tools.view.Pages {
 		p.Run.OnTapped = func() { win.runTool(p) }
@@ -141,13 +142,13 @@ func (win *window) runTool(p *screens.ToolPage) {
 	p.ShowRunning()
 	win.toolReady(p)
 	win.wait(ctx, win.port, flow.ToolArgs(p.Tool.ID), flow.ToolInput(p.Tool.ID, p.Request()),
-		func(proc flow.Process) { win.toolAnswered(p.Tool.ID, run, proc) })
+		func(proc child.Process) { win.toolAnswered(p.Tool.ID, run, proc) })
 }
 
 // toolAnswered shows what came of a run of the tool id on the page it has now,
 // which may have been drawn again since the run began - unless the run is no
 // longer the tool's, because Clear ended it.
-func (win *window) toolAnswered(id string, run *toolRun, proc flow.Process) {
+func (win *window) toolAnswered(id string, run *toolRun, proc child.Process) {
 	if win.tools.runs[id] != run {
 		return
 	}
@@ -160,7 +161,7 @@ func (win *window) toolAnswered(id string, run *toolRun, proc flow.Process) {
 }
 
 // showAnswer shows what came of a run of p's tool on its page.
-func (win *window) showAnswer(p *screens.ToolPage, proc flow.Process) {
+func (win *window) showAnswer(p *screens.ToolPage, proc child.Process) {
 	a := flow.JudgeTool(p.Tool.ID, proc, win.version)
 	switch {
 	case a.Document != nil:

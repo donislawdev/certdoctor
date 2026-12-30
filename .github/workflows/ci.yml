@@ -434,11 +434,14 @@ jobs:
             echo "$target records CGO_ENABLED=0"
           done
 
-      # THE BILL OF MATERIALS IS WRITTEN FROM THIS BUILD, the way a release will
-      # write it from all five (ADR116). cmd/sbom reads what the binary records
-      # it links and refuses to write a document when a module, a version or the
-      # toolchain is not the one THIRD-PARTY-NOTICES.md names. The notices guard
-      # asks go list that question about the tree, and this asks the artefact.
+      # THE BILL OF MATERIALS IS WRITTEN FROM ALL FIVE BUILDS AT ONCE, the way a
+      # release writes it (ADR116). One build at a time is a question the notices
+      # cannot answer: golang.org/x/sys is in the two Windows builds and in no
+      # other, so a Linux build alone looks like a notice of something nobody
+      # links. cmd/sbom reads what each binary records it links and refuses to
+      # write a document when a module, a version or the toolchain is not the one
+      # THIRD-PARTY-NOTICES.md names. The notices guard asks go list that
+      # question about the tree, and this asks the artefacts.
       #
       # It also needs the commit the build recorded, and a build from a tree with
       # uncommitted changes is refused - so a step before the build that leaves a
@@ -446,15 +449,17 @@ jobs:
       #
       # Run for the runner, not for the target: GOOS and GOARCH are set on the
       # build alone.
-      - name: the bill of materials accepts each build
+      - name: the bill of materials accepts the builds
         if: ${{ !cancelled() && steps.builds.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
+          builds=()
           for target in $TARGETS; do
-            go version -m "$RUNNER_TEMP/builds/$target/certdoctor" | go run ./cmd/sbom > "$RUNNER_TEMP/certdoctor.spdx.json"
-            echo "$(wc -c < "$RUNNER_TEMP/certdoctor.spdx.json") bytes of SPDX for $target"
+            builds+=("$RUNNER_TEMP/builds/$target/certdoctor")
           done
+          go version -m "${builds[@]}" | go run ./cmd/sbom > "$RUNNER_TEMP/certdoctor.spdx.json"
+          echo "$(wc -c < "$RUNNER_TEMP/certdoctor.spdx.json") bytes of SPDX for ${#builds[@]} builds"
 
   # Semgrep with its public rule set over the whole tree - Go, the release
   # scripts, the workflows and the site. The other analysers here read Go only.

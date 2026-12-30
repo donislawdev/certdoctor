@@ -30,6 +30,32 @@ func FuzzAListOfServersHoldsAddressesAndNoCredentials(f *testing.F) {
 	})
 }
 
+// FuzzTheHostOfAProxyIsTheOneDialled holds HostIn to the run itself: whatever a
+// variable says, the host the server for assistants asks the person's list about
+// is the host of every address the run would dial because of it.
+func FuzzTheHostOfAProxyIsTheOneDialled(f *testing.F) {
+	for _, seed := range []string{
+		"http://p.example:8080", "p.example:8080", "http://user:pass@p.example", "https://p.example/x",
+		"localhost:1/x=127.0.0.1:8080", "good.example=evil.example:1", "http://good.example#@evil.example:1", "http://a@b@c:1",
+		"http://[::1]:8080", "http://::1", ":8080", "http://", "",
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, value string) {
+		lens := EnvironmentLens(func(string) (string, bool) { return value, true }, []string{"HTTPS_PROXY"})
+		dialled := Result{Endpoints: endpointsOf([]Lens{lens}, nil, target)}.Dialable()
+		host, named := HostIn(value)
+		for _, address := range dialled {
+			if !named || !strings.HasPrefix(address, host+":") && !strings.HasPrefix(address, "["+host+"]:") {
+				t.Fatalf("%q makes a run dial %q, and its host was read as %q, %v", value, address, host, named)
+			}
+		}
+		if named && value == "" {
+			t.Fatal("no value names a proxy")
+		}
+	})
+}
+
 // FuzzWhatMacOSSaysAboutProxies reads the text of "scutil --proxy" and builds
 // from it what the report says about the system's proxy. Whatever comes out was
 // on one line of what went in.

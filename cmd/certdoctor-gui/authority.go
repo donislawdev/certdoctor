@@ -5,6 +5,7 @@ package main
 import (
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/screens"
 )
@@ -34,7 +35,7 @@ func (a authorityCopy) start(folder, name string, present func(string) bool, now
 	return run, nil, ok
 }
 
-func (a authorityCopy) finish(id int, p flow.Process) { a.Finish(id, p) }
+func (a authorityCopy) finish(id int, p child.Process) { a.Finish(id, p) }
 
 func (a authorityCopy) progress(now time.Time) (flow.Progress, bool) { return a.Progress(now), true }
 

@@ -55,7 +55,7 @@ func TestAnUnusedDoorIsReportedAndAUsedOneIsNot(t *testing.T) {
 		"packageDoors lets internal/tool/noproxy import internal/core/proxy/",
 		"intraLayerEdges lets internal/core/report import internal/core/layer",
 		"layerMap has a rule for internal/gui/fonts/ and no file stands under it",
-		"internal/gui/parts/ may import internal/gui/model/ and no file under it does",
+		"internal/gui/parts/ may import internal/document/ and no file under it does",
 		"cmd/certdoctor-gui/ may import assets/icon/ and no file under it does",
 		"cmd/certdoctor-gui/ may import the module root package and no file under it does",
 		`closedStdlib lets internal/core/ import "regexp"`,

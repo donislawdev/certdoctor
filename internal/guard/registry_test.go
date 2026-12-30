@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// THE WINDOW READS THE WINDOWS REGISTRY THROUGH A PACKAGE THAT ALSO WRITES IT,
+// THE ACCOUNT'S VARIABLES ARE READ THROUGH A PACKAGE THAT ALSO WRITES THE REGISTRY,
 // and that opens the registry of another computer in one call (ADR188). This
 // program changes nothing on the machine it diagnoses and connects nowhere it
 // was not pointed at, so what may be named from the package is a closed list:
@@ -31,7 +31,7 @@ var registryWrites = map[string]bool{
 // TestTheRegistryIsOnlyRead is the guard on the tree, and one that found no file
 // to read would be green about nothing.
 func TestTheRegistryIsOnlyRead(t *testing.T) {
-	const reader = "cmd/certdoctor-gui/environment_windows.go"
+	const reader = "internal/adapter/account/account_windows.go"
 	tr := mustLoadModule(t)
 	if sf, ok := fileOf(tr, reader); !ok || !importsPackage(sf, registryLibrary) {
 		t.Fatalf("%s does not read the registry through %s any more, so this guard has nothing to hold", reader, registryLibrary)

@@ -8,7 +8,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -22,7 +22,7 @@ import (
 // evidenceRows are the rows under one finding's sentence: its value, then the
 // report's notes on what the finding does not settle. A finding the window
 // has no evidence for has none, and its sentence stands alone.
-func evidenceRows(f model.Finding) []parts.FieldRow {
+func evidenceRows(f document.Finding) []parts.FieldRow {
 	var rows rowList
 	switch {
 	case f.Variable != nil:
@@ -73,7 +73,7 @@ func (l *rowList) addNoted(label words.Key, value, note string) {
 // finish is in the sentence. A server that refused us for want of a client
 // certificate negotiated before it refused, and the document carries what it
 // did - ADR161 - so that refusal is the one unfinished handshake shown.
-func (l *rowList) handshake(h model.Handshake) {
+func (l *rowList) handshake(h document.Handshake) {
 	if !h.Completed && !h.ClientCertificate {
 		return
 	}
@@ -94,7 +94,7 @@ func (l *rowList) handshake(h model.Handshake) {
 // lines above the matrix on the development machine. A value is drawn by
 // parts.Path, which breaks only after a separator of a path or at a space, as
 // the matrix draws who chose a store (ADR139).
-func (l *rowList) authority(a model.Authority) {
+func (l *rowList) authority(a document.Authority) {
 	l.add(words.EvSignedBy, a.Issuer)
 	l.add(words.EvLeaf, a.LeafFingerprint)
 	l.add(words.EvHeldBy, strings.Join(a.HeldBy, ", "))
@@ -108,7 +108,7 @@ func (l *rowList) authority(a model.Authority) {
 // readings say, for each program's reading of the exceptions, whether the
 // target goes past the proxy - in words, because a yes is easy to read
 // backwards: an exception that matches means the proxy is NOT used.
-func readings(rs []model.Reading) string {
+func readings(rs []document.Reading) string {
 	said := make([]string, 0, len(rs))
 	for _, r := range rs {
 		way := words.T(words.EvViaProxy)
@@ -133,7 +133,7 @@ func took(ms int64) string {
 // order it sent them, drawn as the certificate tool draws its own (GUI rule
 // 2). Shown, never judged: the dates are what the certificates say, and what
 // they mean is the layers' sentences, not a clock of this window's.
-func chainCards(chain []model.Certificate) []fyne.CanvasObject {
+func chainCards(chain []document.Certificate) []fyne.CanvasObject {
 	cards := make([]fyne.CanvasObject, 0, len(chain))
 	for i, c := range chain {
 		cards = append(cards, parts.Card(fmt.Sprintf(words.T(words.CertTitle), i+1), nil, parts.Fields(certificateRows(c))))
@@ -144,7 +144,7 @@ func chainCards(chain []model.Certificate) []fyne.CanvasObject {
 // certificateRows are one certificate's rows. An empty subject is legal
 // (ADR47) and says so rather than leaving a gap that would read as a fault of
 // this window.
-func certificateRows(c model.Certificate) []parts.FieldRow {
+func certificateRows(c document.Certificate) []parts.FieldRow {
 	var rows rowList
 	switch {
 	case c.Subject != "":

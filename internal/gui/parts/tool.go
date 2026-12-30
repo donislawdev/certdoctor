@@ -3,8 +3,8 @@ package parts
 import (
 	"fyne.io/fyne/v2"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 )
 
 // The parts a tool's answer is drawn with. ONE PART PER KIND OF BLOCK in the
@@ -14,7 +14,7 @@ import (
 // Check is one judgement of a tool: the mark of its status, the sentence, and
 // the status in words at the end, where the eye running down the list finds
 // it.
-func Check(s model.Status, summary string) fyne.CanvasObject {
+func Check(s document.Status, summary string) fyne.CanvasObject {
 	return RowTop(look.GapRow, 1,
 		Mark(ToneOf(s), look.MarkRow),
 		Para(Body, summary),
@@ -26,7 +26,7 @@ func Check(s model.Status, summary string) fyne.CanvasObject {
 // the value, and a status when the row carries a judgement.
 type FieldRow struct {
 	Label, Value, Note string
-	Status             model.Status
+	Status             document.Status
 }
 
 // Fields is a table of labels and values, the labels in a column of their

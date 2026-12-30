@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/flow"
 	"github.com/donislawdev/certdoctor/internal/gui/parts"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
@@ -46,8 +47,8 @@ func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 	if want := []string{"--json", "--save-ca=" + path, "--", "https://example.com"}; len(h.runs) != 2 || !slices.Equal(first.args, want) {
 		t.Fatalf("Save started %d run(s), the last asked %q, want %q", len(h.runs)-1, first.args, want)
 	}
-	if !endsIn(first.ctx, 60*time.Second+flow.Grace) || first.input != nil {
-		t.Errorf("the run does not end %v from now, or was handed %d byte(s)", 60*time.Second+flow.Grace, len(first.input))
+	if !endsIn(first.ctx, 60*time.Second+child.Grace) || first.input != nil {
+		t.Errorf("the run does not end %v from now, or was handed %d byte(s)", 60*time.Second+child.Grace, len(first.input))
 	}
 	if d.view.Cancel.Disabled() || !d.view.Save.Disabled() || d.clock == nil {
 		t.Fatal("while the diagnosis runs again, Cancel cannot be pressed, Save can, or no clock moves its time")
@@ -62,12 +63,12 @@ func TestTheAuthoritysCertificateIsSavedFromTheReport(t *testing.T) {
 		t.Fatalf("Save after Cancel started %d run(s) and left the dialog at %d, want a run again", len(h.runs)-2, d.saving.Step())
 	}
 	second := h.runs[len(h.runs)-1]
-	first.done(flow.Process{Out: exampleReport(t), Code: 4})
+	first.done(child.Process{Out: exampleReport(t), Code: 4})
 	if second.ctx.Err() != nil || d.saving.Step() != flow.SaveWriting {
 		t.Fatalf("the late answer of the cancelled run left the run after it %v and the dialog at %d", second.ctx.Err(), d.saving.Step())
 	}
 
-	second.done(flow.Process{Out: exampleReport(t), Code: 4})
+	second.done(child.Process{Out: exampleReport(t), Code: 4})
 	if win.saving != nil || second.ctx.Err() == nil || win.flow.Outcome().Saved != path || win.keep.LastFolder != folder {
 		t.Fatalf("the file saved left the dialog %v, the run %v, the report saying %q", win.saving, second.ctx.Err(), win.flow.Outcome().Saved)
 	}

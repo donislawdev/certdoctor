@@ -4,21 +4,21 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/look"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
 )
 
 // ToneOf is the tone of a report status. The four words are the report's
 // own and so is their meaning; the window only decides how each one looks.
-func ToneOf(s model.Status) look.Tone {
+func ToneOf(s document.Status) look.Tone {
 	switch s {
-	case model.Pass:
+	case document.Pass:
 		return look.TonePass
-	case model.Warn:
+	case document.Warn:
 		return look.ToneWarn
-	case model.Fail:
+	case document.Fail:
 		return look.ToneFail
-	case model.Unknown:
+	case document.Unknown:
 		return look.ToneUnknown
 	}
 	return look.ToneNeutral
@@ -27,7 +27,7 @@ func ToneOf(s model.Status) look.Tone {
 // Badge is a status as a pill: its mark and its word on a tint of its hue.
 // over is the surface the badge stands on, so the tint is mixed against
 // what is really under it.
-func Badge(s model.Status, over look.Role) fyne.CanvasObject {
+func Badge(s document.Status, over look.Role) fyne.CanvasObject {
 	return badge(ToneOf(s), string(s), over)
 }
 

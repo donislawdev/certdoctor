@@ -12,7 +12,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
-	"github.com/donislawdev/certdoctor/internal/gui/flow"
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/gui/request"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
@@ -38,8 +38,8 @@ func TestCopyForATicketCopiesWhatTheCommandLineWrites(t *testing.T) {
 	if !slices.Equal(run.args, request.TicketArgs()) || !bytes.Equal(run.input, exampleReport(t)) {
 		t.Fatalf("the run is %v over %d bytes, want %v over the report on the screen", run.args, len(run.input), request.TicketArgs())
 	}
-	if !endsIn(run.ctx, flow.Grace) {
-		t.Errorf("the run has no deadline of %s", flow.Grace)
+	if !endsIn(run.ctx, child.Grace) {
+		t.Errorf("the run has no deadline of %s", child.Grace)
 	}
 	button := win.report.Ticket
 	if button.Label != words.T(words.Copying) {
@@ -51,7 +51,7 @@ func TestCopyForATicketCopiesWhatTheCommandLineWrites(t *testing.T) {
 
 	// The toolkit's test driver runs an animation to its end at once, so the
 	// button is past Copied already - parts looks at it in between.
-	run.done(flow.Process{Out: []byte("**FAIL** - for a ticket")})
+	run.done(child.Process{Out: []byte("**FAIL** - for a ticket")})
 	if got := fyne.CurrentApp().Clipboard().Content(); got != "**FAIL** - for a ticket" || button.Label != words.T(words.CopyTicket) {
 		t.Errorf("the clipboard holds %q and the button says %q", got, button.Label)
 	}
@@ -67,7 +67,7 @@ func TestATextThatDidNotComeIsSaidUnderItsButton(t *testing.T) {
 	win, h := reported(t)
 	fyne.CurrentApp().Clipboard().SetContent("the person's own")
 	for range 2 {
-		pressTicket(t, win, h).done(flow.Process{Code: 3, Printed: []byte("certdoctor: no such format")})
+		pressTicket(t, win, h).done(child.Process{Code: 3, Printed: []byte("certdoctor: no such format")})
 		if got := fyne.CurrentApp().Clipboard().Content(); got != "the person's own" {
 			t.Fatalf("the clipboard holds %q", got)
 		}
@@ -98,7 +98,7 @@ func TestLeavingTheReportDropsItsText(t *testing.T) {
 			t.Errorf("%s: the run goes on", name)
 		}
 		fyne.CurrentApp().Clipboard().SetContent("copied since")
-		run.done(flow.Process{Out: []byte("too late")})
+		run.done(child.Process{Out: []byte("too late")})
 		if got := fyne.CurrentApp().Clipboard().Content(); got != "copied since" || strings.Contains(button.Label, words.T(words.Copied)) {
 			t.Errorf("%s: the clipboard holds %q and the button says %q", name, got, button.Label)
 		}

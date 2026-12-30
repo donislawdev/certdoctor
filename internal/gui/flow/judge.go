@@ -6,15 +6,16 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
-	"github.com/donislawdev/certdoctor/internal/gui/model"
+	"github.com/donislawdev/certdoctor/internal/document"
 	"github.com/donislawdev/certdoctor/internal/gui/words"
 )
 
 // Outcome is what came of a run: a report to draw and the layer it opens on,
 // or the trouble that stood in the way.
 type Outcome struct {
-	Report model.Report
+	Report document.Report
 	// Document is the report as the command line wrote it, kept so Save report
 	// hands back the very bytes the window drew rather than a copy made again
 	// from what the window read of them (ADR121 (c)).
@@ -49,7 +50,7 @@ const maxPrintedLines = 20
 // decision of 2026-11-09). What is asked is what the window has to trust to
 // draw it - its version, its schema, an exit code that is the program's own,
 // and layers to show.
-func judge(p Process, version string, limit float64) Outcome {
+func judge(p child.Process, version string, limit float64) Outcome {
 	printed := excerpt(p.Printed, p.PrintedTooLong)
 	trouble := func(t Trouble) Outcome {
 		t.Printed = printed
@@ -67,7 +68,7 @@ func judge(p Process, version string, limit float64) Outcome {
 	case p.OutTooLong:
 		return trouble(Trouble{Kind: TooLong})
 	}
-	head, err := model.ReadHead(p.Out)
+	head, err := document.ReadHead(p.Out)
 	switch {
 	case err != nil:
 		return trouble(Trouble{Kind: NotAReport, Said: err.Error()})
@@ -75,10 +76,10 @@ func judge(p Process, version string, limit float64) Outcome {
 		return trouble(Trouble{Kind: NoHead})
 	case head.Version != version:
 		return trouble(Trouble{Kind: OtherVersion, Theirs: head.Version, Ours: version})
-	case head.Schema != model.SchemaVersion:
-		return trouble(Trouble{Kind: OtherSchema, Theirs: head.Schema, Ours: model.SchemaVersion})
+	case head.Schema != document.SchemaVersion:
+		return trouble(Trouble{Kind: OtherSchema, Theirs: head.Schema, Ours: document.SchemaVersion})
 	}
-	r, err := model.Decode(p.Out)
+	r, err := document.Decode(p.Out)
 	switch {
 	case err != nil:
 		return trouble(Trouble{Kind: NotAReport, Said: err.Error()})
@@ -107,7 +108,7 @@ func withoutReport(code int) Kind {
 // opening is the layer the report opens on: the one its verdict is about
 // (ADR123), or the first when the verdict names none or names a layer the
 // report does not carry.
-func opening(r model.Report) int {
+func opening(r document.Report) int {
 	for i, l := range r.Layers {
 		if r.Verdict.Layer != "" && l.ID == r.Verdict.Layer {
 			return i

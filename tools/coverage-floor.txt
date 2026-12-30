@@ -278,7 +278,7 @@ github.com/donislawdev/certdoctor/cmd/sitefacts 86
 github.com/donislawdev/certdoctor/internal/gui/catalogue 98
 github.com/donislawdev/certdoctor/internal/gui/fonts none
 github.com/donislawdev/certdoctor/internal/gui/look 100
-github.com/donislawdev/certdoctor/internal/gui/model 100
+github.com/donislawdev/certdoctor/internal/document 100
 github.com/donislawdev/certdoctor/internal/gui/parts 97
 github.com/donislawdev/certdoctor/internal/gui/screens 96
 github.com/donislawdev/certdoctor/internal/gui/words 100
@@ -350,3 +350,27 @@ github.com/donislawdev/certdoctor/internal/tool/derinput 100
 # Windows is each step of setting the dialog up that Windows never refused
 # here, and on Linux the listening the bus refuses after it answered the rest.
 github.com/donislawdev/certdoctor/internal/gui/chooser 88
+
+# What the window and the server for AI assistants share (ADR195): a run of the
+# command line in a process of its own, and the account's variables it is given.
+# Both came out of the window's packages. Measured 2026-12-29: child 100.0,
+# childprocess 92.9 and account 92.8 on Windows, 100.0, 92.9 and 98.2 on Linux.
+# What is left is the system not answering for its own program's path, and a
+# registry key that refuses to be read.
+github.com/donislawdev/certdoctor/internal/child 100
+github.com/donislawdev/certdoctor/internal/adapter/childprocess 92
+github.com/donislawdev/certdoctor/internal/adapter/account 92
+
+# The Model Context Protocol the server for AI assistants speaks (ADR195).
+# Measured 2026-12-29 on Windows: 99.6. The one statement left is a read that
+# fails with part of a line already in hand.
+github.com/donislawdev/certdoctor/internal/mcp/protocol 98
+
+# The server for AI assistants and what a person allows it (ADR195). Measured
+# 2026-12-30 on Windows and on Linux alike: mcp 97.1, assistants 100.0, consent
+# 95.3. What is left of mcp is an answer nobody waits for any more, and the
+# report of this program's own that does not read. Consent keeps the home
+# folder nobody has and a file the system lists and then does not describe.
+github.com/donislawdev/certdoctor/internal/mcp 97
+github.com/donislawdev/certdoctor/internal/assistants 100
+github.com/donislawdev/certdoctor/internal/adapter/consent 95
