@@ -8,9 +8,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
+	"github.com/donislawdev/certdoctor/internal/core/machine"
 	"github.com/donislawdev/certdoctor/internal/tool/spec"
 )
 
@@ -140,9 +143,12 @@ func TestASavedReportIsOpenedLikeAnyOther(t *testing.T) {
 	s.refused("open_report", object{"file": "nothing.json"}, "has no file nothing.json")
 	s.refused("open_report", object{"file": "../old.json"}, "no folder")
 	s.answers = func(context.Context, ranWith) child.Process {
-		return child.Process{Printed: []byte("certdoctor: old.json is not a report\n"), Code: exitcode.Config.Int()}
+		return child.Process{Printed: []byte("certdoctor: " + folder + "/old.json is not a report\n"), Code: exitcode.Config.Int()}
 	}
 	s.refused("open_report", object{"file": "old.json"}, "old.json is not a report.")
+	if _, refused := s.call("open_report", object{"file": "old.json"}); strings.Contains(refused, folder) {
+		t.Errorf("the refusal names the folder: %q", refused)
+	}
 	s.answers = func(context.Context, ranWith) child.Process { return child.Process{Out: []byte("{}")} }
 	s.refused("open_report", object{"file": "old.json"}, "format")
 
@@ -205,6 +211,56 @@ func TestTheCertificateOfAnAuthorityIsSaved(t *testing.T) {
 	}
 	if saved := s.must("save_certificate", object{"report": "r4", "file": "masked"})["saved"].(object); saved["path"] != nil {
 		t.Errorf("with names masked the path is told: %v", saved)
+	}
+}
+
+// TestTwoCallsDoNotSaveUnderOneName: both looked at the name while it was free,
+// and the second has to find it taken once its turn comes. The command line would
+// write over it, because it replaces a file that is one certificate.
+func TestTwoCallsDoNotSaveUnderOneName(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := serve(t, everything)
+		s.must("diagnose", sample["diagnose"])
+		s.answers = func(context.Context, ranWith) child.Process {
+			time.Sleep(5 * time.Second)
+			s.computer.mu.Lock()
+			s.files["root.pem"] += "certificate"
+			s.computer.mu.Unlock()
+			return child.Process{Out: report(t, "example-com")}
+		}
+		said := make(chan string, 2)
+		for range 2 {
+			go func() {
+				_, refused := s.call("save_certificate", sample["save_certificate"])
+				said <- refused
+			}()
+		}
+		if both := []string{<-said, <-said}; both[0] != "" || !strings.Contains(both[1], "something is already there") {
+			t.Errorf("the two calls came to %q", both)
+		}
+		if s.files["root.pem"] != "certificate" || len(s.runs()) != 2 {
+			t.Errorf("the file holds %q after %d runs", s.files["root.pem"], len(s.runs()))
+		}
+	})
+}
+
+// TestNoCertificateComesFromTrustTheAssistantBrought: a file named in a variable
+// is a store of that run, and saving from it would have the commands install an
+// authority nobody on this computer trusts.
+func TestNoCertificateComesFromTrustTheAssistantBrought(t *testing.T) {
+	s := serve(t, everything)
+	for _, name := range settable() {
+		if slices.Contains(machine.ProxyVariables(), name) {
+			continue
+		}
+		made := s.must("diagnose", object{"address": "https://example.com", "with_variables": object{name: "/tmp/ca.pem"}})
+		s.refused("save_certificate", object{"report": made["report"], "file": "root"}, name+" set for that run alone")
+	}
+	before := len(s.runs())
+	made := s.must("diagnose", object{"address": "https://example.com", "with_variables": object{"HTTPS_PROXY": "http://p:1"}})
+	s.refused("save_certificate", object{"report": made["report"], "file": "root"}, "No certificate was saved")
+	if ran := s.runs()[before:]; len(ran) != 2 || !slices.Contains(ran[1].args, "--save-ca="+folder+"/root.pem") {
+		t.Errorf("with a proxy alone the runs were %q", ran)
 	}
 }
 

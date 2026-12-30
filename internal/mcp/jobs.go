@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/mcp/protocol"
 )
 
@@ -24,7 +25,28 @@ const (
 	lookEvery = time.Second
 	// keptJobs is how many jobs an assistant can still read.
 	keptJobs = 10
+	// mostRuns is how many runs of the command line go on at once: the one
+	// diagnosis there can be, and questions that take a moment.
+	mostRuns = 4
 )
+
+// runner is Connection.Run.
+type runner func(ctx context.Context, args []string, input []byte, set map[string]string) child.Process
+
+// inTurn is run with at most mostRuns of them at once. The others wait for as
+// long as their own limit lets them.
+func inTurn(run runner) runner {
+	turns := make(chan struct{}, mostRuns)
+	return func(ctx context.Context, args []string, input []byte, set map[string]string) child.Process {
+		select {
+		case turns <- struct{}{}:
+			defer func() { <-turns }()
+			return run(ctx, args, input, set)
+		case <-ctx.Done():
+			return child.Process{Stopped: ctx.Err()}
+		}
+	}
+}
 
 // Why a job was stopped, other than by its own work.
 var (
@@ -41,9 +63,11 @@ type work func(ctx context.Context, tell protocol.Progress) (any, error)
 // job is one piece of work that connects somewhere: a diagnosis, or several.
 type job struct {
 	id, tool string
-	started  time.Time
-	cancel   context.CancelCauseFunc
-	done     chan struct{}
+	// masked is whether names were masked in what it makes.
+	masked  bool
+	started time.Time
+	cancel  context.CancelCauseFunc
+	done    chan struct{}
 
 	mu       sync.Mutex
 	at, of   float64
@@ -95,7 +119,8 @@ func (j *job) running(tick <-chan time.Time) bool {
 	}
 }
 
-func (j *job) answer() JobAnswer {
+// about is a job as the person lets it be told now.
+func (c *call) about(j *job) JobAnswer {
 	running := j.running(nil)
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -105,7 +130,9 @@ func (j *job) answer() JobAnswer {
 		a.State, a.Seconds, a.Progress, a.Result = "running", int(time.Since(j.started).Seconds()), j.progress, nil
 		a.Next = fmt.Sprintf("It goes on by itself. Call job_status with the job %q in a few seconds to read the result, or stop_job to end it.", j.id)
 	case j.err != nil:
-		a.State, a.Failed = "failed", sentence(j.err)
+		a.State, a.Failed = "failed", c.told(j.err)
+	case c.allowed.Redact && !j.masked:
+		a.Result, a.Next = nil, "What it came to holds host names and paths, and the person using this computer now asks for reports without them. Diagnose the address again for a masked one."
 	}
 	return a
 }
@@ -136,8 +163,8 @@ func newJobs(log *protocol.Log, patience time.Duration) *jobs {
 
 // job runs work beside the call and waits for it. Work done in time is the
 // answer of the call itself. Otherwise the answer is the job, still running.
-// hosts are what the work is about.
-func (c *call) job(ctx context.Context, hosts []string, do work) (any, error) {
+// all is every diagnosis the work may make.
+func (c *call) job(ctx context.Context, all []asked, do work) (any, error) {
 	limit := time.After(c.jobs.patience)
 	select {
 	case c.jobs.slot <- struct{}{}:
@@ -146,7 +173,7 @@ func (c *call) job(ctx context.Context, hosts []string, do work) (any, error) {
 	case <-ctx.Done():
 		return nil, errCancelled
 	}
-	j, err := c.start(ctx, hosts, do)
+	j, err := c.start(ctx, all, do)
 	if err != nil {
 		<-c.jobs.slot
 		return nil, fmt.Errorf("%w. Nothing was done", err)
@@ -158,7 +185,7 @@ func (c *call) job(ctx context.Context, hosts []string, do work) (any, error) {
 		case <-j.done:
 			return j.result, j.err
 		case <-limit:
-			return j.answer(), nil
+			return c.about(j), nil
 		case <-ctx.Done():
 			j.cancel(errCancelled)
 			<-j.done
@@ -173,12 +200,12 @@ func (c *call) job(ctx context.Context, hosts []string, do work) (any, error) {
 // rather than with the call that asked for it, and watches that it stays
 // allowed. It asks once more before it begins: the wait for the slot may have
 // been long, and the person may have said no meanwhile.
-func (c *call) start(ctx context.Context, hosts []string, do work) (*job, error) {
-	if !c.still(hosts) {
+func (c *call) start(ctx context.Context, all []asked, do work) (*job, error) {
+	if !c.still(all) {
 		return nil, errForbidden
 	}
 	ctx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
-	j := &job{tool: c.tool.Name, started: time.Now(), cancel: cancel, done: make(chan struct{})}
+	j := &job{tool: c.tool.Name, masked: c.allowed.Redact, started: time.Now(), cancel: cancel, done: make(chan struct{})}
 	if !c.jobs.add(j) {
 		cancel(nil)
 		return nil, errGone
@@ -188,7 +215,7 @@ func (c *call) start(ctx context.Context, hosts []string, do work) (*job, error)
 		tick := time.NewTicker(lookEvery)
 		defer tick.Stop()
 		for j.running(tick.C) {
-			if !c.still(hosts) {
+			if !c.still(all) {
 				j.cancel(errForbidden)
 				return
 			}
@@ -310,7 +337,7 @@ func jobStatus(ctx context.Context, c *call, in jobInput) (any, error) {
 	if in.Job == "" {
 		out := Jobs{Jobs: []JobAnswer{}}
 		for _, j := range c.jobs.list() {
-			a := j.answer()
+			a := c.about(j)
 			a.Result = nil
 			out.Jobs = append(out.Jobs, a)
 		}
@@ -320,14 +347,22 @@ func jobStatus(ctx context.Context, c *call, in jobInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Waited for like the call that started it, so a model that asks in a loop
-	// asks three times a minute and not thirty.
+	return c.followed(ctx, j)
+}
+
+// followed waits for a job like the call that started it, so a model that asks
+// in a loop asks three times a minute and not thirty. The wait is long enough
+// for the person to change their mind, so what they allow is asked once more.
+func (c *call) followed(ctx context.Context, j *job) (any, error) {
 	select {
 	case <-j.done:
 	case <-time.After(c.jobs.patience):
 	case <-ctx.Done():
 	}
-	return j.answer(), nil
+	if err := c.mayRun(); err != nil {
+		return nil, err
+	}
+	return c.about(j), nil
 }
 
 func stopJob(ctx context.Context, c *call, in stopInput) (any, error) {
@@ -336,12 +371,7 @@ func stopJob(ctx context.Context, c *call, in stopInput) (any, error) {
 		return nil, err
 	}
 	j.cancel(errStopped)
-	select {
-	case <-j.done:
-	case <-time.After(c.jobs.patience):
-	case <-ctx.Done():
-	}
-	return j.answer(), nil
+	return c.followed(ctx, j)
 }
 
 const (

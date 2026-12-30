@@ -112,6 +112,24 @@ func EnvironmentLens(lookup Lookup, names []string) Lens {
 	return lens
 }
 
+// HostIn is the host of the proxy the value of a variable names, and false when
+// it names none.
+//
+// IT IS HERE SO THAT NOBODY READS A PROXY A SECOND WAY. The server for AI
+// assistants holds a proxy it is given to the person's list of hosts (ADR195),
+// and its first reading of one was its own: it took off a scheme where
+// parseServer first takes off a protocol, so "localhost:1/x=127.0.0.1:8080" was
+// localhost to the list and 127.0.0.1 to the run. This is the reading a run
+// connects by, so the two cannot differ.
+func HostIn(value string) (string, bool) {
+	server, ok := parseServer(value)
+	if !ok {
+		return "", false
+	}
+	host, _ := splitAuthority(server.Address)
+	return host, true
+}
+
 // environmentPair is the two spellings of one variable.
 type environmentPair struct {
 	// token is what the name says before _proxy, lower cased: http, https, all,

@@ -89,7 +89,6 @@ func TestAHostOffTheListIsNeverAsked(t *testing.T) {
 	}{
 		"the address":        {"diagnose", object{"address": "https://other.test"}},
 		"one of several":     {"diagnose_many", object{"addresses": []string{good, "https://other.test"}}},
-		"the proxy script":   {"diagnose", object{"address": good, "pac_url": "http://other.test/p.pac"}},
 		"a proxy":            {"diagnose", object{"address": good, "with_variables": object{"HTTPS_PROXY": "http://other.test:8080"}}},
 		"a proxy, bare":      {"diagnose", object{"address": good, "with_variables": object{"http_proxy": "other.test:8080"}}},
 		"a proxy, SOCKS":     {"diagnose", object{"address": good, "with_variables": object{"ALL_PROXY": "socks5://other.test"}}},
@@ -103,8 +102,42 @@ func TestAHostOffTheListIsNeverAsked(t *testing.T) {
 	if ran := s.runs(); len(ran) != 0 {
 		t.Fatalf("something was run: %v", ran)
 	}
+	// A script is not taken at all: its own address may be on the list, and what
+	// it names is known only once it ran.
+	for _, script := range []string{"http://other.test/p.pac", "http://b.example.com/p.pac"} {
+		s.refused("diagnose", object{"address": good, "pac_url": script}, "pac_url is not taken", "a script decides by itself")
+	}
+	if ran := s.runs(); len(ran) != 0 {
+		t.Fatalf("something was run: %v", ran)
+	}
 	// What is on the list, and what names no host at all, goes through.
 	s.must("diagnose", object{"address": good, "with_variables": object{"HTTPS_PROXY": "http://b.example.com:1", "NO_PROXY": "other.test", "http_proxy": ""}})
+}
+
+// TestTheCommandThatAddsAHostIsSafeToPaste: an assistant chose the host, a person
+// types the command. Whatever the host is, what stands in the command is a name
+// the list takes, and never a pattern for a whole domain.
+func TestTheCommandThatAddsAHostIsSafeToPaste(t *testing.T) {
+	const before = "certdoctor mcp allow diagnose --only "
+	for host, want := range map[string]string{
+		"other.test": "other.test", "OTHER.test": "other.test", "::1": "::1", "10.0.0.1": "10.0.0.1",
+		"x&calc": "", "x;id": "", "$(id)": "", "a b": "", "*.example.com": "", "*": "", "": "", "fe80::1%eth0": "",
+	} {
+		_, after, told := strings.Cut(notOnTheList(host).Error(), before)
+		if got, _, _ := strings.Cut(after, `"`); got != want || told != (want != "") {
+			t.Errorf("the host %q is told as %q", host, got)
+		}
+	}
+	err := quick.Check(func(host string) bool {
+		_, after, told := strings.Cut(notOnTheList(host).Error(), before)
+		got, _, _ := strings.Cut(after, `"`)
+		return !told || got != "" && !strings.ContainsFunc(got, func(r rune) bool {
+			return (r < 'a' || r > 'z') && (r < '0' || r > '9') && !strings.ContainsRune(".:-_", r)
+		})
+	}, nil)
+	if err != nil {
+		t.Error(err)
+	}
 }
 
 // TestTheVariablesAnAssistantMaySetAreTheReportsOwn holds the two lists - the
@@ -174,6 +207,20 @@ func TestNoPathToAnotherComputerGetsThrough(t *testing.T) {
 		if leavesThisComputer(stays) {
 			t.Errorf("%q was taken for a path to another computer", stays)
 		}
+	}
+}
+
+// TestAReportMadeWithOtherTrustSaysSo, and a proxy is no such thing.
+func TestAReportMadeWithOtherTrustSaysSo(t *testing.T) {
+	s := serve(t, everything)
+	const says = "had NODE_EXTRA_CA_CERTS, NODE_USE_SYSTEM_CA set for it alone"
+	got := s.must("diagnose", object{"address": "https://example.com", "with_variables": object{"NODE_USE_SYSTEM_CA": "1", "NODE_EXTRA_CA_CERTS": "/tmp/ca.pem", "HTTPS_PROXY": "http://p:1"}})
+	if notes := fmt.Sprint(got["notes"]); !strings.Contains(notes, says) {
+		t.Errorf("the notes are %s, want %q in them", notes, says)
+	}
+	got = s.must("diagnose", object{"address": "https://example.com", "with_variables": object{"HTTPS_PROXY": "http://p:1", "NO_PROXY": "x"}})
+	if notes := fmt.Sprint(got["notes"]); strings.Contains(notes, "set for it alone") {
+		t.Errorf("of a proxy the notes say %s", notes)
 	}
 }
 

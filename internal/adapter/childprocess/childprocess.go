@@ -6,7 +6,8 @@
 //
 // This file is one of the places in the program that start a process
 // (execAllowlist in internal/guard/exec_test.go), and the only thing it starts
-// is certdoctor from the folder of the running program (spawnsAllowed).
+// is certdoctor from the folder of the running program, or that program itself
+// (spawnsAllowed).
 package childprocess
 
 import (
@@ -28,16 +29,27 @@ import (
 // hold the answer until that program ended too.
 const StopWait = 3 * time.Second
 
-// Program is the command line in the folder of this program, by the path the
-// system answers for the running process and never through the search path
-// (ADR121 point 1) - a certdoctor found on the search path is somebody else's
-// program under our name. In the command line itself that is the file it is
-// running from. On macOS the folder is Contents/MacOS inside the bundle, where
-// the release puts both programs.
-func Program() (string, error) {
+// Place says which file is the command line, seen from the running program.
+type Place uint8
+
+const (
+	// Beside is the file called certdoctor in the folder of the running program.
+	// It is where the window finds it.
+	Beside Place = iota
+	// Itself is the running program. It is what the command line answers, so a
+	// person who called the file certdoctor-0.4 has a server that works.
+	Itself
+)
+
+// Program is the command line, by the path the system answers for the running
+// process and never through the search path (ADR121 point 1) - a certdoctor
+// found on the search path is somebody else's program under our name. On macOS
+// the folder is Contents/MacOS inside the bundle, where the release puts both
+// programs.
+func Program(at Place) (string, error) {
 	exe, err := os.Executable()
-	if err != nil {
-		return "", err
+	if err != nil || at == Itself {
+		return exe, err
 	}
 	return filepath.Join(filepath.Dir(exe), File), nil
 }
@@ -55,8 +67,8 @@ func Program() (string, error) {
 // answers by ending its own children (ADR114), and on Windows the end of the
 // process, which its children outlive only until the fixed script each one runs
 // is done (OBS197).
-func Run(ctx context.Context, args []string, input []byte, env []string) child.Process {
-	program, err := Program()
+func Run(ctx context.Context, at Place, args []string, input []byte, env []string) child.Process {
+	program, err := Program(at)
 	if err != nil {
 		return child.Process{Program: File, StartFailed: err}
 	}

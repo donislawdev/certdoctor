@@ -21,6 +21,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"slices"
 	"time"
@@ -53,6 +54,11 @@ type Connection struct {
 	// Host is the host an address is about, spelled as a run would look it up,
 	// or why a run would not take the address.
 	Host func(address string) (string, error)
+	// Proxy is the host of the proxy the value of a variable names, read the way
+	// a run reads it, and false when it names none.
+	Proxy func(value string) (host string, named bool)
+	// Masked is a text without the names of accounts in the paths in it.
+	Masked func(text string) string
 	// Folder is the disk, as far as this server knows it.
 	Folder Folder
 }
@@ -101,6 +107,7 @@ type session struct {
 }
 
 func newSession(con Connection, log *protocol.Log, patience time.Duration) *session {
+	con.Run = inTurn(con.Run)
 	return &session{Connection: con, log: log, jobs: newJobs(log, patience), reports: &shelf{}}
 }
 
@@ -137,19 +144,38 @@ type call struct {
 // It is the one place every call goes through, so what the person allows is
 // asked here and nowhere else.
 func (s *session) answer(ctx context.Context, c *call, arguments jsontext.Value) protocol.Result {
-	c.allowed, c.unusable = s.Allowed()
-	if refused := c.tool.needs.missing(c.allowed, c.unusable); refused != "" {
-		return protocol.Result{Refused: refused}
+	if err := c.mayRun(); err != nil {
+		return protocol.Result{Refused: c.told(err)}
 	}
 	data, err := c.tool.run(ctx, c, arguments)
 	if err != nil {
-		return protocol.Result{Refused: sentence(err)}
+		return protocol.Result{Refused: c.told(err)}
 	}
 	text, err := asJSON(data)
 	if err != nil {
-		return protocol.Result{Refused: sentence(err)}
+		return protocol.Result{Refused: c.told(err)}
 	}
 	return protocol.Result{JSON: text}
+}
+
+// mayRun asks what the person allows now, and answers why this tool may not run
+// when it may not.
+func (c *call) mayRun() error {
+	c.allowed, c.unusable = c.Allowed()
+	if refused := c.tool.needs.missing(c.allowed, c.unusable); refused != "" {
+		return errors.New(refused)
+	}
+	return nil
+}
+
+// told is an error as this assistant may read it: a sentence, and without the
+// name of an account in a path once the person asked for reports without names.
+// When what they asked for cannot be read, it is without them too.
+func (c *call) told(err error) string {
+	if c.allowed.Redact || c.unusable != nil {
+		return c.Masked(sentence(err))
+	}
+	return sentence(err)
 }
 
 // asJSON is an answer as JSON, the same one for the same answer.
@@ -193,12 +219,12 @@ func (n need) missing(p assistants.Permission, unusable error) string {
 }
 
 // still reports whether work this call started may go on, by what the person
-// allows now: nothing it rests on was taken back, and each host it is about may
-// still be asked.
-func (c *call) still(hosts []string) bool {
+// allows now: nothing it rests on was taken back, the folder it writes into is
+// still the one, and each diagnosis it is about could still be asked for.
+func (c *call) still(all []asked) bool {
 	now, err := c.Allowed()
-	if err != nil || c.tool.needs.missing(now, nil) != "" || !now.Within(c.allowed, "") {
+	if err != nil || c.tool.needs.missing(now, nil) != "" || !now.Within(c.allowed) || c.tool.needs.folder && now.Folder != c.allowed.Folder {
 		return false
 	}
-	return !slices.ContainsFunc(hosts, func(h string) bool { return !now.Allows(h) })
+	return !slices.ContainsFunc(all, func(a asked) bool { return a.beyond(now) != nil })
 }

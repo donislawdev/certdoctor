@@ -21,13 +21,16 @@ import (
 const (
 	roleVariable    = "CERTDOCTOR_CHILDPROCESS_TEST_ROLE"
 	roleParent      = "parent"
+	roleRenamed     = "renamed"
 	roleCommandLine = "commandline"
 )
 
 func TestMain(m *testing.M) {
 	switch os.Getenv(roleVariable) {
 	case roleParent:
-		os.Exit(actAsParent(os.Args[1:]))
+		os.Exit(actAsParent(Beside, os.Args[1:]))
+	case roleRenamed:
+		os.Exit(actAsParent(Itself, os.Args[1:]))
 	case roleCommandLine:
 		os.Exit(actAsCommandLine(os.Args[1:]))
 	}
@@ -84,7 +87,7 @@ type found struct {
 
 // actAsParent runs the command line in its own folder and writes what came of
 // it. A run asked to wait is cancelled after a moment.
-func actAsParent(args []string) int {
+func actAsParent(at Place, args []string) int {
 	ctx := context.Background()
 	if args[len(args)-1] == answerWait {
 		var cancel context.CancelFunc
@@ -96,7 +99,7 @@ func actAsParent(args []string) int {
 		input = []byte(echoed)
 	}
 	began := time.Now()
-	p := Run(ctx, args, input, append(os.Environ(), roleVariable+"="+roleCommandLine))
+	p := Run(ctx, at, args, input, append(os.Environ(), roleVariable+"="+roleCommandLine))
 	f := found{Program: p.Program, Missing: p.Missing, Printed: string(p.Printed), OutLength: len(p.Out),
 		OutTooLong: p.OutTooLong, Code: p.Code, TookMS: time.Since(began).Milliseconds()}
 	if len(p.Out) < 200 {
@@ -128,10 +131,10 @@ func TestTheCommandLineInThisFolderIsRun(t *testing.T) {
 	dir := t.TempDir()
 	parent := filepath.Join(dir, "parent"+filepath.Ext(exe))
 	copyFile(t, exe, parent)
-	ask := func(args ...string) found {
+	askAs := func(role string, args ...string) found {
 		t.Helper()
 		cmd := exec.Command(parent, args...)
-		cmd.Env = append(os.Environ(), roleVariable+"="+roleParent)
+		cmd.Env = append(os.Environ(), roleVariable+"="+role)
 		out, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("the program that starts the command line failed: %v", err)
@@ -141,6 +144,13 @@ func TestTheCommandLineInThisFolderIsRun(t *testing.T) {
 			t.Fatalf("the program that starts the command line wrote %q: %v", out, err)
 		}
 		return f
+	}
+	ask := func(args ...string) found { t.Helper(); return askAs(roleParent, args...) }
+
+	// The command line starts itself, whatever a person called the file - and
+	// here nothing called certdoctor is beside it.
+	if f := askAs(roleRenamed, "--json", "--", answerReport); f.Missing || f.Out != "--json -- report" || !samePath(f.Program, parent) {
+		t.Errorf("a command line under another name started %+v, want itself", f)
 	}
 
 	program := filepath.Join(dir, File)
@@ -171,7 +181,7 @@ func TestTheCommandLineInThisFolderIsRun(t *testing.T) {
 // TestAFileTheSystemWillNotStartIsNotAMissingOne - what is there and does not
 // start is told apart from nothing being there, because the advice differs.
 func TestAFileTheSystemWillNotStartIsNotAMissingOne(t *testing.T) {
-	program, err := Program()
+	program, err := Program(Beside)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +189,7 @@ func TestAFileTheSystemWillNotStartIsNotAMissingOne(t *testing.T) {
 		t.Skipf("the folder of the test binary cannot be written: %v", err)
 	}
 	t.Cleanup(func() { _ = os.Remove(program) })
-	if p := Run(context.Background(), []string{"--json"}, nil, os.Environ()); p.Missing || p.StartFailed == nil {
+	if p := Run(context.Background(), Beside, []string{"--json"}, nil, os.Environ()); p.Missing || p.StartFailed == nil {
 		t.Errorf("a file that is no program was answered as %+v", p)
 	}
 }

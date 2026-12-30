@@ -27,7 +27,7 @@ type commandLinePort struct{ account account.Account }
 
 func (port commandLinePort) Run(ctx context.Context, args []string, input []byte) child.Process {
 	env, old := port.account.Environment(os.Environ())
-	p := childprocess.Run(ctx, args, input, env)
+	p := childprocess.Run(ctx, childprocess.Beside, args, input, env)
 	p.OldVariables = old
 	return p
 }

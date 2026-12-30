@@ -147,20 +147,20 @@ func TestWhatIsTakenBackStopsWhatRestedOnIt(t *testing.T) {
 	given := Permission{Read: true, Diagnose: true}
 	for what, c := range map[string]struct {
 		now  Permission
-		host string
 		want bool
 	}{
-		"nothing changed":       {given, "example.com", true},
-		"more is allowed":       {Permission{Read: true, Diagnose: true, Folder: "/a"}, "example.com", true},
-		"everything taken back": {Permission{}, "", false},
-		"diagnosing taken back": {Permission{Read: true}, "", false},
-		"masking asked for":     {Permission{Read: true, Diagnose: true, Redact: true}, "", false},
-		"the host taken off":    {Permission{Read: true, Diagnose: true, Hosts: []string{"other.example"}}, "example.com", false},
-		"the host is on a list": {Permission{Read: true, Diagnose: true, Hosts: []string{"example.com"}}, "example.com", true},
+		"nothing changed":       {given, true},
+		"more is allowed":       {Permission{Read: true, Diagnose: true, Folder: "/a"}, true},
+		"everything taken back": {Permission{}, false},
+		"diagnosing taken back": {Permission{Read: true}, false},
+		"masking asked for":     {Permission{Read: true, Diagnose: true, Redact: true}, false},
 	} {
-		if got := c.now.Within(given, c.host); got != c.want {
+		if got := c.now.Within(given); got != c.want {
 			t.Errorf("%s: %v, want %v", what, got, c.want)
 		}
+	}
+	if masked := (Permission{Read: true, Redact: true}); !(Permission{Read: true}).Within(masked) || !masked.Within(masked) {
+		t.Error("work with names masked stopped, and nothing it rests on was taken back")
 	}
 }
 

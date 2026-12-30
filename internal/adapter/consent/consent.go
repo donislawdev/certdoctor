@@ -65,22 +65,24 @@ func (s Store) Path() string { return s.path }
 // Load reads what is allowed. A file that is not there allows nothing and is no
 // error. With an error, nothing is allowed either.
 func (s Store) Load() (assistants.Permission, error) {
-	var p assistants.Permission
-	err := again(func() error {
-		content, err := s.read()
-		if errors.Is(err, fs.ErrNotExist) {
+	var content []byte
+	err := again(func() (err error) {
+		if content, err = s.read(); errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if err != nil {
-			return s.unusable(errors.New("it cannot be read"))
-		}
-		if p, err = assistants.Parse(content); err != nil {
-			return s.unusable(err)
-		}
-		return nil
+		return err
 	})
+	switch {
+	case err != nil:
+		return assistants.Permission{}, s.unusable(errors.New("it cannot be read"))
+	case content == nil:
+		return assistants.Permission{}, nil
+	}
+	// Read once: the file is replaced whole, so what is wrong in it now is as
+	// wrong in a moment, and the window asks from the thread it draws on.
+	p, err := assistants.Parse(content)
 	if err != nil {
-		return assistants.Permission{}, err
+		return assistants.Permission{}, s.unusable(err)
 	}
 	return p, nil
 }

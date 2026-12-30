@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/donislawdev/certdoctor/internal/assistants"
 	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
 	"github.com/donislawdev/certdoctor/internal/core/switches"
@@ -28,7 +30,7 @@ const (
 // options are what every diagnosis can be asked for.
 type options struct {
 	Timeout   int               `json:"timeout_seconds" most:"600" says:"The limit for one diagnosis in seconds. Left out or 0, it is 60. One takes 5 to 20 seconds on most computers."`
-	Script    string            `json:"pac_url" says:"The address of a proxy auto-configuration script to try as well, starting with http:// or https://."`
+	Script    string            `json:"pac_url" says:"The address of a proxy auto-configuration script to try as well, starting with http:// or https://. Not taken while the person lets you diagnose only the hosts on a list, because a script decides by itself where a run connects."`
 	Variables map[string]string `json:"with_variables" says:"Environment variables for this run only, to check what a change would do before the person makes it, such as {\"NODE_USE_SYSTEM_CA\": \"1\"}. An empty value takes the variable away. Nothing on the computer changes. The topic variables of explain lists the names."`
 }
 
@@ -59,12 +61,14 @@ type asked struct {
 	seconds       int
 	script        string
 	variables     map[string]string
+	// proxies are the hosts of the proxies among the variables.
+	proxies []string
 }
 
 // asks reads one address and the options, or says what is wrong with them.
 // Everything is held against what the person allows before anything connects.
 func (c *call) asks(address string, o options) (asked, error) {
-	a := asked{address: address, seconds: o.Timeout, script: o.Script, variables: o.Variables}
+	a := asked{address: address, seconds: o.Timeout, script: o.Script, variables: o.Variables, proxies: c.proxiesIn(o.Variables)}
 	if a.seconds == 0 {
 		a.seconds = switches.DefaultBudgetSeconds
 	}
@@ -77,29 +81,56 @@ func (c *call) asks(address string, o options) (asked, error) {
 			return asked{}, err
 		}
 	}
-	return a, c.checkVariables(o.Variables)
+	if err := checkVariables(o.Variables); err != nil {
+		return asked{}, err
+	}
+	return a, a.beyond(c.allowed)
 }
 
-// hostOf is the host of an address the assistant gave, when the person allows
-// a connection to it.
+// hostOf is the host of an address the assistant gave.
 func (c *call) hostOf(address, what string) (string, error) {
 	if len(address) > longestAddress {
 		return "", fmt.Errorf("%s is longer than %d characters", what, longestAddress)
 	}
-	host, err := c.Host(address)
-	if err != nil {
-		return "", err
-	}
-	if !c.allowed.Allows(host) {
-		return "", notOnTheList(protocol.Clean(host, longestHost))
-	}
-	return host, nil
+	return c.Host(address)
 }
 
-// notOnTheList is the refusal of a host the person's list leaves out.
+// beyond is why p does not let this run connect where it would, or nothing. It
+// is the one place that knows everywhere a run goes because an assistant asked,
+// so it is asked before the run and every second of it.
+//
+// What the computer itself is set up with - its own proxy, its own script - is
+// the person's and is not asked about.
+func (a asked) beyond(p assistants.Permission) error {
+	if len(p.Hosts) == 0 {
+		return nil
+	}
+	for _, host := range append([]string{a.host}, a.proxies...) {
+		if !p.Allows(host) {
+			return notOnTheList(host)
+		}
+	}
+	if a.script != "" {
+		// The script's own host being on the list is not enough: it may send the
+		// run to any proxy and look any name up.
+		return errors.New("pac_url is not taken while the person using this computer lets assistants diagnose only the hosts on a list, " +
+			"because a script decides by itself where a run connects. Leave it out: a script this computer is set up with is read all the same")
+	}
+	return nil
+}
+
+// notOnTheList is the refusal of a host the person's list leaves out. The
+// command that adds it is told only for a host the list itself would take, since
+// a person may paste it into a shell - and never one for a whole domain, which
+// would let in more than was asked for.
 func notOnTheList(host string) error {
-	return fmt.Errorf("the person using this computer lets assistants diagnose only the hosts on a list, and %s is not on it. "+
-		"get_status shows the list. Tell them that \"certdoctor mcp allow diagnose --only %s\" in a terminal adds it", host, host)
+	why := fmt.Sprintf("the person using this computer lets assistants diagnose only the hosts on a list, and %s is not on it. get_status shows the list",
+		protocol.Clean(cmp.Or(host, "a proxy without a host"), longestHost))
+	pattern, err := assistants.ReadPattern(host)
+	if err != nil || strings.Contains(pattern, "*") {
+		return errors.New(why)
+	}
+	return fmt.Errorf("%s. Tell them that \"certdoctor mcp allow diagnose --only %s\" in a terminal adds it", why, pattern)
 }
 
 // args are the switches of the run. The address is behind two dashes, so it is
@@ -196,7 +227,7 @@ func diagnose(ctx context.Context, c *call, in diagnoseInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.job(ctx, []string{a.host}, func(ctx context.Context, tell protocol.Progress) (any, error) {
+	return c.job(ctx, []asked{a}, func(ctx context.Context, tell protocol.Progress) (any, error) {
 		waiting(tell, 0, 1, a)
 		k, err := c.run(ctx, a)
 		if err != nil {
@@ -224,15 +255,15 @@ func diagnoseMany(ctx context.Context, c *call, in manyInput) (any, error) {
 	}
 	// All of them are read before the first is asked, so a list with a mistake
 	// in it costs a second and not a quarter of an hour.
-	all, hosts := make([]asked, len(in.Addresses)), make([]string, len(in.Addresses))
+	all := make([]asked, len(in.Addresses))
 	for i, address := range in.Addresses {
 		a, err := c.asks(address, in.options)
 		if err != nil {
 			return nil, fmt.Errorf("addresses[%d]: %w. None was diagnosed", i, err)
 		}
-		all[i], hosts[i] = a, a.host
+		all[i] = a
 	}
-	return c.job(ctx, hosts, func(ctx context.Context, tell protocol.Progress) (any, error) {
+	return c.job(ctx, all, func(ctx context.Context, tell protocol.Progress) (any, error) {
 		out := Many{Next: "Call read_report with a report's id for the details."}
 		for i, a := range all {
 			waiting(tell, i, len(all), a)
@@ -241,7 +272,7 @@ func diagnoseMany(ctx context.Context, c *call, in manyInput) (any, error) {
 			case ctx.Err() != nil:
 				return nil, ctx.Err()
 			case err != nil:
-				out.Reports = append(out.Reports, ManyLine{ReportLine{Address: protocol.Clean(a.host, longestHost)}, sentence(err)})
+				out.Reports = append(out.Reports, ManyLine{ReportLine{Address: protocol.Clean(a.host, longestHost)}, c.told(err)})
 			default:
 				out.Reports = append(out.Reports, ManyLine{ReportLine: k.shown()})
 			}
@@ -272,7 +303,7 @@ func checkAgain(ctx context.Context, c *call, in againInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return c.job(ctx, []string{a.host}, func(ctx context.Context, tell protocol.Progress) (any, error) {
+	return c.job(ctx, []asked{a}, func(ctx context.Context, tell protocol.Progress) (any, error) {
 		waiting(tell, 0, 1, a)
 		is, err := c.run(ctx, a)
 		if err != nil {

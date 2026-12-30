@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -252,18 +253,33 @@ func (s stays) Read([]byte) (int, error) {
 	return 0, io.EOF
 }
 
-// gone is an app that closes its end as soon as it has spoken.
-func gone() stays {
-	s := stays{make(chan struct{})}
-	close(s.until)
-	return s
+// answered is standard output that lets an app go once every line it sent has
+// its answer. No clock decides, so a slow machine changes nothing.
+type answered struct {
+	to    io.Writer
+	left  int
+	until chan struct{}
 }
 
-// speaks sends an app's lines to the server and answers with what came back.
+func (a *answered) Write(p []byte) (int, error) {
+	if a.left > 0 {
+		if a.left -= bytes.Count(p, []byte{'\n'}); a.left <= 0 {
+			close(a.until)
+		}
+	}
+	return a.to.Write(p)
+}
+
+// speaks sends an app's lines to the server and answers with what came back. An
+// app without an end of its own leaves once it was answered.
 func (d *desk) speaks(app stays, homeless error, lines ...string) (*harness, string) {
 	h := invokeAdjusted(nil, report.PrivilegeUnknown, func(env *environment) {
 		env.assistants = func() (assistantWorld, error) { return d.world, homeless }
 		env.platform.OS = d.os
+		if app.until == nil {
+			app.until = make(chan struct{})
+			env.stdout = &answered{env.stdout, len(lines), app.until}
+		}
 		env.stdin = func() (io.Reader, error) {
 			return io.MultiReader(strings.NewReader(strings.Join(lines, "\n")+"\n"), app), nil
 		}
@@ -301,6 +317,42 @@ func TestARunForAnAssistantGetsTheAccountsVariablesAndItsOwn(t *testing.T) {
 	}
 }
 
+// TestAProxyIsReadAsARunReadsIt, against the person's list. The first value was
+// localhost to the server and 127.0.0.1 to the run.
+func TestAProxyIsReadAsARunReadsIt(t *testing.T) {
+	d := newDesk(t)
+	d.types("mcp", "allow", "diagnose", "--only", "localhost")
+	runs := 0
+	d.world.run = func(context.Context, []string, []byte, []string) child.Process {
+		runs++
+		return child.Process{Printed: []byte("certdoctor: planted")}
+	}
+	for value, on := range map[string]bool{
+		"localhost:1/x=127.0.0.1:8080": false, "http://localhost@evil.test:1": false, ":8080": false,
+		"http://localhost:8080": true, "LOCALHOST:1": true, "http://bob:pw@localhost": true, "": true,
+	} {
+		before := runs
+		_, said := d.speaks(stays{}, nil, hello, calling("diagnose", `{"address":"https://localhost","with_variables":{"HTTPS_PROXY":"`+value+`"}}`))
+		if ran := runs > before; ran != on || strings.Contains(said, "is not on it") == on {
+			t.Errorf("the proxy %q: ran %v, want %v, and said %s", value, ran, on, said)
+		}
+	}
+}
+
+// TestAnErrorIsMaskedByTheProgramsOwnRules, when the person asks for it.
+func TestAnErrorIsMaskedByTheProgramsOwnRules(t *testing.T) {
+	d := newDesk(t)
+	d.world.run = func(context.Context, []string, []byte, []string) child.Process {
+		return child.Process{Program: "/home/bob/certdoctor", Missing: true}
+	}
+	for wish, want := range map[string]string{"--no-redact": "/home/bob/certdoctor is not", "--redact": "/home/[name-1]/certdoctor is not"} {
+		d.types("mcp", "allow", "diagnose", wish)
+		if _, said := d.speaks(stays{}, nil, hello, calling("decode_jwt", `{"text":"x"}`)); !strings.Contains(said, want) {
+			t.Errorf("with %s it says %s, want %q", wish, said, want)
+		}
+	}
+}
+
 // TestTheFolderIsJudgedAtEveryUse: it was a good one when it was opened, and by
 // the time a report is saved something else may stand there.
 func TestTheFolderIsJudgedAtEveryUse(t *testing.T) {
@@ -313,13 +365,13 @@ func TestTheFolderIsJudgedAtEveryUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.types("mcp", "allow", "save", "--folder", reports)
-	if _, said := d.speaks(gone(), nil, hello, calling("list_reports", `{}`)); !strings.Contains(said, "a.json") {
+	if _, said := d.speaks(stays{}, nil, hello, calling("list_reports", `{}`)); !strings.Contains(said, "a.json") {
 		t.Errorf("the folder is listed as %s", said)
 	}
 	if err := os.RemoveAll(reports); err != nil {
 		t.Fatal(err)
 	}
-	if _, said := d.speaks(gone(), nil, hello, calling("list_reports", `{}`)); !strings.Contains(said, "there is no folder at that path") {
+	if _, said := d.speaks(stays{}, nil, hello, calling("list_reports", `{}`)); !strings.Contains(said, "there is no folder at that path") {
 		t.Errorf("a folder that is gone is listed as %s", said)
 	}
 }
@@ -328,7 +380,7 @@ func TestTheFolderIsJudgedAtEveryUse(t *testing.T) {
 // shows a server that ended as broken and says nothing about why.
 func TestTheServerRefusesWithoutAPlaceForThePermission(t *testing.T) {
 	d := newDesk(t)
-	h, said := d.speaks(gone(), errors.New("this account has no home folder"), hello, calling("get_status", `{}`))
+	h, said := d.speaks(stays{}, errors.New("this account has no home folder"), hello, calling("get_status", `{}`))
 	if h.code != exitcode.OK || !strings.Contains(said, "This account has no home folder.") {
 		t.Errorf("the server ended with %v and said %s", h.code, said)
 	}

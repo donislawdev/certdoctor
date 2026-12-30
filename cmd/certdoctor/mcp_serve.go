@@ -15,6 +15,7 @@ import (
 	"github.com/donislawdev/certdoctor/internal/assistants"
 	"github.com/donislawdev/certdoctor/internal/child"
 	"github.com/donislawdev/certdoctor/internal/core/exitcode"
+	"github.com/donislawdev/certdoctor/internal/core/proxy"
 	"github.com/donislawdev/certdoctor/internal/core/redact"
 	"github.com/donislawdev/certdoctor/internal/core/trust"
 	"github.com/donislawdev/certdoctor/internal/mcp"
@@ -45,9 +46,11 @@ func liveAssistants() (assistantWorld, error) {
 	store, err := consent.Open(output.WritePermission, file.IsRemote)
 	known := account.Open(account.Read)
 	return assistantWorld{
-		store:     store,
-		program:   childprocess.Program,
-		run:       childprocess.Run,
+		store:   store,
+		program: func() (string, error) { return childprocess.Program(childprocess.Itself) },
+		run: func(ctx context.Context, args []string, input []byte, env []string) child.Process {
+			return childprocess.Run(ctx, childprocess.Itself, args, input, env)
+		},
 		variables: func() ([]string, bool) { return known.Whole(os.Environ()) },
 		save:      output.WriteNew,
 	}, err
@@ -89,7 +92,13 @@ func serveAssistants(ctx context.Context, in io.Reader, env environment) exitcod
 			p.OldVariables = old
 			return p
 		},
-		Host: hostOfAddress,
+		Host:  hostOfAddress,
+		Proxy: proxy.HostIn,
+		// A new one for each text, because a redaction is not for several calls
+		// at once.
+		Masked: func(text string) string {
+			return redact.New(redact.Credentials, redact.Home(env.home)).Accounts(text)
+		},
 		Folder: mcp.Folder{
 			Names: w.store.Names,
 			Place: w.store.Place,

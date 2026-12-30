@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"runtime/debug"
 	"slices"
 	"time"
@@ -252,9 +253,17 @@ func (s *server) call(ctx context.Context, m message, version string) *Error {
 		arguments = jsontext.Value("{}")
 	}
 	if !s.running.start(ctx, m.id, func(ctx context.Context) { s.run(ctx, m, name, arguments, version) }) {
-		return errorf(codeBusy, "%d tool calls are already running: wait for one to finish", mostCalls)
+		s.log.Say("%s: not started, %d calls are running", name, mostCalls)
+		s.refuse(m, fmt.Sprintf("%d tool calls are already running, so this one was not started. Wait for one to finish and call again.", mostCalls), version)
 	}
 	return nil
+}
+
+// refuse answers a call with why nothing came of it, as the tool's own answer
+// and not as an error of the protocol: a model reads the first and an app may
+// keep the second to itself.
+func (s *server) refuse(m message, why, version string) {
+	s.send(answer(m.id, complete(object{"content": said(why), "isError": true}, version, s.info(), false)))
 }
 
 // run runs a tool and sends what it came to. A call the client cancelled gets
@@ -272,7 +281,7 @@ func (s *server) run(ctx context.Context, m message, name string, arguments json
 		s.send(refusal(m.id, errorf(codeInternal, "the tool %s failed inside this program. The log of the server says why", name), ""))
 	case result.Refused != "":
 		s.log.Say("%s: refused, %s (%d ms)", name, Clean(result.Refused, 160), took)
-		s.send(answer(m.id, complete(object{"content": said(result.Refused), "isError": true}, version, s.info(), false)))
+		s.refuse(m, result.Refused, version)
 	default:
 		s.log.Say("%s: answered (%d ms)", name, took)
 		s.send(answer(m.id, complete(object{"content": said(string(escaped(result.JSON, unseen)))}, version, s.info(), false)))

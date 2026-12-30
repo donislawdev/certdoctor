@@ -133,7 +133,7 @@ func getStatus(_ context.Context, c *call, _ noInput) (any, error) {
 			"The window has the same switches under Settings. A change works from the next call.",
 	}
 	if c.unusable != nil {
-		s.Unusable = sentence(c.unusable)
+		s.Unusable = c.told(c.unusable)
 	}
 	if p.Read {
 		// Names of hosts and of a folder are the person's, so they are told once

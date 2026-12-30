@@ -101,7 +101,7 @@ func tools() []offer {
 		offered("save_report", "Save a report as a file", fromFile, addsFile, saveReport,
 			"Saves a report as a new file in the folder the person opened to assistants, as a page, Markdown, JSON or a ticket. Never writes over anything."),
 		offered("save_certificate", "Save the certificate a repair needs", runsAdds, connectsAndAdds, saveCertificate,
-			"Saves the certificate of the authority that the commands of a report wait for, as a new file in the folder the person opened to assistants, and makes the report again with its path in the commands. The certificate comes from a trust store of this computer that already trusts the server, never from the server. It installs nothing."),
+			"Saves the certificate of the authority that the commands of a report wait for, as a new file in the folder the person opened to assistants, and makes the report again with its path in the commands. The certificate comes from a trust store of this computer that already trusts the server, never from the server, and never from a report made with with_variables that change trust. It installs nothing."),
 		offered("decode_certificate", "Decode a certificate", reading, tells, decodeCertificate,
 			"Shows what a certificate or a chain says - names, dates, key, fingerprints, pins - and checks its dates and whether the chain is complete and in order. Connects nowhere. A private key is never read."),
 		offered("decode_csr", "Decode a signing request", reading, tells, decodeCSR,

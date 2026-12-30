@@ -16,8 +16,10 @@ import (
 // has to be heard meanwhile. sending.go holds the half that writes.
 
 const (
-	// mostCalls is how many tool calls run at once.
-	mostCalls = 4
+	// mostCalls is how many tool calls are taken before the first is answered.
+	// Most of them wait - for a diagnosis, or for their turn to run one - so
+	// there is room for a call that stops the one they wait for.
+	mostCalls = 16
 	// answersWithin is how long the calls still running get to answer once the
 	// client closed our input. Short, because a client that closes it to stop
 	// us ends the process soon after - Claude Code on Windows after 300 ms,

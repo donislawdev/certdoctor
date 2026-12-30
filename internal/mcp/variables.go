@@ -39,7 +39,7 @@ func settable() []string {
 // checkVariables refuses a variable that is not one of them and a value that
 // would lead the run off this computer without the person's word. A refusal
 // names the variable and never its value, which may hold a password.
-func (c *call) checkVariables(set map[string]string) error {
+func checkVariables(set map[string]string) error {
 	names := settable()
 	for _, name := range slices.Sorted(maps.Keys(set)) {
 		if why := notForAssistants[name]; why != "" {
@@ -48,14 +48,14 @@ func (c *call) checkVariables(set map[string]string) error {
 		if !slices.Contains(names, name) {
 			return fmt.Errorf("with_variables cannot set %q. It takes: %s", protocol.Clean(name, 60), strings.Join(names, ", "))
 		}
-		if err := c.checkValue(name, set[name]); err != nil {
+		if err := checkValue(set[name]); err != nil {
 			return fmt.Errorf("with_variables sets %s to a value that is not taken: %w", name, err)
 		}
 	}
 	return nil
 }
 
-func (c *call) checkValue(name, value string) error {
+func checkValue(value string) error {
 	switch {
 	case len(value) > longestVariable:
 		return fmt.Errorf("it is longer than %d characters", longestVariable)
@@ -63,30 +63,27 @@ func (c *call) checkValue(name, value string) error {
 		return errors.New("it holds a character that cannot be typed, such as a line break")
 	case leavesThisComputer(value):
 		return errors.New("it names a file on another computer. Reading it would sign in there as the person. Copy the file here and name the copy")
-	case value == "" || !slices.Contains(machine.ProxyVariables(), name) || strings.EqualFold(name, "NO_PROXY"):
-		return nil
-	}
-	return c.checkProxy(value)
-}
-
-// checkProxy holds a proxy to the person's list of hosts, because the run
-// connects to it. Whatever the scheme, the host is read as that of an address.
-func (c *call) checkProxy(value string) error {
-	if len(c.allowed.Hosts) == 0 {
-		return nil
-	}
-	_, server, found := strings.Cut(value, "://")
-	if !found {
-		server = value
-	}
-	host, err := c.Host("http://" + server)
-	if err != nil {
-		return errors.New("it is not the address of a proxy, such as http://proxy.example.com:8080")
-	}
-	if !c.allowed.Allows(host) {
-		return notOnTheList(protocol.Clean(host, 253))
 	}
 	return nil
+}
+
+// proxiesIn are the hosts of the proxies the variables name, which the run
+// connects to beside the address it is about.
+func (c *call) proxiesIn(set map[string]string) []string {
+	var hosts []string
+	for _, name := range machine.ProxyVariables() {
+		if host, named := c.Proxy(set[name]); named && !strings.EqualFold(name, "NO_PROXY") {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
+}
+
+// trusts are the variables of a run that may change which authorities a program
+// of this computer trusts: every one but those that name a proxy, so a variable
+// added to the report counts until somebody says otherwise.
+func (a asked) trusts() []string {
+	return slices.DeleteFunc(a.names(), func(name string) bool { return slices.Contains(machine.ProxyVariables(), name) })
 }
 
 // leavesThisComputer is whether a value, or one entry of a list of paths in it,

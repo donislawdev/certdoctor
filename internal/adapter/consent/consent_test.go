@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/donislawdev/certdoctor/internal/assistants"
 )
@@ -79,6 +81,31 @@ func TestNothingIsAllowedUntilItIsWritten(t *testing.T) {
 	if p, err := s.Load(); err == nil || p.Read {
 		t.Errorf("a folder in the place of the file was read as %+v, %v", p, err)
 	}
+}
+
+// TestADamagedFileIsNotAskedForAgain: only a file that cannot be read may be
+// readable in a moment. The window asks on the thread it draws on, and a pause
+// there is a window that stands still.
+func TestADamagedFileIsNotAskedForAgain(t *testing.T) {
+	s := storeIn(t)
+	if err := written(s.Path(), []byte("{")); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		began := time.Now()
+		if _, err := s.Load(); err == nil || time.Since(began) != 0 {
+			t.Errorf("a damaged file took %v and gave %v", time.Since(began), err)
+		}
+	})
+	if err := errors.Join(os.Remove(s.Path()), os.Mkdir(s.Path(), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		began := time.Now()
+		if _, err := s.Load(); err == nil || time.Since(began) != (attempts-1)*pause {
+			t.Errorf("a file that cannot be read took %v and gave %v", time.Since(began), err)
+		}
+	})
 }
 
 // TestAChangeThatCannotBeKeptChangesNothing - a refusal of the caller, a list

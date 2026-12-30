@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -92,6 +93,15 @@ func (m *computer) connection() Connection {
 			}
 			return u.Hostname(), nil
 		},
+		Proxy: func(value string) (string, bool) {
+			_, server, found := strings.Cut(value, "://")
+			if !found {
+				server = value
+			}
+			host, _, _ := strings.Cut(server[strings.LastIndex(server, "@")+1:], ":")
+			return host, value != ""
+		},
+		Masked: func(text string) string { return strings.ReplaceAll(text, "/home/bob/", "/home/[name-1]/") },
 		Folder: Folder{
 			Names: func(string) ([]string, error) {
 				m.mu.Lock()
@@ -286,6 +296,41 @@ func TestADamagedPermissionAllowsNothingAndSaysWhy(t *testing.T) {
 	if len(s.runs()) != 0 {
 		t.Error("the command line was run")
 	}
+}
+
+// TestAnErrorDoesNotTellTheAccountOnceNamesAreMasked, wherever it comes from:
+// the program, what it printed, the file with the permission. While names are not
+// masked the path is told, because it is what helps.
+func TestAnErrorDoesNotTellTheAccountOnceNamesAreMasked(t *testing.T) {
+	const program = "/home/bob/certdoctor"
+	for name, c := range map[string]struct {
+		p         child.Process
+		tool      string
+		arguments object
+	}{
+		"gone":               {child.Process{Program: program, Missing: true}, "diagnose", sample["diagnose"]},
+		"gone, one of many":  {child.Process{Program: program, Missing: true}, "diagnose_many", sample["diagnose_many"]},
+		"not started":        {child.Process{Program: "x", StartFailed: errors.New(program + ": denied")}, "decode_jwt", sample["decode_jwt"]},
+		"what a run printed": {child.Process{Printed: []byte("certdoctor: " + program + " is a folder"), Code: exitcode.Config.Int()}, "diagnose", sample["diagnose"]},
+	} {
+		for _, masked := range []bool{true, false} {
+			p := everything
+			p.Redact = masked
+			s := serve(t, p)
+			s.answers = func(context.Context, ranWith) child.Process { return c.p }
+			out, refused := s.call(c.tool, c.arguments)
+			said := fmt.Sprint(out, refused)
+			if want := map[bool]string{true: "/home/[name-1]/certdoctor", false: program}[masked]; !strings.Contains(said, want) {
+				t.Errorf("%s, with names masked %v: %s, want %s in it", name, masked, said, want)
+			}
+		}
+	}
+	s := serve(t, everything)
+	s.unusable = errors.New("/home/bob/.certdoctor/assistants.json cannot be used")
+	if got := fmt.Sprint(s.must("get_status", nil)["unusable"]); strings.Contains(got, "bob") {
+		t.Errorf("get_status says %q, and whether to mask names is not known", got)
+	}
+	s.refused("diagnose", sample["diagnose"], "/home/[name-1]/.certdoctor/assistants.json")
 }
 
 // TestTheStatusSaysWhatIsAllowed and leaves out what the person asked to mask.

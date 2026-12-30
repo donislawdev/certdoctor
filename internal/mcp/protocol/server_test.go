@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -71,7 +72,7 @@ func served(ended func()) Host {
 				progress(2, 5, "back")
 				return Result{JSON: []byte(`{}`)}
 			case "hidden":
-				return Result{JSON: []byte("{\"name\":\"a\u202e\u200b\U000E0049\u0105\"}")}
+				return Result{JSON: []byte("{\"name\":\"a\u202e\u200b\U000E0049\u0105\u3164\u2800\u034f\"}")}
 			}
 			return Result{JSON: arguments}
 		},
@@ -122,6 +123,17 @@ func (c *conversation) close() {
 	case <-time.After(20 * time.Second):
 		c.t.Error("the server is still there after its input ended")
 	}
+}
+
+// logged waits for the log to say something. It has a goroutine of its own, so an
+// answer may be read before the line about it is written.
+func (c *conversation) logged(says string) bool {
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if strings.Contains(c.log.String(), says) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *conversation) raw(line string) {
@@ -299,11 +311,11 @@ func TestACallEndsTheWayItsToolDid(t *testing.T) {
 	if _, bad := c.ask("tools/call", `"name":"break"`); bad == nil || bad["code"] != float64(codeInternal) {
 		t.Errorf("a tool that broke answered %v", bad)
 	}
-	if !strings.Contains(c.log.String(), "failed: on purpose") {
+	if !c.logged("failed: on purpose") {
 		t.Errorf("the log does not say what broke:\n%s", c.log)
 	}
 	hidden, _ := c.ask("tools/call", `"name":"hidden"`)
-	if text := textIn(hidden); text != `{"name":"a\u202e\u200b\udb40\udc49`+"\u0105"+`"}` {
+	if text := textIn(hidden); text != `{"name":"a\u202e\u200b\udb40\udc49`+"\u0105"+`\u3164\u2800\u034f"}` {
 		t.Errorf("characters no screen shows reached the model as %+q", text)
 	}
 	greeting, _ := c.ask("prompts/get", `"name":"greet","arguments":{"who":"you"}`)
@@ -332,8 +344,10 @@ func TestARunningCallHoldsNothingUp(t *testing.T) {
 	if _, bad := c.ask("ping", ""); bad != nil {
 		t.Fatalf("a ping beside running calls: %v", bad)
 	}
-	if _, bad := c.ask("tools/call", `"name":"echo"`); bad == nil || bad["code"] != float64(codeBusy) {
-		t.Errorf("one call more than run at once: %v", bad)
+	// Told as the tool's answer, which a model reads, and not as an error of the
+	// protocol, which its app may keep.
+	if got, bad := c.ask("tools/call", `"name":"echo"`); bad != nil || got["isError"] != true || !strings.Contains(textIn(got), "already running") {
+		t.Errorf("one call more than are taken: %v %v", got, bad)
 	}
 	wait(`"w0"`)
 	if m := c.next(); m["id"] != "w0" || m["error"] == nil {
@@ -343,7 +357,7 @@ func TestARunningCallHoldsNothingUp(t *testing.T) {
 	c.raw(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"nobody"}}`)
 	c.raw(`{"jsonrpc":"2.0","id":9,"result":{}}`)
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		if echoed, _ := c.ask("tools/call", `"name":"echo"`); echoed != nil {
+		if echoed, _ := c.ask("tools/call", `"name":"echo"`); echoed["isError"] == nil {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -424,7 +438,7 @@ func TestTooManyRequestsAreRefusedUntilTheyStop(t *testing.T) {
 	if refused == 0 {
 		t.Error("no request of a client stuck in a loop was refused")
 	}
-	if n := strings.Count(c.log.String(), "too many requests"); n < 1 || n > refused {
+	if n := strings.Count(c.log.String(), "too many requests"); !c.logged("too many requests") || n > refused {
 		t.Errorf("the log says so %d times for %d refusals", n, refused)
 	}
 }
@@ -537,39 +551,42 @@ func TestAnOutboxKeepsNoMoreThanItsRoom(t *testing.T) {
 // TestTheLogSaysHowMuchOfItIsMissing - a log nobody reads loses lines, and the
 // first line written afterwards says how many.
 func TestTheLogSaysHowMuchOfItIsMissing(t *testing.T) {
-	reader, writer := io.Pipe()
-	l := &Log{out: newOutbox(writer, 2, 1<<20), name: "the server"}
-	for i := range 10 {
-		l.Say("line %d", i)
-	}
-	if l.dropped < 7 {
-		t.Fatalf("%d lines were dropped of ten where two wait and one is being written", l.dropped)
-	}
-	read := make(chan string)
-	go func() {
-		all, _ := io.ReadAll(reader)
-		read <- string(all)
-	}()
-	for deadline := time.Now().Add(20 * time.Second); len(l.out.lines) > 0 && time.Now().Before(deadline); {
-		time.Sleep(time.Millisecond)
-	}
-	l.Say("the last")
-	l.End(10 * time.Second)
-	_ = writer.Close()
-	if text := <-read; !strings.Contains(text, "log lines were dropped") || !strings.Contains(text, "the server: the last") {
-		t.Errorf("the log reads:\n%s", text)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		reader, writer := io.Pipe()
+		l := &Log{out: newOutbox(writer, 2, 1<<20), name: "the server"}
+		l.Say("line 0")
+		synctest.Wait() // the writer has it, and stands before a reader who is not there
+		for i := range 9 {
+			l.Say("line %d", i+1)
+		}
+		if l.dropped != 7 {
+			t.Errorf("%d lines were dropped of ten, where one is being written and two wait", l.dropped)
+		}
+		read := make(chan string)
+		go func() {
+			all, _ := io.ReadAll(reader)
+			read <- string(all)
+		}()
+		synctest.Wait()
+		l.Say("the last")
+		l.End(10 * time.Second)
+		_ = writer.Close()
+		if text := <-read; !strings.Contains(text, "7 log lines were dropped") || !strings.Contains(text, "the server: the last") {
+			t.Errorf("the log reads:\n%s", text)
+		}
+	})
 }
 
 // TestCleanKeepsOneLineOfWhatAScreenShows is what a log and an error repeat of
 // the other side.
 func TestCleanKeepsOneLineOfWhatAScreenShows(t *testing.T) {
 	for given, want := range map[string]string{
-		"plain":              "plain",
-		"two\nlines\tand":    "two lines and",
-		"\x1b[31mred\u202e":  "[31mred",
-		"0123456789 more":    "0123456789...",
-		"\u017c\u00f3\u0142": "\u017c\u00f3\u0142",
+		"plain":                "plain",
+		"two\nlines\tand":      "two lines and",
+		"\x1b[31mred\u202e":    "[31mred",
+		"a\u3164b\u2800\ufe0f": "ab",
+		"0123456789 more":      "0123456789...",
+		"\u017c\u00f3\u0142":   "\u017c\u00f3\u0142",
 	} {
 		if got := Clean(given, 10); got != want && Clean(given, 100) != want {
 			t.Errorf("%+q became %+q, want %+q", given, got, want)

@@ -151,17 +151,9 @@ func (p Permission) Written() ([]byte, error) {
 	return content, nil
 }
 
-// Within reports whether everything given still stands in p: work started under
-// a permission goes on only while nothing it rests on was taken back. host is
-// what the work is about, empty for work about no host.
-func (p Permission) Within(given Permission, host string) bool {
-	switch {
-	case given.Read && !p.Read, given.Diagnose && !p.Diagnose:
-		return false
-	case p.Redact && !given.Redact:
-		return false
-	case host != "" && !p.Allows(host):
-		return false
-	}
-	return true
+// Within reports whether what given lets an assistant do still stands in p: work
+// started under a permission goes on only while nothing it rests on was taken
+// back. The hosts and the folder are asked about by the work that uses them.
+func (p Permission) Within(given Permission) bool {
+	return (p.Read || !given.Read) && (p.Diagnose || !given.Diagnose) && (given.Redact || !p.Redact)
 }

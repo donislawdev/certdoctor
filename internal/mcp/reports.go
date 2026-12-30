@@ -218,6 +218,9 @@ func (c *call) notesOn(k kept, r document.Report) []string {
 	if k.file != "" {
 		return notes
 	}
+	if with := k.asked.trusts(); len(with) > 0 {
+		notes = append(notes, "This run had "+strings.Join(with, ", ")+" set for it alone. What it says about trust is how things would stand with that, and not how they stand on this computer now.")
+	}
 	if k.stale {
 		notes = append(notes, "A variable of this account may have changed since the assistant app was opened, and this run may have had its old value. "+
 			"If the person has just changed one, give it in with_variables, or have them close the app and open it again.")

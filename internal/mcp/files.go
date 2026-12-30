@@ -187,7 +187,8 @@ func openReport(ctx context.Context, c *call, in openInput) (any, error) {
 	}
 	raw, err := c.quick(ctx, []string{"--from=" + path, "--json"}, nil)
 	if err != nil {
-		return nil, err
+		// The assistant gave a name and not a path, so it is told of the name.
+		return nil, errors.New(strings.ReplaceAll(err.Error(), path, in.File))
 	}
 	r, err := reportOf(child.Process{Out: raw})
 	if err != nil {
@@ -215,6 +216,18 @@ func (c *call) inTheFolder(name string) (string, error) {
 	return path, nil
 }
 
+// newInTheFolder is the path of a file the person's folder does not hold yet.
+func (c *call) newInTheFolder(name string) (string, error) {
+	path, vacant, err := c.Folder.Place(c.allowed.Folder, name)
+	if err != nil {
+		return "", c.placed(err)
+	}
+	if !vacant {
+		return "", fmt.Errorf("%s was not saved, because something is already there. Give another name", name)
+	}
+	return path, nil
+}
+
 type certificateInput struct {
 	Report string `json:"report" need:"" says:"The id of a report whose commands wait for a certificate, such as r1."`
 	File   string `json:"file" need:"" says:"The name of the new file, without a folder, such as company-root.pem. It is saved in the folder the person opened to assistants."`
@@ -231,9 +244,15 @@ type SavedCertificate struct {
 // from a store of this computer that trusts the server already, never from the
 // server (ADR166), and the commands of the new report carry the file's path.
 //
-// The name is looked at before the run and the command line judges it once more,
-// so in between something else could take it. What the command line replaces
-// then is one thing only: a file that is a single certificate itself.
+// THIS COMPUTER AS IT IS, which is why a report made with variables of the
+// assistant's own is refused: NODE_EXTRA_CA_CERTS set for one run makes any file
+// a store that "trusts the server already", and the commands would then install
+// an authority nobody here trusts.
+//
+// The name is looked at before the wait for a turn, so a mistake is told at
+// once, and again when the turn came: an earlier call may have taken it, and the
+// command line replaces a file that is one certificate. What is left is another
+// program that takes the same name in the seconds of the run.
 func saveCertificate(ctx context.Context, c *call, in certificateInput) (any, error) {
 	k, err := c.report(in.Report)
 	if err != nil {
@@ -242,22 +261,31 @@ func saveCertificate(ctx context.Context, c *call, in certificateInput) (any, er
 	if k.asked.address == "" {
 		return nil, fmt.Errorf("the report %s was opened from a file, so how it was asked for is not known. Call diagnose with its address first", k.id)
 	}
+	if with := k.asked.trusts(); len(with) > 0 {
+		return nil, fmt.Errorf("no certificate is saved from the report %s, because it was made with %s set for that run alone, so what it says about trust is not how this computer is set up. "+
+			"Diagnose the address without that and save from the new report", k.id, strings.Join(with, ", "))
+	}
 	name, err := withEnding(in.File, ".pem")
 	if err != nil {
 		return nil, err
 	}
-	path, vacant, err := c.Folder.Place(c.allowed.Folder, name)
+	path, err := c.newInTheFolder(name)
 	if err != nil {
-		return nil, c.placed(err)
-	}
-	if !vacant {
-		return nil, fmt.Errorf("%s was not saved, because something is already there. Give another name", name)
+		return nil, err
 	}
 	a, err := c.asks(k.asked.address, options{Timeout: k.asked.seconds, Script: k.asked.script, Variables: k.asked.variables})
 	if err != nil {
 		return nil, err
 	}
-	return c.job(ctx, []string{a.host}, func(ctx context.Context, tell protocol.Progress) (any, error) {
+	return c.job(ctx, []asked{a}, c.savedBy(a, name, path))
+}
+
+// savedBy is the work of saving a certificate: the run a, which puts it at path.
+func (c *call) savedBy(a asked, name, path string) work {
+	return func(ctx context.Context, tell protocol.Progress) (any, error) {
+		if _, err := c.newInTheFolder(name); err != nil {
+			return nil, err
+		}
 		waiting(tell, 0, 1, a)
 		again, err := c.run(ctx, a, "--save-ca="+path)
 		if err != nil {
@@ -282,5 +310,5 @@ func saveCertificate(ctx context.Context, c *call, in certificateInput) (any, er
 			saved.Path = path
 		}
 		return SavedCertificate{Saved: saved, Summary: s}, nil
-	})
+	}
 }

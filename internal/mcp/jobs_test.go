@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -115,6 +116,117 @@ func TestARunningDiagnosisIsStopped(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestARunStopsOnceItReachesPastWhatIsAllowed: the host of the address is not
+// the only thing a run rests on. Each of these was allowed when it began.
+func TestARunStopsOnceItReachesPastWhatIsAllowed(t *testing.T) {
+	address := "https://example.com"
+	listed := everything
+	listed.Hosts = []string{"example.com"}
+	moved := everything
+	moved.Folder = "/other"
+	for name, c := range map[string]struct {
+		tool  string
+		in    object
+		now   assistants.Permission
+		stops bool
+	}{
+		"the address alone":           {"diagnose", object{"address": address}, listed, false},
+		"a proxy off the list":        {"diagnose", object{"address": address, "with_variables": object{"HTTPS_PROXY": "http://p.test:1"}}, listed, true},
+		"a script, whatever the list": {"diagnose", object{"address": address, "pac_url": "http://example.com/p.pac"}, listed, true},
+		"one of several":              {"diagnose_many", object{"addresses": []string{address, "https://other.test"}}, listed, true},
+		"another folder":              {"save_certificate", object{"report": "r1", "file": "root"}, moved, true},
+		"another folder, not used":    {"diagnose", object{"address": address}, moved, false},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			s := serve(t, everything)
+			s.jobs.patience = answerWithin
+			s.must("diagnose", sample["diagnose"])
+			letGo := s.slow()
+			s.must(c.tool, c.in)
+			s.allow(c.now)
+			time.Sleep(2 * lookEvery)
+			letGo()
+			job := s.must("job_status", object{"job": "j2"})
+			if failed := fmt.Sprint(job["failed"]); strings.Contains(failed, "no longer allows it") != c.stops {
+				t.Errorf("%s: the job ended as %v", name, job)
+			}
+		})
+	}
+}
+
+// TestAResultWithNamesIsNotToldOnceTheyAreMasked: the run ended before the person
+// asked for masked reports, so nothing stopped it, and what it came to waits in
+// the job.
+func TestAResultWithNamesIsNotToldOnceTheyAreMasked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := serve(t, everything)
+		s.jobs.patience = answerWithin
+		letGo := s.slow()
+		s.must("diagnose", sample["diagnose"])
+		letGo()
+		if told := s.must("job_status", object{"job": "j1"}); told["result"] == nil {
+			t.Fatalf("the finished job is %v", told)
+		}
+		p := everything
+		p.Redact = true
+		s.allow(p)
+		for _, tool := range []string{"job_status", "stop_job"} {
+			told := s.must(tool, object{"job": "j1"})
+			if told["result"] != nil || !strings.Contains(fmt.Sprint(told["next"]), "asks for reports without them") {
+				t.Errorf("%s tells %v", tool, told)
+			}
+		}
+		// One that masked them is told whole.
+		s.must("diagnose", sample["diagnose"])
+		if told := s.must("job_status", object{"job": "j2"}); told["result"] == nil {
+			t.Errorf("the masked job is %v", told)
+		}
+		// And while a call waits for a job, the person may take everything back.
+		s.slow()
+		s.must("diagnose", sample["diagnose"])
+		time.AfterFunc(5*time.Second, func() { s.allow(assistants.Permission{}) })
+		s.refused("job_status", object{"job": "j3"}, "has not allowed assistants")
+	})
+}
+
+// TestRunsTakeTurns: more calls than may run at once all get their answer, no
+// more than mostRuns of them at a time, and one that gave up waiting never runs.
+func TestRunsTakeTurns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		now, most, all := 0, 0, 0
+		run := inTurn(func(context.Context, []string, []byte, map[string]string) child.Process {
+			mu.Lock()
+			now, all = now+1, all+1
+			most = max(most, now)
+			mu.Unlock()
+			time.Sleep(time.Second)
+			mu.Lock()
+			now--
+			mu.Unlock()
+			return child.Process{Out: []byte("x")}
+		})
+		var calls sync.WaitGroup
+		for range 3 * mostRuns {
+			calls.Go(func() {
+				if p := run(t.Context(), nil, nil, nil); len(p.Out) == 0 {
+					t.Error("a call that waited its turn got nothing")
+				}
+			})
+		}
+		synctest.Wait()
+		tired, stop := context.WithTimeout(t.Context(), time.Millisecond)
+		defer stop()
+		if p := run(tired, nil, nil, nil); p.Stopped == nil || len(p.Out) != 0 {
+			t.Errorf("a call that gave up waiting came to %+v", p)
+		}
+		calls.Wait()
+		if most != mostRuns || all != 3*mostRuns {
+			t.Errorf("%d ran at once and %d in all, want %d and %d", most, all, mostRuns, 3*mostRuns)
+		}
+	})
 }
 
 // TestACancelledCallStopsItsDiagnosis and gives the next one its turn at once.
@@ -242,7 +354,7 @@ func TestWhyAJobStoppedGoesBeforeWhatItLookedLikeInside(t *testing.T) {
 	cancel(errForbidden)
 	s.jobs.slot <- struct{}{}
 	s.jobs.run(ctx, j, func(context.Context, protocol.Progress) (any, error) { return nil, errors.New("broken pipe") })
-	if got := j.answer(); got.Failed != "Stopped, because the person no longer allows it." {
+	if got := (&call{session: s.session}).about(j); got.Failed != "Stopped, because the person no longer allows it." {
 		t.Errorf("the job says %q", got.Failed)
 	}
 }

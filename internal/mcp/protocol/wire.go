@@ -89,7 +89,18 @@ func notASCII(r rune) bool { return r > unicode.MaxASCII }
 // a line around, or spells a sentence in letters no screen shows. In the name of
 // a certificate, which whoever made it chose, it is where instructions to an
 // assistant would be hidden.
-func unseen(r rune) bool { return notASCII(r) && !unicode.IsPrint(r) }
+//
+// Go calls some of these printable, because Unicode files them under letters and
+// marks: the fillers of Hangul, the selectors of a variant, the empty Braille
+// cell. A screen shows nothing for any of them (Unicode Standard Annex 44,
+// Default_Ignorable_Code_Point).
+func unseen(r rune) bool {
+	return notASCII(r) && (!unicode.IsPrint(r) || r == emptyBraille ||
+		unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector))
+}
+
+// emptyBraille is the Braille cell with no dot in it.
+const emptyBraille = 0x2800
 
 // Clean is text from the other side as one line of at most longest characters:
 // what a log line and an error may repeat of it. Characters that move a
@@ -99,7 +110,7 @@ func Clean(text string, longest int) string {
 		switch {
 		case unicode.IsSpace(r):
 			return ' '
-		case !unicode.IsPrint(r):
+		case !unicode.IsPrint(r), unseen(r):
 			return -1
 		}
 		return r
