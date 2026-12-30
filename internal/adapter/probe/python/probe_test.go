@@ -1107,12 +1107,20 @@ func TestPythonStartsWithoutTheNamedVariablesAndRunsOnlyTheScript(t *testing.T) 
 	}
 }
 
+// coldStart is how long a test waits for the python of this machine. The test asks
+// whether our script runs and what it prints, and a machine that is slow to
+// start a program says nothing about either. Measured on fresh GitHub Windows
+// machines on 2026-12-30: with nothing else running the first start of node takes
+// 2.1 to 2.7 seconds and the second 0.05, while reading the certificates takes
+// 0.1. Beside a build of every package it once took more than a minute.
+const coldStart = 4 * time.Minute
+
 // TestTheScriptRunsOnThePythonThisMachineHas asks a real interpreter the
 // constant script, through the narrowed runner, and reads the answer the probe
 // reads. A script whose output drifted from the struct would pass every test
 // above. It is skipped where no Python is on PATH.
 func TestTheScriptRunsOnThePythonThisMachineHas(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), coldStart)
 	defer cancel()
 	open := func(path string) (io.ReadCloser, error) { return os.Open(path) }
 	m := machine{source: open, alias: file.LiveAppAlias(), run: probe.Without(withheld...), platform: runtime.GOOS}

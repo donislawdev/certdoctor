@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/donislawdev/certdoctor/internal/adapter/file"
 	"github.com/donislawdev/certdoctor/internal/adapter/probe"
@@ -41,7 +40,7 @@ sys.stdout.write('\n' + json.dumps(said))
 // script: it has to fail in some other way, or the test would read any failure
 // as the refusal.
 func TestTheQuestionStartsNoProgramOfItsOwn(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), coldStart)
 	defer cancel()
 	open := func(path string) (io.ReadCloser, error) { return os.Open(path) }
 	m := machine{source: open, alias: file.LiveAppAlias(), run: probe.Without(withheld...), platform: runtime.GOOS}

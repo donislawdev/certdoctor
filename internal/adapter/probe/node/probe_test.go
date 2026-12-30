@@ -455,6 +455,14 @@ func TestThePlatformListClosesOnlyWhereTheVariableWouldTurnItOn(t *testing.T) {
 	}
 }
 
+// coldStart is how long a test waits for the node of this machine. The test asks
+// whether our script runs and what it prints, and a machine that is slow to
+// start a program says nothing about either. Measured on fresh GitHub Windows
+// machines on 2026-12-30: with nothing else running the first start of node takes
+// 2.1 to 2.7 seconds and the second 0.05, while reading the certificates takes
+// 0.1. Beside a build of every package it once took more than a minute.
+const coldStart = 4 * time.Minute
+
 // TestTheScriptRunsOnTheNodeThisMachineHas asks a real node the constant
 // script, through the narrowed runner, and reads the answer the probe reads.
 // A script whose output drifted from the struct would pass every test above.
@@ -465,7 +473,7 @@ func TestTheScriptRunsOnTheNodeThisMachineHas(t *testing.T) {
 	if len(binaries) == 0 {
 		t.Skip("no node on PATH, so there is nothing to ask")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), coldStart)
 	defer cancel()
 	a, why := ask(ctx, probe.Without(withheld...), binaries[0], nil)
 	if why != "" {

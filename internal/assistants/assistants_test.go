@@ -244,7 +244,10 @@ func FuzzPattern(f *testing.F) {
 		if !p.Allows(host) {
 			t.Fatalf("%q is not on a list of %q", host, pattern)
 		}
-		if p.Allows("a."+host+".elsewhere.example") || p.Allows("x"+strings.TrimPrefix(pattern, "*.")) && !strings.HasPrefix(pattern, "*") {
+		// The last label of a stranger is one letter longer than the pattern's own,
+		// so it is a stranger to every pattern, *.example included.
+		stranger := "a." + host + "." + host[strings.LastIndex(host, ".")+1:] + "x"
+		if p.Allows(stranger) || p.Allows("a."+host+"x") || p.Allows("x"+strings.TrimPrefix(pattern, "*.")) && !strings.HasPrefix(pattern, "*") {
 			t.Fatalf("a host that is not %q got through", pattern)
 		}
 		content, err := p.Written()
